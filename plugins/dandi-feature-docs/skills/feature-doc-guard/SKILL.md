@@ -1,6 +1,6 @@
 ---
 name: feature-doc-guard
-description: 기능 코드를 고쳤는데 docs/features/ 의 해당 기능 문서를 함께 갱신하지 않은 커밋을 막는 가드를 현재 프로젝트에 설치·제거·점검한다. git pre-commit 훅과 Claude Code PreToolUse 훅 두 가지를 설치하며, 스테이징된 소스 파일을 00_inventory.md 의 담당 코드 위치와 기능 문서의 코드 참조로 역추적해 문서 파일이 같이 스테이징됐는지 확인한다. 사용자가 문서 누락 방지, 커밋 가드, 문서 강제, pre-commit 훅, 문서 안 고치고 커밋 막기를 언급하면 반드시 이 스킬을 쓴다.
+description: 기능 코드를 고쳤는데 docs/features/ 의 해당 기능 문서를 함께 갱신하지 않은 커밋을 막는 가드를 현재 프로젝트에 설치·제거·점검한다. git pre-commit 훅과 Claude Code PreToolUse 훅 두 가지를 설치하며, 스테이징된 소스 파일을 00_inventory.md 의 담당 코드 위치와 기능 문서의 코드 참조로 역추적해 문서 파일이 같이 스테이징됐는지 확인한다. 사용자가 문서 누락 방지, 커밋 가드, 문서 강제, pre-commit 훅, 문서 안 고치고 커밋 막기를 언급하면 이 스킬을 쓴다.
 argument-hint: "install | uninstall | check"
 allowed-tools: Bash(python *) Bash(python3 *) Bash(git diff *) Bash(git rev-parse *)
 ---

@@ -1,6 +1,6 @@
 ---
 name: feature-test
-description: docs/features/ 의 기능 명세에 적힌 테스트 케이스를 실제 화면(웹은 브라우저 도구, 앱은 에뮬레이터)에서 순서대로 실행하고, 실패를 코드 버그·문서 노후·환경 문제로 판정해 버전이 기록된 리포트를 남긴다. 사용자가 자동 테스트, 회귀 테스트, 기능 테스트 실행, 문서 기반 테스트, 테스트 리포트, "기능이 아직 잘 되는지 확인" 을 언급하면 반드시 이 스킬을 쓴다. 인수로 기능 ID(F-003) 또는 케이스 ID(TC-F003-01)를 주면 그 범위만 실행한다. 문서 작성·갱신은 /dandi-feature-docs:feature-docs 가 맡는다.
+description: docs/features/ 의 기능 명세에 적힌 테스트 케이스를 실제 화면(웹은 브라우저 도구, 앱은 에뮬레이터)에서 순서대로 실행하고, 실패를 코드 버그·문서 노후·환경 문제로 판정해 버전이 기록된 리포트를 남긴다. 사용자가 자동 테스트, 회귀 테스트, 기능 테스트 실행, 문서 기반 테스트, 테스트 리포트, "기능이 아직 잘 되는지 확인" 을 언급하면 이 스킬을 쓴다. 인수로 기능 ID(F-003) 또는 케이스 ID(TC-F003-01)를 주면 그 범위만 실행한다. 문서 작성·갱신은 /dandi-feature-docs:feature-docs 가 맡는다.
 argument-hint: "[F-id 또는 TC-id] (없으면 전체)"
 allowed-tools: Bash(git status *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git describe *) Bash(git tag *) Bash(adb devices *) Bash(emulator -list-avds *) Bash(xcrun simctl list *) Bash(flutter devices *)
 ---

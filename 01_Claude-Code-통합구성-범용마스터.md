@@ -1,6 +1,6 @@
 # Claude Code 통합 구성 — 범용 마스터 (드롭인 적용)
 
-> **문서 버전: v1.126** · 최종 갱신: **2026-11-23** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
+> **문서 버전: v1.127** · 최종 갱신: **2026-11-29** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
 >
 > | 버전 | 날짜 | 변경 내용 |
 > | --- | --- | --- |
@@ -20,6 +20,7 @@
 > | v1.124 | 2026-11-22 | **/audit 23차(전수) 반영** — ⓒ 제거 때 ⓖ도 뺄지 묻는다 · §F-2 A·B·C `/resume` 작업 중 추천을 파일 이름만으로 판정되는 신호로 좁힘 · `/wrap` 미러 게이트의 배포본 열거 정리 |
 > | v1.125 | 2026-11-22 | **/audit 24차(회귀) 반영** — `dropin-applied` 머지 충돌 문구를 "동률·필드별 예외는 00 STEP 5"로(§F-1·§F-4 — `형태=`가 다르면 고르게 하는 예외가 병합 자리에서 읽히게) |
 > | v1.126 | 2026-11-23 | **최적화**: R20 적용 — v1.99~v1.111을 기존 병합 행에 흡수(축 요약·버전 행 15개, 규칙 불변) · §D-6·§D-7 본문 경위 정리 |
+> | v1.127 | 2026-11-29 | **공식 best-practices 대조(영상 검증)** — §E 서두 CLAUDE.md 내용 기준을 "코드로 알 수 없는 것만"으로 정정(아키텍처 서술 제외) · §D-2 팁에 강조 표현 과적용·강제는 hooks/deny · §D-6 재촉 문구와 effort·`be ambitious`(범위) · §G에 `Esc`·`/rewind`(Bash 변경 미복원)·인터뷰→SPEC→새 세션. 목표(R43): 1·5·4·8 |
 > ※ 갱신 시: 이 표에 한 줄 추가 + 하단 "문서 정보" 날짜 수정 + §L 재검증 체크리스트 수행.
 
 > **사용법**: 이 파일을 아무 프로젝트 루트(또는 `docs/`)에 넣고 Claude에게
@@ -130,7 +131,7 @@ New-Item -ItemType Directory -Path .claude/skills/scope -Force
 > 🔟 **`## 10.`은 ⓖ를 골랐을 때만 넣는다**(최소·권장·전체 모두 기본 포함). ⓐ를 안 골라 위 블록이 없으면 이 한 줄만 파일 끝에 붙인다 — 같은 PC에서 다른 프로젝트도 이 한 줄을 읽으므로 **개인 글로벌**에 둔다(프로젝트 `CLAUDE.md`에 커밋하지 않는다).
 > 🔴 **§9를 빼지 않는다** — 위 블록에서 유일하게 **이번 설치의 결과로 채워지는 절**이라, 없으면 깐 스킬을 언제 쓰는지 아무 데도 적히지 않는다. 스킬을 하나도 안 깔았으면 절 자체를 생략한다(빈 절을 남기지 않는다). **개인 PC의 실제 §9를 베껴 넣지 않는다** — 그 PC에만 있는 스킬이 섞이면 없는 명령을 가리킨다.
 > 🔴 **§0의 근거**: 공식은 두 파일의 우선순위를 **정하지 않는다** — 로드 순서만 "넓은 범위 → 구체적인 범위"(사용자 다음에 프로젝트)이고, *"두 규칙이 모순되면 Claude가 임의로 하나를 고를 수 있다"*고만 적는다. 그래서 §0은 **우리가 정하는 판정 규칙**이지 공식 동작이 아니며, **모순을 남겨도 된다는 허가도 아니다** — 겹치는 규칙은 한쪽에서 지우는 것이 먼저고 §0은 그럼에도 남은 충돌의 최후 판정이다.
-> 팁: CLAUDE.md가 200줄을 넘보면 **`.claude/rules/*.md`** 로 주제별 분리(전역 `~/.claude/rules/`도 지원). rules 파일에 `paths:` frontmatter(glob)를 주면 **해당 경로 파일을 다룰 때만 로드**돼 컨텍스트를 아낀다. HTML 주석(`<!-- -->`)은 로드 시 제거되므로 유지보수 메모용으로 사용 가능.
+> 팁: CLAUDE.md가 200줄을 넘보면 **`.claude/rules/*.md`** 로 주제별 분리(전역 `~/.claude/rules/`도 지원). rules 파일에 `paths:` frontmatter(glob)를 주면 **해당 경로 파일을 다룰 때만 로드**돼 컨텍스트를 아낀다. HTML 주석(`<!-- -->`)은 로드 시 제거되므로 유지보수 메모용으로 사용 가능. 지시는 평이하게 쓴다 — `IMPORTANT`·대문자 같은 강조를 쌓으면 최신 모델이 그 규칙을 과하게 적용한다. 예외 없이 지켜야 할 것은 hooks·`permissions.deny`(§D-3)로 옮기고, 줄이 묻히면 강조 대신 파일을 줄인다.
 
 ### D-3. 글로벌 `settings.json` (deny + hooks) — `~/.claude/settings.json`
 ```json
@@ -196,7 +197,7 @@ New-Item -ItemType Directory -Path .claude/skills/scope -Force
 - **`/effort` (인자 없이)**: 대화형 슬라이더. `/effort auto`는 모델 기본값으로 리셋. `/model` 화면에서도 좌우 화살표로 effort 조절 가능.
 - **저장 제한**: `effortLevel`에 저장되는 건 `low`~`xhigh`뿐. **`max`는 세션 한정**(단 `CLAUDE_CODE_EFFORT_LEVEL`로는 지속 지정 가능).
 - **`ultracode`**: effort 단계가 아니라 Claude Code 설정 — 굵직한 작업마다 **동적 워크플로(멀티에이전트 오케스트레이션)** 를 얹는다. **v2.1.284+는 독립 토글**이다 — `/effort ultracode [on|off]`(슬라이더에선 Tab)로 켜고 끄며 **effort 단계는 바뀌지 않는다**. `--effort ultracode` 플래그만 `xhigh`까지 함께 건다. 토큰 소모 큼.
-- **`ultrathink`**: 프롬프트에 이 단어를 넣으면 **그 턴만** 깊은 추론 요청(세션 설정 불변). v2.1.311+ 터미널(VS Code·데스크톱은 v2.1.316+)에서 Anthropic API의 Opus 5.5·Sonnet 5.5·Haiku 5.5·Fable 5.1이면 그 턴이 `xhigh`로 올라 토큰이 는다(`maxEffortLevel` 상한 안에서, 끄려면 `CLAUDE_CODE_DISABLE_ULTRATHINK`). "think hard" 류는 키워드가 아님.
+- **`ultrathink`**: 프롬프트에 이 단어를 넣으면 **그 턴만** 깊은 추론 요청(세션 설정 불변). v2.1.311+ 터미널(VS Code·데스크톱은 v2.1.316+)에서 Anthropic API의 Opus 5.5·Sonnet 5.5·Haiku 5.5·Fable 5.1이면 그 턴이 `xhigh`로 올라 토큰이 는다(`maxEffortLevel` 상한 안에서, 끄려면 `CLAUDE_CODE_DISABLE_ULTRATHINK`). "think hard"·"끝까지 해" 류는 키워드가 아니고 effort 설정을 넘지 못한다(재촉은 오히려 과작업을 부른다 — 깊이는 effort, 원하는 **범위**가 넓으면 `be ambitious`와 구체 항목(빈·오류 상태 등)을 적는다).
 - **스코프**: `effortLevel`은 **User·Project·Local** 지원, 우선순위 **Managed > CLI > Local > Project > User**. 최상위 `effortLevel`은 User에서만 Opus 5.5 이후 모델이 무시하고, Project·Local·Managed·`--settings`에선 **모든 모델에 적용**된다. 세션 1회 오버라이드는 `--effort` 플래그·`CLAUDE_CODE_EFFORT_LEVEL` 환경변수(환경변수가 최우선).
 - **원칙 — 모델은 별칭으로, effort는 그 모델의 기본값에서 출발한다**: 모델을 `opus`·`sonnet`·`haiku`·`fable` 별칭으로 고르면 새 세대가 나올 때 자동으로 최신을 가리킨다. 저장값(`modelSettings`·최상위 `effortLevel`)은 **기본값과 다를 이유가 있을 때만** 둔다 — 기본값과 같은 키는 하는 일 없이 정식 이름으로 버전에 묶여, 세대가 바뀌면 낡은 키로만 남는다. 서브에이전트·스킬 frontmatter `effort:`는 사정이 다르다(지정자가 없어 생략이 기본값을 뜻하지 않는다 — 02 §E).
 - **모델별 저장값을 묶어 둔다 — 기본값과 다른 값을 둘 모델이 있을 때만**(`~/.claude/settings.json`, User 스코프 · 하위 모델 기본이 이미 `medium`이면 쓸 키가 없다 — 아래 "키는 기본값이 `medium`보다 높은 하위 모델에만"). 그러면 `/model`로 모델만 고르면 강도가 따라와, 매 작업 `/effort`를 다시 판단하지 않는다(02 §F-1 운용표의 `(자동)` 열 — 적지 않은 모델은 그 모델의 기본값이 그대로 `(자동)`이다). **키는 아래 예시를 베끼지 않는다** — `/model` 목록에서 **이 PC가 실제로 쓸 수 있는 모델의 전체 ID**를 먼저 읽고 그 값으로 채운다(Pro 요금제·Foundry 등에서 키가 가용 모델과 안 맞으면 저장은 되지만 아무 모델에도 적용되지 않는다):
@@ -249,7 +250,7 @@ New-Item -ItemType Directory -Path .claude/skills/scope -Force
 
 > 공통: 각 repo `CLAUDE.md`(프로젝트 사실 = **본체**) + `docs/` + §F-1 규칙블록 + §F-3 프로젝트 settings + §F-5 `.gitignore`.
 > **`AGENTS.md`가 있는 repo**(다른 코딩 에이전트용 지시 파일 — v2.1.277+는 작업 디렉터리~상위에 `CLAUDE.md`·`.claude/CLAUDE.md`·`CLAUDE.local.md`가 **없을 때만** 이것을 읽는다): **감지** — repo 안의 `AGENTS.md`와 `CLAUDE.md`·`.claude/CLAUDE.md`·`CLAUDE.local.md`의 유무, `CLAUDE.md`면 첫 줄 `@AGENTS.md` import 유무. **판정은 이 PC가 지금 읽는지가 아니라 repo에 커밋된 파일로 한다** — 상위 폴더 라우터(§E-4)나 개인 `CLAUDE.local.md` 때문에 이 PC에서만 안 읽히던 경우에도 다른 PC·팀원은 `AGENTS.md`를 읽고 있다. **설치** — repo에 커밋된 `CLAUDE.md`·`.claude/CLAUDE.md`가 없어 새로 만든다면 새 `CLAUDE.md`의 **첫 줄에 `@AGENTS.md`**를 두고 그 아래에 프로젝트 사실을 쓴다(만드는 순간 `AGENTS.md`가 조용히 로드에서 빠진다 — 지금 동작을 지키는 것이라 묻지 않고 보고에 한 줄 적는다. v2.1.281 미만의 Bedrock·텔레메트리 off 세션은 `AGENTS.md`를 직접 못 읽어 import가 유일한 경로이기도 하다). **복사본과 함께 두지 않는다** — `CLAUDE_CODE_NEW_INIT=1`의 `/init`과 `/import`는 `AGENTS.md` 내용을 `CLAUDE.md`에 **복사**하므로, 그 복사본이 있는 `CLAUDE.md`에 import까지 넣으면 같은 지시가 두 번 로드된다(둘 중 하나만). symlink(`ln -s AGENTS.md CLAUDE.md`)는 쓰지 않는다 — Windows 클론에서 한 줄짜리 텍스트 파일이 된다. 이미 `CLAUDE.md`가 있고 import가 없으면 **넣지 않고 알리기만** 한다(그 repo는 이미 `AGENTS.md`를 안 읽고 있었다 — 바꾸는 건 사용자 결정, R27). **검증** — `CLAUDE.md` 첫 줄이 import인지 + 다음 세션 `/context`의 Memory files에 `AGENTS.md`가 뜨는지. **제거** — 따로 하지 않는다: `CLAUDE.md`가 남는 동안은 import 줄도 남긴다(지우면 `AGENTS.md`가 로드에서 빠져 설치 전보다 나빠진다). `CLAUDE.md`를 통째로 지울 때 함께 사라지고, `AGENTS.md`는 건드리지 않는다.
-> `CLAUDE.md` 사실은 스택·DB·아키텍처·제약. 행동 규칙(글로벌)과 중복 금지, 30~200줄. **없으면 `/init`으로 초안 생성 후 다듬기**(코드베이스 분석해 빌드·테스트 명령을 채워줌. `CLAUDE_CODE_NEW_INIT=1`이면 대화형 다단계 — CLAUDE.md+스킬+hooks까지 제안 후 승인받아 생성).
+> `CLAUDE.md` 사실은 **코드를 읽어도 알 수 없는 것**만 — 스택·DB·제약과 저장소 밖에서 정한 결정, 확인 명령(테스트·린트), 두 번 바로잡아 준 것(구조·파일 배치 설명은 Claude가 직접 읽으므로 넣지 않는다). 행동 규칙(글로벌)과 중복 금지, 30~200줄. **없으면 `/init`으로 초안 생성 후 다듬기**(코드베이스 분석해 빌드·테스트 명령을 채워줌. `CLAUDE_CODE_NEW_INIT=1`이면 대화형 다단계 — CLAUDE.md+스킬+hooks까지 제안 후 승인받아 생성).
 
 ### E-1. 🅱️ 단일 repo (B)
 - `docs/` **flat**: `PROJECT_PLAN.md` · `PROGRESS.md` · `DECISIONS.md` (§F-6 양식). 계획서를 쓰는 repo는 `docs/plans/`(단위 분할이면 `docs/<단위>/plans/`) — 02 ⓔ 산출물, 없어도 된다.
@@ -539,6 +540,8 @@ CLAUDE.local.md
 ```
 > ⚠️ **기록만 하고 커밋 안 하면 다음 세션이 못 찾는다**(미커밋은 git status로만 발견). 반드시 커밋.
 > 💡 같은 문제로 **교정 2회 실패 시** 계속 고치지 말고 `/clear` 후 배운 것을 반영한 새 프롬프트로 — 거의 항상 이쪽이 빠르다.
+> 💡 방향이 틀어지면 **`Esc`**(그때까지의 작업은 남는다). 이미 잘못 고쳤으면 **빈 입력창에서 `Esc` 두 번** 또는 `/rewind`로 코드·대화·둘 다를 이전 프롬프트 시점으로 되감는다 — **Bash로만 바꾼 파일은 되돌아가지 않으니** git으로 되돌린다.
+> 💡 요구가 아직 흐리면 "스펙을 쓸 수 있을 때까지 나를 인터뷰해 줘, 다 되면 SPEC.md로"라고 요청하고, 구현은 그 파일을 들고 **새 세션**에서 시작한다(깨끗한 컨텍스트 + 글로 된 완료 기준).
 > ⚠️ **같은 폴더의 동시 세션은 기본이 워크트리다**(§F-1에 같은 줄이 있어 프로젝트 `CLAUDE.md`에도 복붙된다) — 작업 트리·git 인덱스·HEAD·기록 파일을 공유해 서로의 미커밋이 섞인다. 두 번째 작업은 `claude --worktree <이름>`(격리 한계는 02 §C)으로 열고, **같은 폴더 예외**(같은 작업 브랜치 고정·다른 파일만·공용 파일과 전체 명령 금지·경로 지정 커밋 — 넷 다)는 §F-1 조건을 모두 만족할 때만이며 어긋나면 그 시점에 이동을 묻는다. 이어받을 대화는 `claude -n <이름>`·`/rename`으로 이름을 붙여 `claude --resume <이름>`으로 연다 — `claude -c`는 그 폴더의 **가장 최근 대화 하나**만 연다.
 
 ---
@@ -644,6 +647,7 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 - ✅(2026-11-22 종결) `~/.claude/`는 `blockReadsOutsideWorkingDirectories`의 통째 예외가 아니다 — 스킬·플러그인·rules·에이전트·커맨드·`CLAUDE.md`만 읽힌다(settings-reference). 글로벌 기록(`~/.claude/CLAUDE.md`) 읽기는 유지되고 `projects/` 열거는 막힌다(§J-1 반영). 🟡 `.claude/worktrees/` 안 세션이 본체 `CLAUDE.md`를 함께 로드하는지 — 일반 규칙(작업 디렉터리와 그 위 전부)으로는 로드되나 CLI 세션에 대한 명문은 없다(예외 명시는 서브에이전트 워크트리·데스크톱뿐).
 - **§J 웹 노출의 Claude 파일 목록** — Claude Code가 프로젝트에 두는 파일(`CLAUDE.md`·`CLAUDE.local.md`·`.claude/`·`.mcp.json`·`AGENTS.md`)이 공식 memory·settings 문서와 맞는지(새 프로젝트 파일이 생기면 §J 목록에 더한다).
 - 🟡(2026-11-22 인계) §D-6 `ultrathink` 승격 대상에 Fable 5.2가 드는지.
+- **best-practices 습관 축**(2026-11-29 확인) — "What you can stop doing" 표(강조·재촉 문구·아키텍처 서술)·`be ambitious`·인터뷰 예시·`Esc` 두 번(빈 입력창 조건)·checkpointing의 Bash 미추적이 유지되는지(공식 best-practices·checkpointing·interactive-mode).
 - **자기 점검(갱신 의식)** — 재검증·개정은 기억이 아니라 **당일 공식 문서** 조회로 한다(확인 못 한 항목엔 🟡을 단다). 고쳤으면 ① 버전 표에 한 줄(무엇을 왜) ② 헤더·푸터의 버전과 "최종 갱신"·"최근 재검증" 날짜 ③ 저장소 `CLAUDE.md` 구성물 표 ④ 이 체크리스트 ⑤ 기계 검사 통과를 빠짐없이 한다. 버전은 네 곳에 있고 **하나만 빠져도 4축이 어긋난다** — 골격 규칙의 정본은 `docs/DOC_CONTRACT.md`다.
 - ✅ 해소된 과거 항목(재확인 불필요): CLAUDE.local.md deprecation 우려 → **계속 지원**(2026-07-20 확인, `.gitignore` 추가 권장 유지).
 
@@ -652,5 +656,5 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 ## 핵심 출처 🟢
 IDE 통합·`--add-dir`(ide-integrations·large-codebases) / permissions·deny 한계 / hooks / skills / memory·auto-memory — 모두 `code.claude.com/docs` 및 `docs.anthropic.com`.
 
-**문서 정보** — 통합 마스터(범용) **v1.126**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
-최종 갱신: 2026-11-23 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
+**문서 정보** — 통합 마스터(범용) **v1.127**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
+최종 갱신: 2026-11-29 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).

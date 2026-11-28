@@ -1,6 +1,6 @@
 ---
 name: feature-docs
-description: 프로그램의 모든 기능을 코드와 실제 화면(Chrome MCP·에뮬레이터)으로 확인해 AI가 읽고 재현·검증할 수 있는 기능 명세(docs/features/)로 만들고, 코드가 바뀔 때마다 그 문서를 갱신한다. 사용자가 기능 문서화, 기능 명세 작성, 문서 갱신, docs/features, 기능 인벤토리, 화면 검증을 언급하거나 기능을 추가·수정한 뒤 문서 반영이 필요할 때 반드시 이 스킬을 쓴다. 모드는 인수로 고른다 — init(최초·증분 문서화), sync(변경분 반영). 테스트 실행은 별도 스킬 /feature-test 가 맡는다.
+description: 프로그램의 모든 기능을 코드와 실제 화면(Chrome MCP·에뮬레이터)으로 확인해 AI가 읽고 재현·검증할 수 있는 기능 명세(docs/features/)로 만들고, 코드가 바뀔 때마다 그 문서를 갱신한다. 사용자가 기능 문서화, 기능 명세 작성, 문서 갱신, docs/features, 기능 인벤토리, 화면 검증을 언급하거나 기능을 추가·수정한 뒤 문서 반영이 필요할 때 이 스킬을 쓴다. 모드는 인수로 고른다 — init(최초·증분 문서화), sync(변경분 반영). 테스트 실행은 별도 스킬 /feature-test 가 맡는다.
 argument-hint: "init | sync [기준커밋/태그]"
 allowed-tools: Bash(git status *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git describe *) Bash(git remote *) Bash(git tag *) Bash(git show *)
 ---

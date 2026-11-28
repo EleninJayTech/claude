@@ -1,6 +1,6 @@
 ---
 name: feature-doc-audit
-description: docs/features/ 기능 문서의 상태를 테스트 실행 없이 점검한다 — HEAD 보다 뒤처진 문서, 미확인 항목이 남은 문서, 인벤토리와 파일의 불일치, 존재하지 않는 코드 참조, 테스트 인덱스 누락을 표로 뽑고 어느 기능부터 /feature-docs sync 해야 할지 우선순위를 제안한다. 사용자가 문서 상태 점검, 문서 노후 확인, 문서 감사, 어떤 문서가 오래됐는지, sync 대상 확인을 언급하면 반드시 이 스킬을 쓴다. 가볍기 때문에 주기 실행에 적합하다.
+description: docs/features/ 기능 문서의 상태를 테스트 실행 없이 점검한다 — HEAD 보다 뒤처진 문서, 미확인 항목이 남은 문서, 인벤토리와 파일의 불일치, 존재하지 않는 코드 참조, 테스트 인덱스 누락을 표로 뽑고 어느 기능부터 /feature-docs sync 해야 할지 우선순위를 제안한다. 사용자가 문서 상태 점검, 문서 노후 확인, 문서 감사, 어떤 문서가 오래됐는지, sync 대상 확인을 언급하면 이 스킬을 쓴다. 가볍기 때문에 주기 실행에 적합하다.
 argument-hint: "[뒤처짐 기준 커밋 수, 기본 5]"
 allowed-tools: Bash(python *) Bash(python3 *) Bash(git rev-parse *) Bash(git rev-list *) Bash(git log *)
 ---

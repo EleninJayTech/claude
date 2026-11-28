@@ -1,6 +1,6 @@
 ---
 name: release-notes
-description: docs/features/ 기능 문서의 변경 이력과 VERSION.md history, git log 를 태그·커밋 구간으로 모아 기능 단위로 묶인 릴리스 노트를 만든다. 사용자가 릴리스 노트, 배포 노트, 변경 사항 정리, 버전별 변경 내역, 이번 버전에 뭐가 바뀌었는지, 업데이트 안내문을 언급하면 반드시 이 스킬을 쓴다. 인수로 시작 태그와 끝 태그(또는 커밋)를 받으며, 하나만 주면 그 태그 이후 HEAD 까지다.
+description: docs/features/ 기능 문서의 변경 이력과 VERSION.md history, git log 를 태그·커밋 구간으로 모아 기능 단위로 묶인 릴리스 노트를 만든다. 사용자가 릴리스 노트, 배포 노트, 변경 사항 정리, 버전별 변경 내역, 이번 버전에 뭐가 바뀌었는지, 업데이트 안내문을 언급하면 이 스킬을 쓴다. 인수로 시작 태그와 끝 태그(또는 커밋)를 받으며, 하나만 주면 그 태그 이후 HEAD 까지다.
 argument-hint: "[시작 태그/커밋] [끝 태그/커밋, 기본 HEAD]"
 allowed-tools: Bash(git log *) Bash(git tag *) Bash(git describe *) Bash(git rev-parse *) Bash(git diff *)
 ---

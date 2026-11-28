@@ -1,6 +1,6 @@
 ---
 name: test-to-script
-description: docs/features/ 기능 문서의 자동 테스트 케이스(TC-xxx)를 무인 실행 가능한 스크립트로 변환한다 — 웹은 Playwright, Android/iOS 는 Maestro. 셀렉터 안정화(data-testid 부여)를 함께 제안하고, 변환 결과를 04_script_map.md 와 PROJECT.md 에 등록해 /feature-test 가 스크립트를 우선 실행하게 만든다. 사용자가 테스트 스크립트 생성, Playwright 변환, Maestro 플로우, 무인 테스트, CI 테스트, 스케줄러 테스트, 테스트 자동화 코드를 언급하면 반드시 이 스킬을 쓴다.
+description: docs/features/ 기능 문서의 자동 테스트 케이스(TC-xxx)를 무인 실행 가능한 스크립트로 변환한다 — 웹은 Playwright, Android/iOS 는 Maestro. 셀렉터 안정화(data-testid 부여)를 함께 제안하고, 변환 결과를 04_script_map.md 와 PROJECT.md 에 등록해 /feature-test 가 스크립트를 우선 실행하게 만든다. 사용자가 테스트 스크립트 생성, Playwright 변환, Maestro 플로우, 무인 테스트, CI 테스트, 스케줄러 테스트, 테스트 자동화 코드를 언급하면 이 스킬을 쓴다.
 argument-hint: "[F-id 또는 TC-id] (없으면 미변환 케이스 전부)"
 allowed-tools: Bash(git rev-parse *) Bash(npx playwright *) Bash(maestro *)
 ---
