@@ -54,7 +54,21 @@ async function measure() {
   return { cores, totalGB, availGB, cpu };
 }
 
-const specCapOf = (m, cfg) => Math.max(1, Math.min(cfg.max, Math.floor(m.cores / 2), Math.floor(m.totalGB / 4)));
+// 이 PC의 활성 세션 목록(공식 `claude agents --json`). 실패하면 null — 정리하지 않는다.
+function deviceSessions() {
+  let a;
+  try {
+    const fake = process.env.AGENT_GUARD_FAKE_SESSIONS;
+    a = fake !== undefined ? JSON.parse(fake)
+      : JSON.parse(execFileSync('claude', ['agents', '--json'], { encoding: 'utf8', timeout: 3000, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }));
+  } catch { return null; }
+  if (!Array.isArray(a)) return null;
+  const items = a.map(x => (typeof x === 'string' ? { sessionId: x } : x));
+  return { ids: new Set(items.map(x => String(x.sessionId))), total: items.length,
+    busy: items.filter(x => x.status === 'busy' || x.state === 'working').length };
+}
+
+const specCapOf =(m, cfg) => Math.max(1, Math.min(cfg.max, Math.floor(m.cores / 2), Math.floor(m.totalGB / 4)));
 const memRoom = (m, cfg, young) => Math.floor((m.availGB - cfg.reserveGB - young * cfg.perAgentGB) / cfg.perAgentGB);
 const nowCapOf = (m, cfg) => Math.max(1, Math.min(specCapOf(m, cfg), memRoom(m, cfg, 0)));
 const descOf = m => `논리 ${m.cores}코어·RAM ${Math.round(m.totalGB)}GB·여유 ${m.availGB.toFixed(1)}GB·CPU ${m.cpu}%`;
@@ -115,16 +129,29 @@ async function pre(input, cfg) {
   const me = `p-${String(now).padStart(13, '0')}-${process.pid}-${Math.random().toString(36).slice(2, 8).padEnd(6, '0')}.json`;
   writeMarker(me, { sid, t: now, type: input.tool_input?.subagent_type || '' });
   const mk = markers(now, cfg);
-  const ahead = mk.p.filter(x => x.name < me);
-  const live = mk.r.length + ahead.length;
-  const mine = [...mk.r, ...ahead].filter(x => x.sid === sid).length;
-  const young = ahead.length + mk.r.filter(x => now - x.t < cfg.warmupSec * 1000).length;
   const spec = specCapOf(m, cfg);
-  let why = null;
-  if (mine === 0) why = null;
-  else if (live >= spec) why = `사양 상한 ${spec}개`;
-  else if (memRoom(m, cfg, young) < 1) why = `여유 메모리 ${m.availGB.toFixed(1)}GB`;
-  else if (m.cpu >= cfg.cpuHigh) why = `CPU ${m.cpu}%`;
+  let ahead = [];
+  // 이 PC 전체(모든 세션)의 실행·대기 표식으로 판정한다. 세션의 첫 스폰은 상한+1칸까지, 메모리·CPU는 보지 않는다.
+  const decide = () => {
+    ahead = mk.p.filter(x => x.name < me);
+    const live = mk.r.length + ahead.length;
+    const mine = [...mk.r, ...ahead].filter(x => x.sid === sid).length;
+    const young = ahead.length + mk.r.filter(x => now - x.t < cfg.warmupSec * 1000).length;
+    if (mine === 0) return live >= spec + 1 ? `장비 상한 ${spec}개(첫 스폰 여유 1칸 포함)` : null;
+    if (live >= spec) return `사양 상한 ${spec}개`;
+    if (memRoom(m, cfg, young) < 1) return `여유 메모리 ${m.availGB.toFixed(1)}GB`;
+    if (m.cpu >= cfg.cpuHigh) return `CPU ${m.cpu}%`;
+    return null;
+  };
+  let why = decide();
+  // 상한에 걸렸으면 끝난 세션의 표식부터 지우고 다시 본다 — 목록에 자기 세션이 없으면 목록을 믿지 않는다.
+  if (why && !why.startsWith('여유 메모리') && !why.startsWith('CPU')) {
+    const ds = deviceSessions();
+    if (ds && ds.ids.has(sid)) {
+      for (const k of ['p', 'r']) mk[k] = mk[k].filter(x => { if (ds.ids.has(x.sid)) return true; rm(x.name); return false; });
+      why = decide();
+    }
+  }
   if (!why) return 'allow';
   rm(me);
   out('PreToolUse', { permissionDecision: 'deny', permissionDecisionReason:
@@ -163,13 +190,16 @@ async function status(json) {
   const m = await measure();
   const mk = markers(Date.now(), cfg);
   const wf = process.env.CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS || 'unset';
+  const ds = deviceSessions();
   const s = { cores: m.cores, totalGB: +m.totalGB.toFixed(1), availGB: +m.availGB.toFixed(1), cpu: m.cpu,
-    specCap: specCapOf(m, cfg), nowCap: nowCapOf(m, cfg), running: mk.r.length, pending: mk.p.length, off: cfg.off, workflowEnv: wf };
+    specCap: specCapOf(m, cfg), nowCap: nowCapOf(m, cfg), running: mk.r.length, pending: mk.p.length, off: cfg.off, workflowEnv: wf,
+    sessions: ds ? ds.total : null, busySessions: ds ? ds.busy : null };
   if (json) { console.log(JSON.stringify(s)); return; }
   console.log(`agent-guard 상태 (상태 폴더: ${DIR})`);
   console.log(`- PC: ${descOf(m)}`);
   console.log(`- 사양 상한 ${s.specCap} · 지금 상한 ${s.nowCap}`);
   console.log(`- 실행 중 ${s.running} · 대기 ${s.pending}`);
+  console.log(`- 이 PC 세션: ${ds ? `${ds.total}개 · 작업 중 ${ds.busy}` : '확인 불가(claude agents --json 실패)'}`);
   console.log(`- 가드: ${cfg.off ? '꺼짐(off)' : '켜짐'}`);
   console.log(`- 설정: ${CONFIG}${fs.existsSync(CONFIG) ? '' : ' (없음 — 기본값)'}`);
   console.log(`- workflow env: CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=${wf}`);
@@ -182,7 +212,7 @@ function selftest() {
   let n = 0;
   const call = (cmd, input, fake = {}, extraEnv = {}) => execFileSync(process.execPath, [SELF, cmd], {
     input: typeof input === 'string' ? input : JSON.stringify(input),
-    env: { ...process.env, AGENT_GUARD_DIR: tmp, AGENT_GUARD_FAKE: JSON.stringify({ ...base, ...fake }), AGENT_GUARD: '', ...extraEnv },
+    env: { ...process.env, AGENT_GUARD_DIR: tmp, AGENT_GUARD_FAKE: JSON.stringify({ ...base, ...fake }), AGENT_GUARD: '', AGENT_GUARD_FAKE_SESSIONS: 'null', ...extraEnv },
     encoding: 'utf8',
   });
   const files = p => { try { return fs.readdirSync(run).filter(x => x.startsWith(p)); } catch { return []; } };
@@ -198,7 +228,7 @@ function selftest() {
     ok(pre('S1') === '', '4 둘째 pre 허용');
     const d5 = pre('S1');
     ok(d5.includes('"permissionDecision":"deny"') && d5.includes('사양 상한') && files('').length === 2, '5 사양 상한 거부');
-    ok(pre('S2') === '', '6 다른 세션 최소 1개');
+    ok(pre('S2') === '', '6 다른 세션 첫 스폰 — 상한+1 미만이면 허용');
     reset(); ss('S1', 'A1'); ss('S1', 'A2');
     ok(pre('S1').includes('deny'), '7a 상한 거부');
     call('sub-stop', { session_id: 'S1', agent_id: 'A1' });
@@ -217,6 +247,12 @@ function selftest() {
     ok(call('pre', 'not json') === '', '13 잘못된 입력 무시');
     reset(); ss('S1', 'A1'); call('end', { session_id: 'S1' });
     ok(files('').filter(x => !x.startsWith('t-')).length === 0, '14 end 정리');
+    reset(); ss('S1', 'A1'); ss('S1', 'A2'); ss('S2', 'A3');
+    ok(pre('S3').includes('장비 상한'), '15 첫 스폰도 장비 상한+1이면 거부');
+    reset(); ss('S1', 'A1'); ss('S9', 'A2');
+    ok(pre('S1', {}, { AGENT_GUARD_FAKE_SESSIONS: '["S1"]' }) === '' && !files('r-').some(x => x.includes('S9')), '16 죽은 세션 표식 정리 뒤 허용');
+    reset(); ss('S1', 'A1'); ss('S9', 'A2');
+    ok(pre('S1', {}, { AGENT_GUARD_FAKE_SESSIONS: '["S9"]' }).includes('deny'), '17 목록에 자기 세션이 없으면 정리하지 않는다');
     console.log(`selftest OK (${n} checks)`);
   } catch (e) {
     console.log(`selftest FAIL: ${e.message}`);
