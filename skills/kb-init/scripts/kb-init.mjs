@@ -33,15 +33,21 @@ export const PRESET = {
     },
     todoType: '할일', todoFile: '할일.md', todoHeading: '할일',
     artType: '아티팩트', artFile: '아티팩트.md', artHeading: '아티팩트',
+    invType: '인벤토리', invFile: '인벤토리.md', invHeading: '인벤토리',
     outDir: '산출물', archiveDir: '보관',
     states: ['할일', '진행중', '보류', '완료'], done: '완료',
-    keys: { project: '프로젝트', due: '기한', added: '등록' },
+    keys: { project: '프로젝트', due: '기한', added: '등록', since: '대기' },
     kind: { work: '회사', personal: '개인' },
     pMulti: '<대상>/', pLabelMulti: '`<대상>/`', pLabelRoot: '저장소 루트',
     listSep: ' · ', dirSep: '·',
     todoWhat: '해야 할 일. 상태 추적 대상', artWhat: '게시한 Artifact·페이지 링크',
     oneLine: ' 한 줄 추가', single: '(단일 파일)', artWrites: d => ` — \`${d} 아티팩트\`가 쓴다`,
-    tree: { todo: '활성 할일 (한 줄 = 한 항목)', art: '게시한 링크 (한 줄 = 한 항목)', out: '생성한 md·html', archive: '완료·만료분' },
+    invWhat: '만들어 두고 잊기 쉬운 것 — 자동화·만료일·임시 조치·회신 대기', invWrites: d => ` — \`${d} 인벤토리\`가 쓴다`,
+    tree: { todo: '활성 할일 (한 줄 = 한 항목)', art: '게시한 링크 (한 줄 = 한 항목)', inv: '자동화·기한 (한 줄 = 한 항목)', out: '생성한 md·html', archive: '완료·만료분' },
+    invComments: [
+      '<!-- 형식: - 이름 — 종류:<종류> · PC:<호스트명> · 실물:task:<작업 이름> 또는 hook:<범위>/<이벤트>/<매처> · 주기:<주기> · 만료:<YYYY-MM-DD> · 등록:<YYYY-MM-DD> -->',
+      '<!-- 토큰·비밀번호·알림 토픽의 값은 쓰지 않는다. 이름과 관리 위치만 적는다. -->',
+    ],
     todoComments: a => [
       '<!-- 형식: - [상태] 제목 — 프로젝트:<이름> · 기한:<YYYY-MM-DD> · 등록:<YYYY-MM-DD> · <메모> -->',
       '<!-- 상태: 할일 | 진행중 | 보류 | 완료  (대괄호 안 단어만 교체한다) -->',
@@ -62,15 +68,21 @@ export const PRESET = {
     },
     todoType: 'todo', todoFile: 'todo.md', todoHeading: 'Todo',
     artType: 'artifact', artFile: 'artifacts.md', artHeading: 'Artifacts',
+    invType: 'inventory', invFile: 'inventory.md', invHeading: 'Inventory',
     outDir: 'outputs', archiveDir: 'archive',
     states: ['todo', 'doing', 'hold', 'done'], done: 'done',
-    keys: { project: 'project', due: 'due', added: 'added' },
+    keys: { project: 'project', due: 'due', added: 'added', since: 'since' },
     kind: { work: 'work', personal: 'personal' },
     pMulti: '<target>/', pLabelMulti: '`<target>/`', pLabelRoot: 'the repository root',
     listSep: ', ', dirSep: ', ',
     todoWhat: 'Things to do, tracked by state', artWhat: 'Published Artifact and page links',
     oneLine: ', one line each', single: '(single file)', artWrites: d => ` — added by \`${d}\``,
-    tree: { todo: 'active todos (one line each)', art: 'published links (one line each)', out: 'generated md and html', archive: 'finished todos' },
+    invWhat: 'Easy-to-forget things: automations, expiry dates, temporary fixes, pending replies', invWrites: d => ` — added by \`${d}\``,
+    tree: { todo: 'active todos (one line each)', art: 'published links (one line each)', inv: 'automations and dates (one line each)', out: 'generated md and html', archive: 'finished todos' },
+    invComments: [
+      '<!-- format: - name — kind:<kind> · pc:<host name> · live:task:<task name> or hook:<scope>/<event>/<matcher> · every:<period> · expires:<YYYY-MM-DD> · added:<YYYY-MM-DD> -->',
+      '<!-- Never write the value of a token, password or notification topic. Only its name and where it is kept. -->',
+    ],
     todoComments: a => [
       '<!-- format: - [state] title — project:<name> · due:<YYYY-MM-DD> · added:<YYYY-MM-DD> · <note> -->',
       '<!-- states: todo | doing | hold | done  (replace only the word inside the brackets) -->',
@@ -119,6 +131,8 @@ export function normalize(raw, root) {
     A[k] = raw[k] == null ? true : raw[k];
     if (typeof A[k] !== 'boolean') fail(`answers "${k}" must be true or false`);
   }
+  A.inventory = raw.inventory == null ? false : raw.inventory; // 기본 해제 — 기존 답 파일의 결과가 바뀌지 않게
+  if (typeof A.inventory !== 'boolean') fail('answers "inventory" must be true or false');
   A.commandPrefix = raw.commandPrefix == null ? '' : raw.commandPrefix;
   if (typeof A.commandPrefix !== 'string' || !/^[a-z0-9-]*$/.test(A.commandPrefix)) fail('answers "commandPrefix" must match ^[a-z0-9-]*$');
   A.dashboardCmd = raw.dashboardCmd == null ? '/kb-dashboard' : raw.dashboardCmd;
@@ -170,6 +184,7 @@ export function buildFiles(A, day = today()) {
   if (A.todo) rows.push(`| \`${L.todoType}\` | ${L.todoWhat} | \`${P}${L.todoFile}\`${L.oneLine} | ${L.single} | — |`);
   for (const k of A.types) if (k !== 'reference') { const [n, w, r, e] = T(k); rows.push(`| \`${n}\` | ${w} | \`${P}${n}/\` | ${r} | ${e} |`); }
   if (A.artifacts) rows.push(`| \`${L.artType}\` | ${L.artWhat} | \`${P}${L.artFile}\`${L.oneLine} | ${L.single}${L.artWrites(A.dashboardCmd)} | — |`);
+  if (A.inventory) rows.push(`| \`${L.invType}\` | ${L.invWhat} | \`${P}${L.invFile}\`${L.oneLine} | ${L.single}${L.invWrites(A.dashboardCmd)} | — |`);
   { const [n, w, r, e] = T('reference'); rows.push(`| \`${n}\` | ${w} | \`${P}${n}/\` | ${r} | ${e} |`); }
 
   const sharedDirs = A.shared ? [A.types.includes('prompt') ? T('prompt')[0] : null, ref].filter(Boolean) : [];
@@ -177,6 +192,7 @@ export function buildFiles(A, day = today()) {
   const pad = s => s + ' — '; // 한글 폭은 고정폭 정렬이 어긋나 구분자로만 나눈다
   if (A.todo) tree.push(pad(L.todoFile) + L.tree.todo);
   if (A.artifacts) tree.push(pad(L.artFile) + L.tree.art);
+  if (A.inventory) tree.push(pad(L.invFile) + L.tree.inv);
   for (const k of A.types) tree.push(pad(T(k)[0] + '/') + T(k)[1]);
   tree.push(pad(L.outDir + '/') + L.tree.out);
   if (A.todo) tree.push(pad(L.archiveDir + '/') + L.tree.archive);
@@ -186,14 +202,14 @@ export function buildFiles(A, day = today()) {
     TYPE_TABLE: rows.join('\n'),
     TARGET_LIST: A.targets.map(t => `\`${t.dir}/\`(${L.kind[t.kind]})`).join(L.listSep),
     SHARED_DIRS: sharedDirs.map(d => `\`${A.shared}/${d}/\``).join(L.dirSep),
-    REF: ref, TODO_FILE: L.todoFile, ART_FILE: L.artFile, OUT_DIR: L.outDir, ARCHIVE_DIR: L.archiveDir,
+    REF: ref, TODO_FILE: L.todoFile, ART_FILE: L.artFile, INV_FILE: L.invFile, SINCE_KEY: L.keys.since, OUT_DIR: L.outDir, ARCHIVE_DIR: L.archiveDir,
     CMD_LOG: cmd('log'), CMD_FIND: cmd('find'), CMD_TODO: cmd('todo'), CMD_REPORT: cmd('report'),
     NAME_LOG: name('log'), NAME_FIND: name('find'), NAME_TODO: name('todo'), NAME_REPORT: name('report'),
     CMD_DASH: A.dashboardCmd, FOLDER_TREE: tree.join('\n'),
     SPARSE_LINES: A.targets.map(t => `git sparse-checkout set .claude${A.shared ? ' ' + A.shared : ''} ${t.dir}   # ${L.kind[t.kind]}`).join('\n'),
     TARGET_DIR: '', TARGET_KIND: '',
   };
-  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, work: false };
+  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, inventory: A.inventory, work: false };
   const r = (file, v = {}, f = {}) => render(tpl(A.lang, file), { ...vars, ...v }, { ...flags, ...f });
 
   const files = [];
@@ -210,6 +226,7 @@ export function buildFiles(A, day = today()) {
   if (A.types.includes('tip')) dash.tipType = T('tip')[0];
   if (A.todo) dash.todo = { file: L.todoFile, states: L.states, done: L.done, dueKey: L.keys.due, archiveDir: L.archiveDir };
   dash.artifacts = A.artifacts ? { file: L.artFile, outputsDir: L.outDir } : { outputsDir: L.outDir };
+  if (A.inventory) { dash.inventory = { file: L.invFile }; if (dash.todo) dash.todo.sinceKey = L.keys.since; }
   dash.exclude = ['CLAUDE.md', 'CLAUDE.local.md', 'CLAUDE.local.md.example', 'README.md'];
   add('.claude/kb-dashboard.json', JSON.stringify(dash, null, 2));
 
@@ -223,6 +240,7 @@ export function buildFiles(A, day = today()) {
     add(`${B}CLAUDE.local.md.example`, r('claude-local-example.md'));
     if (A.todo) add(`${B}${L.todoFile}`, ['---', `type: ${L.todoType}`, `updated: ${day}`, '---', '', `# ${L.todoHeading} (${label})`, '', ...L.todoComments(L.archiveDir)].join('\n'));
     if (A.artifacts) add(`${B}${L.artFile}`, `---\ntype: ${L.artType}\nupdated: ${day}\n---\n\n# ${L.artHeading} (${label})\n\n`);
+    if (A.inventory) add(`${B}${L.invFile}`, ['---', `type: ${L.invType}`, `updated: ${day}`, '---', '', `# ${L.invHeading} (${label})`, '', ...L.invComments].join('\n'));
     for (const k of A.types) add(`${B}${T(k)[0]}/.gitkeep`, '');
     add(`${B}${L.outDir}/.gitkeep`, '');
     if (A.todo) add(`${B}${L.archiveDir}/.gitkeep`, '');
@@ -347,6 +365,26 @@ export async function selftest() {
       const c1 = JSON.parse(D.check({ root: r1 }).text);
       ok(c1.targets[0].artifacts === 1 && c1.targets[0].warningList.length === 0, 'artifact line scanned');
     } else skipped = true;
+    // 12. 인벤토리(기본 해제)
+    ok(!exists(path.join(r1, 'work/인벤토리.md')) && !JSON.parse(fs.readFileSync(path.join(r1, '.claude/kb-dashboard.json'), 'utf8')).inventory && !root1.includes('인벤토리 관리'), 'inventory off by default');
+    const r12 = path.join(tmp, 'inv');
+    const A12 = normalize({ lang: 'ko', targets: [{ dir: 'work', kind: 'work' }], inventory: true }, r12);
+    apply({ root: r12, answers: A12 });
+    const cfg12 = JSON.parse(fs.readFileSync(path.join(r12, '.claude/kb-dashboard.json'), 'utf8'));
+    const root12 = fs.readFileSync(path.join(r12, 'CLAUDE.md'), 'utf8');
+    ok(exists(path.join(r12, 'work/인벤토리.md')) && cfg12.inventory.file === '인벤토리.md' && cfg12.todo.sinceKey === '대기', 'inventory on: file and config');
+    ok(root12.includes('| `인벤토리` |') && root12.includes('## 인벤토리 관리'), 'inventory on: table row and section');
+    const r12e = path.join(tmp, 'inv-en');
+    apply({ root: r12e, answers: normalize({ lang: 'en', inventory: true }, r12e) });
+    ok(exists(path.join(r12e, 'inventory.md')) && texts(r12e).every(([, t]) => !/[가-힣]/.test(t)), 'en inventory has no Hangul');
+    throws(() => normalize({ lang: 'ko', inventory: 'yes' }, tmp), 'inventory must be boolean');
+    if (exists(dashJs)) {
+      const D = await import(pathToFileURL(dashJs).href);
+      for (const r of [r12, r12e]) {
+        const c = JSON.parse(D.check({ root: r }).text);
+        ok(c.targets.every(t => t.warningList.length === 0 && t.inventory === 0), 'kb-dashboard check clean with inventory: ' + path.basename(r));
+      }
+    }
     return `selftest OK (${n} checks${skipped ? ', dashboard cross-check skipped' : ''})`;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

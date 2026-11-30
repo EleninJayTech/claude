@@ -62,9 +62,9 @@
     {
       "name": "dandi-kb-dashboard",
       "source": "./plugins/dandi-kb-dashboard",
-      "description": "Scaffold a Markdown knowledge base (classified notes, a todo file, log/find/todo/report commands) and view it as one local, view-only HTML dashboard: todos by status and due date, published artifact links, tips, records by type, tags and search.",
+      "description": "Scaffold a Markdown knowledge base (classified notes, a todo file, log/find/todo/report commands) and view it as one local, view-only HTML dashboard: todos by status and due date, published artifact links, tips, records by type, tags and search, plus an inventory of automations and dates checked against this PC's scheduled tasks and hooks.",
       "license": "MIT",
-      "keywords": ["dashboard", "knowledge-base", "markdown", "todo", "notes", "scaffold"]
+      "keywords": ["dashboard", "knowledge-base", "markdown", "todo", "notes", "scaffold", "inventory"]
     },
     {
       "name": "dandi-agent-guard",

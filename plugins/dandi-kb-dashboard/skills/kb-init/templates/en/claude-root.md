@@ -86,6 +86,22 @@ Write **one item per line** in `{{P}}{{TODO_FILE}}`.
 - If an item needs a longer explanation, make it a record file and keep one line plus the file path in the todo file.
 
 <!--endif-->
+<!--if:inventory-->
+## Inventory
+
+Write easy-to-forget things in `{{P}}{{INV_FILE}}`, **one item per line**. The dashboard (`{{CMD_DASH}}`) compares them with what is really on this PC (scheduled tasks, hooks) and shows what stopped, what is not recorded and what is about to expire.
+
+```text
+- IP change alert — kind:task · pc:<host name> · live:task:ip-watch · every:daily · added:2026-01-15
+- Deploy token — kind:expiry · expires:2026-06-30 · where:password manager · added:2026-01-15
+```
+
+- **When to add a line**: you created a scheduled task, hook or notification; you issued a token or certificate with an expiry date; you made a temporary fix that should be undone later; you use a runtime or OS with an end-of-support date.
+- When you start waiting for an outside reply, add `{{SINCE_KEY}}:YYYY-MM-DD` to the todo line (the days waited are shown).
+- Add lines with the dashboard skill's inventory argument. The format is defined in that skill's `references/config.md`.
+- **Never write values** — for tokens, passwords and notification topics, write only the name and where it is kept.
+
+<!--endif-->
 ## Writing principles — the reader is Claude, not a person
 
 The user does not read these files directly. They ask and get answers. So write **for search and recombination.**

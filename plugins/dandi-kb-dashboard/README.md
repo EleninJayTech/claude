@@ -18,15 +18,21 @@ Third-party marketplaces don't auto-update by default — enable it in `/plugin`
 | Command | What it does | Arguments |
 |---|---|---|
 | `/dandi-kb-dashboard:kb-init` | Creates a knowledge base in an empty folder: a root `CLAUDE.md` with the classification table, target and type folders, a todo file, four project skills (`/log`, `/find`, `/todo`, `/report`), a README, `.gitignore`, and the dashboard config. Existing files are never overwritten; no remote repository is created | optional folder path |
-| `/dandi-kb-dashboard:kb-dashboard` | Builds the dashboard page and opens it in the browser | none (build and open), `아티팩트 <URL> <title>` (record one published artifact link; no commit), `설정` (create or edit the config), `점검` (check the config and note formats) |
+| `/dandi-kb-dashboard:kb-dashboard` | Builds the dashboard page and opens it in the browser | none (build and open), `아티팩트 <URL> <title>` (record one published artifact link; no commit), `인벤토리 [what to record]` (list stopped or unrecorded automations and record them one line each; no commit), `감시 <켜기|끄기|상태>` (turn the session-start check on/off, or show it), `설정` (create or edit the config), `점검` (check the config and note formats) |
 
 Manual invocation only — Claude never starts it on its own.
 
 The first run creates `<repo>/.claude/kb-dashboard.json` with you: target folders, record types, todo states and the page language (`ko` or `en`). The script follows that file only. A knowledge base made by kb-init already has this file, so the dashboard opens without the setup step.
 
+## Inventory and the session-start check
+
+An optional inventory file (`inventory.file` in the config) holds one line per easy-to-forget thing: scheduled tasks, hooks, notification channels, update settings, cloud schedules, expiry dates, temporary fixes, end-of-support dates, pending replies, and where secrets are kept (names only — never values). When the page is built, the script **reads** this PC: Windows scheduled tasks (via the built-in Windows PowerShell 5.1, so the check survives a missing `pwsh`), hooks in your Claude Code settings, plugin, marketplace and MCP server names. It flags tasks that failed, have not run for well past their period (at least four days), point at a missing program or script, are disabled, are gone, or use a version-pinned `WindowsApps` path, and lists user-made tasks and hooks that are not recorded yet. It never changes a task. Scheduled tasks are read on Windows only; elsewhere the page shows the records and the Claude Code side.
+
+The plugin carries a `SessionStart` hook that runs this check once a day — but it does nothing until you run `/dandi-kb-dashboard:kb-dashboard 감시 켜기` for a repository (state file `~/.claude/kb-dashboard/watch.json`). When something is wrong it adds one line to the session context for Claude to pass on. On a company PC, check your policy first: plugins run code with your permissions.
+
 ## Requirements
 
-Node.js 18 or later. Built-in modules only — nothing to `npm install`. Tested on Windows 11; macOS and Linux open the page with `open` / `xdg-open` (not yet verified).
+Node.js 18 or later. Reading scheduled tasks uses Windows PowerShell 5.1 (`%SystemRoot%System32WindowsPowerShell1.0powershell.exe`), which ships with Windows. Built-in modules only — nothing to `npm install`. Tested on Windows 11; macOS and Linux open the page with `open` / `xdg-open` (not yet verified).
 
 ## Uninstall
 
@@ -34,7 +40,7 @@ Node.js 18 or later. Built-in modules only — nothing to `npm install`. Tested 
 /plugin uninstall dandi-kb-dashboard@dandi
 ```
 
-Uninstalling removes the skill only. Delete the generated pages in `~/.claude/kb-dashboard/` yourself. The config `.claude/kb-dashboard.json` and any artifact list file belong to your repository and stay there. A knowledge base created by kb-init (folders, notes, `CLAUDE.md`, the four project skills) belongs to your repository and stays.
+Uninstalling removes the skills and the session-start hook. Delete the generated pages and `watch.json` in `~/.claude/kb-dashboard/` yourself. The config `.claude/kb-dashboard.json` and any artifact list file belong to your repository and stay there. A knowledge base created by kb-init (folders, notes, `CLAUDE.md`, the four project skills) belongs to your repository and stays.
 
 ## Already installed via the Dandi drop-in docs?
 
