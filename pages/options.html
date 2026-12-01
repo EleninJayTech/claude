@@ -1203,17 +1203,37 @@ details.sect>summary h2{margin:0}
 </details>
   </div>
 
+  <div class="opt">
+    <div class="opt-head"><span class="id">&sect;23</span><span class="name">evidence-research</span><span class="badge b-off">off by default &middot; creates a research folder</span></div>
+    <p class="lead">A skill that runs a research project from start to finish where several candidates (services, tools, products, methods &mdash; anything) are <b>judged against the conditions you set</b>. Answering questions shapes the scope and the conditions, a <b>different agent from the one that researched reopens the sources to verify</b>, and every figure carries an evidence ID. At the end you get a handoff document another session can pick up as is, plus a results page.</p>
+    <details class="more"><summary>Details</summary>
+<dl>
+      <dt>When to use it</dt><dd>You have several candidates and need to sort out, with evidence, which one fits your conditions &mdash; when the research is long enough to span sessions, or each figure has to be checked. Research where one question and a single narrative report are enough belongs to the built-in <code class="i">deep-research</code>, not this skill</dd>
+      <dt>The steps</dt><dd><code>/evidence-research intake</code> &mdash; tidies your notes, then asks a few questions at a time, twenty-questions style, to settle the goal, constraints and the conditions that filter candidates (each round points out answers that contradict each other or carry risk). Early on it also asks <b>whether raw pages fetched with curl and text pulled out of PDFs count as evidence</b> &mdash; that is your call &rarr; <code>scaffold</code> &mdash; builds the research folder from that brief &rarr; <code>run &lt;stage&gt;</code> &mdash; runs research, verification and fixes for each stage with <b>separate subagents</b> &rarr; <code>report</code> &mdash; finishes the handoff document and builds the results page. Calling <code>/evidence-research</code> with no argument reads the folder and tells you the next command (it writes nothing). To re-verify a single results document, <code>verify &lt;document&gt;</code></dd>
+      <dt>What gets created</dt><dd><b>Only inside the research folder you pick</b> &mdash; the brief <code class="i">docs/00_brief.md</code>, a <code class="i">CLAUDE.md</code> holding the research rules, a run-order <code class="i">README.md</code>, stage and verification instructions, an evidence ledger folder <code class="i">evidence/</code>, and a handoff document that doubles as the status board, <code class="i">results/FINAL_HANDOFF.md</code>. The results page is a private Artifact if the Artifact tool is available, otherwise a local HTML file. It shows the list of files and asks for approval before writing</dd>
+      <dt>What the result looks like</dt><dd>The last stage scores candidates with two sets of weights, and cells without evidence are shown as &ldquo;no evidence&rdquo; rather than hidden. If no candidate meets every condition, it does not force a pick &mdash; it suggests <b>the quickest experiment to settle it</b></dd>
+      <dt>What it doesn&rsquo;t do</dt><dd>Nothing that reaches outside, such as signing up, paying, posting or sending messages (anything that costs money is only written down as &ldquo;needs approval&rdquo;). It does not edit files outside the research folder, does not commit, and does not draw firm legal or tax conclusions</dd>
+      <dt>Why off by default</dt><dd>It creates a research folder and starts several subagents, so it <b>uses a lot of your allowance</b>; no mode turns it on for you, and it is in no bundle. Check it yourself if you need it</dd>
+      <dt>Scope</dt><dd><b>Global by default</b> &mdash; research folders can be made anywhere. Pick project (committed) if the team needs to share the same procedure</dd>
+      <dt>Invocation</dt><dd><b>Manual only by default</b> &mdash; it uses a lot of allowance, so it should not load itself. Even if you pick automatic, the approval before writing stays</dd>
+      <dt>How to install</dt><dd>The install copies the skill folder. To get it as a <b>plugin</b> instead, run <code>/plugin marketplace add EleninJayTech/claude</code> &rarr; <code>/plugin install dandi-evidence-research@dandi</code> yourself (it is then called <code class="i">/dandi-evidence-research:evidence-research</code>, and no skill name alias attaches)</dd>
+      <dt>Watch out</dt><dd>If a skill or command whose name or description combines research with evidence or verification already exists, you are asked whether to keep it or replace it &mdash; with two research procedures, the rules of a research folder split. The built-in <code class="i">deep-research</code> does a different job and does not count</dd>
+      <dt>Removing it</dt><dd>Delete the <code class="i">evidence-research/</code> folder in the scope you installed it to (it creates no hooks or settings). For the plugin, <code class="i">/plugin uninstall dandi-evidence-research@dandi</code>. Research folders you made are your data, so they <b>stay</b></dd>
+    </dl>
+</details>
+  </div>
+
   <h3>Follow-up questions for any skill</h3>
   <div class="tbl">
   <table>
     <tr><th style="width:120px">Question</th><th>Choices</th></tr>
     <tr>
       <td><b>Scope</b></td>
-      <td><b>Global</b> (<code class="i">~/.claude/skills/</code>) &mdash; available in every project on your machine / <b>project</b> (<code class="i">.claude/skills/</code>) &mdash; this repository only; commit it and the team shares it. The feature-doc set, refactor and kr-ui-guide are used regardless of repository, pc-clean and win-setup are tools for the PC, ops-kit and agent-tune look up each project themselves, role-agents creates agents in whichever project folder you call it from, tool-tune handles tools installed per PC, and the knowledge base set is called before a knowledge base exists or from sessions in other folders, so <b>global is their default</b>. Policy notes (&sect;11) and the feature change log (&sect;13) are <b>fixed</b> to the project, session-board (&sect;12) and agent-guard (&sect;19) to global and the diff review tools (&sect;16) to this PC, so instead of this question you are simply told. This question is never skipped in any mode &mdash; if your machine already has a global skill of the same name, a project install is shadowed by it and never runs</td>
+      <td><b>Global</b> (<code class="i">~/.claude/skills/</code>) &mdash; available in every project on your machine / <b>project</b> (<code class="i">.claude/skills/</code>) &mdash; this repository only; commit it and the team shares it. The feature-doc set, refactor and kr-ui-guide are used regardless of repository, pc-clean and win-setup are tools for the PC, ops-kit and agent-tune look up each project themselves, role-agents creates agents in whichever project folder you call it from, evidence-research makes research folders anywhere, tool-tune handles tools installed per PC, and the knowledge base set is called before a knowledge base exists or from sessions in other folders, so <b>global is their default</b>. Policy notes (&sect;11) and the feature change log (&sect;13) are <b>fixed</b> to the project, session-board (&sect;12) and agent-guard (&sect;19) to global and the diff review tools (&sect;16) to this PC, so instead of this question you are simply told. This question is never skipped in any mode &mdash; if your machine already has a global skill of the same name, a project install is shadowed by it and never runs</td>
     </tr>
     <tr>
       <td><b>Invocation</b></td>
-      <td><b>Automatic</b> &mdash; Claude loads it when it detects relevant work (default) / <b>manual only</b> &mdash; it runs only when you type <code class="i">/svg-design</code> (adds one <code class="i">disable-model-invocation: true</code> line to the file). For the browser checking rules (<code class="i">browser-check</code>), <b>automatic is recommended</b> &mdash; they only help if they load themselves when Claude checks. <code class="i">win-setup</code>, on the other hand, changes PC settings, and <code class="i">kb-init</code> and <code class="i">kb-dashboard</code> only create a knowledge base or build a page when you call them, <code class="i">agent-tune</code> edits agent definition files, <code class="i">role-agents</code> creates agent files, and <code class="i">tool-tune</code> updates and installs tools on your PC, so all of them are <b>manual only by default</b></td>
+      <td><b>Automatic</b> &mdash; Claude loads it when it detects relevant work (default) / <b>manual only</b> &mdash; it runs only when you type <code class="i">/svg-design</code> (adds one <code class="i">disable-model-invocation: true</code> line to the file). For the browser checking rules (<code class="i">browser-check</code>), <b>automatic is recommended</b> &mdash; they only help if they load themselves when Claude checks. <code class="i">win-setup</code>, on the other hand, changes PC settings, and <code class="i">kb-init</code> and <code class="i">kb-dashboard</code> only create a knowledge base or build a page when you call them, <code class="i">agent-tune</code> edits agent definition files, <code class="i">role-agents</code> creates agent files, <code class="i">evidence-research</code> starts several subagents and uses a lot of allowance, and <code class="i">tool-tune</code> updates and installs tools on your PC, so all of them are <b>manual only by default</b></td>
     </tr>
     <tr>
       <td><b>Name alias</b></td>
@@ -1221,7 +1241,7 @@ details.sect>summary h2{margin:0}
     </tr>
     <tr>
       <td><b>Already a plugin</b></td>
-      <td>Asked only for the feature-doc set, refactor, kr-ui-guide, browser-check, pc-clean, ops-kit, win-setup, the knowledge base set (kb-init, kb-dashboard), agent-tune, tool-tune and role-agents, and only when the same skills are already turned on as a <code class="i">dandi</code> plugin. <b>Keep</b> &mdash; the plugin stays and the copy is skipped / <b>replace</b> &mdash; the plugin is removed, then the copy is installed. Having both would put two identical skills in front of Claude. Session-board and agent-guard are asked about separately, when their hooks would run twice. To remove a skill you got as a plugin, follow that plugin&rsquo;s own uninstall steps (<code class="i">/plugin uninstall dandi-refactor@dandi</code>, for example)</td>
+      <td>Asked only for the feature-doc set, refactor, kr-ui-guide, browser-check, pc-clean, ops-kit, win-setup, the knowledge base set (kb-init, kb-dashboard), agent-tune, tool-tune, role-agents and evidence-research, and only when the same skills are already turned on as a <code class="i">dandi</code> plugin. <b>Keep</b> &mdash; the plugin stays and the copy is skipped / <b>replace</b> &mdash; the plugin is removed, then the copy is installed. Having both would put two identical skills in front of Claude. Session-board and agent-guard are asked about separately, when their hooks would run twice. To remove a skill you got as a plugin, follow that plugin&rsquo;s own uninstall steps (<code class="i">/plugin uninstall dandi-refactor@dandi</code>, for example)</td>
     </tr>
   </table>
   </div>
@@ -1466,7 +1486,7 @@ details.sect>summary h2{margin:0}
     Resolved or not, if you no longer want it (holding off, the organization has said no for good, you decided not to sign in), it is switched to &ldquo;not selected&rdquo; &mdash; so the same question stops coming back.
   </p>
   <p>
-    Copied skills (the feature-doc set, refactor, kr-ui-guide, browser-check, pc-clean, session-board, ops-kit, win-setup, kb-init, kb-dashboard, agent-guard, agent-tune, tool-tune, role-agents) are compared with the published version <b>file by file, contents included</b> &mdash; a revision that only reworded things still counts.
+    Copied skills (the feature-doc set, refactor, kr-ui-guide, browser-check, pc-clean, session-board, ops-kit, win-setup, kb-init, kb-dashboard, agent-guard, agent-tune, tool-tune, role-agents, evidence-research) are compared with the published version <b>file by file, contents included</b> &mdash; a revision that only reworded things still counts.
     If anything differs, the skill is shown as an <b>older install</b> and the install step replaces the whole folder.
   </p>
   </details>
@@ -1535,7 +1555,7 @@ details.sect>summary h2{margin:0}
 <a class="totop" href="#toc">&uarr; Contents</a>
 
 <footer>
-  Dandi &middot; Install options dictionary &middot; based on 00_통합-설치.md &middot; 2026-11-30<br>
+  Dandi &middot; Install options dictionary &middot; based on 00_통합-설치.md &middot; 2026-12-02<br>
   The source of truth for each item is its own document (01&ndash;06). This page exists so people can read and judge; it does not change the install procedure itself.<br>
   Repository: github.com/EleninJayTech/claude &middot;
   <a href="../index.html">Guide</a> &middot; <a href="intro.html">Intro</a> &middot; <a href="demo.html">Walkthrough</a> &middot; <a href="learn.html">Course</a> &middot; <a href="skills.html">Skill catalog</a> &middot; <a href="terminal.html">Terminal intro</a><br>
