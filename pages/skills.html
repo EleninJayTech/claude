@@ -85,6 +85,17 @@ p.sub{margin-top:14px;color:var(--ink-soft);line-height:1.6;max-width:42em}
 .ghead .src{font-family:var(--sans);font-size:12.5px;color:var(--ink-soft)}
 .gnote{margin-top:12px;font-size:14px;line-height:1.6;color:var(--ink-soft);max-width:46em}
 
+/* ── 묶음 ── */
+.cat{margin-top:64px;scroll-margin-top:70px}
+.cat h2{margin:0}
+.catlead{margin-top:8px;font-size:15px;line-height:1.6;color:var(--ink-soft);max-width:46em}
+.cat + .group{margin-top:22px}
+.ghead h3{margin:0;font-size:20px}
+.skill{scroll-margin-top:136px}
+.pair{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:0 10px;font-family:var(--sans);font-size:12.5px;color:var(--ink-soft)}
+.pair b{font-weight:600}
+.pair a{font-family:var(--mono);padding:12px 2px;min-width:44px;text-align:center;white-space:nowrap}
+
 /* ── 카드 ── */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px;margin-top:18px}
 .skill{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px 18px;
@@ -242,50 +253,36 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
     <tr><td><code>/dropin-pick</code></td><td><code>[kind&hellip;]</code> &mdash; asked if omitted &middot; manual only</td><td>You want only one kind of item &mdash; just the configuration, just MCP, just plugins &mdash; or, with <code>프로필</code> (profile), to change your operating profile or usage pattern</td><td>Only the items you picked, and the install record updated to match &mdash; with <code>프로필</code>, nothing new is installed: only the changes you approve to what is already there</td></tr>
     <tr><td><code>/scope</code></td><td><code>&lt;task&gt;</code> &mdash; asked if omitted &middot; manual only</td><td>This session should do one thing and stop</td><td>That task done and checked, plus a one-line-each list of what was left out of scope</td></tr>
 
-    <tr><th class="grp" colspan="4" scope="colgroup">Feature docs, tests, releases &middot; 03 §7</th></tr>
+    <tr><th class="grp" colspan="4" scope="colgroup">Plan, code, feature docs &middot; 03 §7, §8 &middot; 02 STEP 3 ⓔ</th></tr>
     <tr><td><code>/feature-docs</code></td><td><code>init</code> | <code>sync [base]</code></td><td>First write-up, or folding in what changed</td><td>All of <code>docs/features/</code></td></tr>
     <tr><td><code>/feature-test</code></td><td><code>[F-003 | TC-F003-01]</code> &mdash; all if omitted</td><td>You want the spec&rsquo;s cases actually run</td><td>A dated report &mdash; screenshots only for failures and visual checks</td></tr>
     <tr><td><code>/feature-doc-audit</code></td><td><code>[threshold, default 5]</code></td><td>A cheap staleness check</td><td>A table and a suggested sync order, in chat</td></tr>
     <tr><td><code>/feature-doc-guard</code></td><td><code>install</code> | <code>uninstall</code> | <code>check</code></td><td>Commits keep landing without their docs</td><td>The hooks, or a blocked commit</td></tr>
     <tr><td><code>/test-to-script</code></td><td><code>[F-003 | TC-F003-01]</code> &mdash; all unconverted</td><td>Hand-run cases should run themselves</td><td>Runnable test files</td></tr>
     <tr><td><code>/release-notes</code></td><td><code>[from tag] [to tag]</code></td><td>A version is about to ship</td><td><code>docs/releases/&lt;end tag or date&gt;.md</code></td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Code quality &middot; 03 §8</th></tr>
     <tr><td><code>/refactor</code></td><td><code>[all | path | commitA..commitB | check [scope]] [nocheck]</code></td><td>Tidying code without changing behaviour</td><td>A report &mdash; the commit stays yours</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Planning with another model &middot; 02 STEP 3 ⓔ</th></tr>
     <tr><td><code>/plan-&lt;model&gt;</code></td><td>what to plan &middot; manual-only suggested</td><td>Design forks to settle before any code</td><td>A plan file under <code>docs/plans/</code></td></tr>
 
-    <tr><th class="grp" colspan="4" scope="colgroup">Front-end design &middot; 03 §2, §3, §5, §9, §14</th></tr>
+    <tr><th class="grp" colspan="4" scope="colgroup">Design and screen checks &middot; 03 §2, §3, §5, §9, §14</th></tr>
     <tr><td><code>/svg-design</code></td><td>none &mdash; describe the effect</td><td>Building or fixing an SVG filter effect</td><td>Filter code that survives real browsers</td></tr>
     <tr><td><code>/frontend-design</code></td><td>none &mdash; describe the UI</td><td>A new interface needs a direction</td><td>Direction, decided before the markup</td></tr>
     <tr><td><code>/browser-check</code></td><td>none &mdash; it loads itself</td><td>Claude checks or debugs a page &mdash; or a running Flutter app &mdash; it built</td><td>Verdicts from the values read &mdash; screenshots only where the look is judged</td></tr>
     <tr><td><code>/kr-ui-guide</code></td><td>none &mdash; it loads itself</td><td>Korean-facing UI, icons, colour &mdash; games included</td><td>A proposal with contrast maths and tokens</td></tr>
     <tr><td><code>/kr-ui-styles</code></td><td>none &mdash; it loads itself when a style pack is set or you ask about other styles</td><td>A Korean-facing screen that should look editorial / monochrome, dark / neon, kitsch / illustrated or neo-brutalist instead of the default</td><td>A design in the pack&rsquo;s tokens, with contrast maths</td></tr>
 
-    <tr><th class="grp" colspan="4" scope="colgroup">PC upkeep &middot; 03 §10, §17</th></tr>
-    <tr><td><code>/pc-clean</code></td><td><code>[점검만]</code> &mdash; check only; check, then offer cleanup, if omitted</td><td>This Windows PC has got slow</td><td>A check table &mdash; only the items you approve are cleaned</td></tr>
-    <tr><td><code>/win-setup</code></td><td><code>[진단만|diagnose | 검증|verify]</code> &mdash; diagnose only &middot; final check after a reboot; diagnose, then fix what you approve, if omitted &middot; manual only</td><td>A Windows PC is being set up for Claude Code, or the terminal still opens the old PowerShell</td><td>A verdict table &mdash; only the items you approve are changed, each backed up first</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Sessions side by side &middot; 03 §12</th></tr>
+    <tr><th class="grp" colspan="4" scope="colgroup">Agents and parallel work &middot; 03 §12, §19, §20, §22</th></tr>
     <tr><td><code>/session-board</code></td><td>none &mdash; the hooks report on their own</td><td>More than one session is open in the same folder</td><td>A list of the other sessions and their edited files &mdash; nothing is blocked</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Parallel agents &middot; 03 §19</th></tr>
     <tr><td><code>/agent-guard</code></td><td>none &mdash; the hooks work on their own</td><td>Parallel subagents slow the PC down, a spawn was refused, or you want a different limit</td><td>A one-line limit at session start &mdash; spawns over it are refused and started again later</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Agent models &middot; 03 §20</th></tr>
     <tr><td><code>/agent-tune</code></td><td><code>[점검 | 되돌리기 [agent&hellip;]]</code> &mdash; check (read-only) &middot; revert; propose and apply if omitted &middot; manual only</td><td>Your subagents seem to run on a model too costly or too weak for their job</td><td>Only the <code>model:</code> and <code>effort:</code> lines of the agents you approve, plus an assignment record</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Role agents &middot; 03 §22</th></tr>
     <tr><td><code>/role-agents</code></td><td><code>[점검 | 제거]</code> &mdash; check (read-only) &middot; remove; ask, preview and create what you approve if omitted &middot; manual only</td><td>You want helper agents for work roles &mdash; planning, design, QA, operations and the like &mdash; without writing them yourself</td><td>One agent file per role you approve, plus a record of what it made</td></tr>
 
-    <tr><th class="grp" colspan="4" scope="colgroup">Tool versions &middot; 03 §21</th></tr>
+    <tr><th class="grp" colspan="4" scope="colgroup">PC and tools &middot; 03 §10, §17, §21</th></tr>
+    <tr><td><code>/pc-clean</code></td><td><code>[점검만]</code> &mdash; check only; check, then offer cleanup, if omitted</td><td>This Windows PC has got slow</td><td>A check table &mdash; only the items you approve are cleaned</td></tr>
+    <tr><td><code>/win-setup</code></td><td><code>[진단만|diagnose | 검증|verify]</code> &mdash; diagnose only &middot; final check after a reboot; diagnose, then fix what you approve, if omitted &middot; manual only</td><td>A Windows PC is being set up for Claude Code, or the terminal still opens the old PowerShell</td><td>A verdict table &mdash; only the items you approve are changed, each backed up first</td></tr>
     <tr><td><code>/tool-tune</code></td><td><code>[점검 | 되돌리기 [tool&hellip;]]</code> &mdash; check (read-only) &middot; revert; check, suggest and apply what you approve if omitted &middot; manual only</td><td>A tool Claude works with may be out of date, or something better may now do its job</td><td>A table of only the tools that differ &mdash; only the items you approve are updated or installed alongside, each previous version recorded</td></tr>
 
-    <tr><th class="grp" colspan="4" scope="colgroup">Deploy and operate &middot; 03 §15</th></tr>
+    <tr><th class="grp" colspan="4" scope="colgroup">Operations and records &middot; 03 §15, §18</th></tr>
     <tr><td><code>/ops-kit</code></td><td><code>init</code> | <code>runbook</code> | <code>hub</code> | <code>dashboard</code> | <code>health</code> | <code>backup</code> | <code>limits</code> | <code>sync</code> | <code>check</code> &mdash; <code>check</code> is read-only</td><td>A project you run alone is about to be deployed, or its deploy settings changed</td><td>Only the outputs you pick, under <code>docs/status/</code>, plus a status file</td></tr>
-
-    <tr><th class="grp" colspan="4" scope="colgroup">Knowledge base &middot; 03 §18</th></tr>
     <tr><td><code>/kb-init</code></td><td><code>[folder path]</code> &mdash; the current folder if omitted &middot; manual only</td><td>You want a notes repository Claude files and searches for you, and have nothing set up yet</td><td>A knowledge base in an empty folder &mdash; its <code>CLAUDE.md</code>, folders, four project skills and the dashboard config; existing files untouched</td></tr>
     <tr><td><code>/kb-dashboard</code></td><td><code>[아티팩트 &lt;URL&gt; &lt;title&gt; | 인벤토리 | 감시 켜기·끄기·상태 | 설정 | 점검]</code> &mdash; record one published link &middot; record and check easy-to-forget automations &middot; the once-a-day session-start check &middot; set up the config &middot; check formats; build and open the page if omitted &middot; manual only</td><td>You keep notes as Markdown files and want their todos, links and records on one page &mdash; or want to know when a scheduled task you set up quietly stopped</td><td>One local HTML page outside the repository &mdash; with <code>아티팩트</code> or <code>인벤토리</code>, one line in the list, not committed</td></tr>
   </tbody>
@@ -297,25 +294,22 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   <input id="q" type="search" placeholder="Filter by name or task — e.g. test, commit, release" autocomplete="off">
   <button class="chip" data-g="all" aria-pressed="true">All</button>
   <button class="chip" data-g="session" aria-pressed="false">Session</button>
-  <button class="chip" data-g="docs" aria-pressed="false">Feature docs</button>
-  <button class="chip" data-g="code" aria-pressed="false">Code</button>
-  <button class="chip" data-g="plan" aria-pressed="false">Planning</button>
+  <button class="chip" data-g="build" aria-pressed="false">Plan · code · docs</button>
   <button class="chip" data-g="design" aria-pressed="false">Design</button>
-  <button class="chip" data-g="pc" aria-pressed="false">PC</button>
-  <button class="chip" data-g="board" aria-pressed="false">Parallel sessions</button>
-  <button class="chip" data-g="guard" aria-pressed="false">Parallel agents</button>
-  <button class="chip" data-g="tune" aria-pressed="false">Agent models</button>
-  <button class="chip" data-g="roles" aria-pressed="false">Role agents</button>
-  <button class="chip" data-g="tools" aria-pressed="false">Tool versions</button>
-  <button class="chip" data-g="ops" aria-pressed="false">Operations</button>
-  <button class="chip" data-g="kb" aria-pressed="false">Knowledge base</button>
+  <button class="chip" data-g="agents" aria-pressed="false">Agents · parallel work</button>
+  <button class="chip" data-g="pc" aria-pressed="false">PC · tools</button>
+  <button class="chip" data-g="ops" aria-pressed="false">Operations · records</button>
   <span class="count" id="count"></span><button type="button" class="xbtn" data-expand data-open="Expand all" data-close="Collapse all" aria-pressed="false">Expand all</button>
 </div>
 
+<div class="cat" data-c="session">
+  <h2>Running a session</h2>
+  <p class="catlead">Opens and closes a session, and keeps the installed setup current. <b>Together</b> &mdash; open with <code>/resume</code>, close with <code>/wrap</code>, and declare <code>/scope</code> in between when the session should do one thing only. The <code>dropin-</code> family reports drift (<code>/dropin-check</code>), refreshes the documents (<code>/dropin-update</code>) and re-applies the setup (<code>/dropin-apply</code>) &mdash; <code>/dropin-sync</code> runs all three in one go.</p>
+</div>
 <!-- ══════════ GROUP: session ══════════ -->
-<section class="group" data-g="session">
+<section class="group" data-g="session" data-c="session">
   <div class="ghead">
-    <h2 style="margin-top:0">Running a session</h2>
+    <h3 style="margin-top:0">Running a session</h3>
     <span class="src">installed by document 01 §D-4 &middot; global scope</span>
   </div>
   <p class="gnote">These are the heartbeat of the setup. Two open and close every session; the <code>dropin-</code> family answers a different question &mdash; has your configuration fallen behind the documents it came from, and how do you pull it forward again? <code>/scope</code> is the odd one out: it changes nothing until you call it, and then keeps the session to the one task you named.</p>
@@ -440,10 +434,14 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
+<div class="cat" data-c="build">
+  <h2>Plan, code, feature docs</h2>
+  <p class="catlead">From the plan before any code to the cleanup, feature docs, tests and release notes after it. <b>Together</b> &mdash; when the design could go several ways, plan first with <code>/plan-&lt;model&gt;</code>. Once the feature works, tidy it with <code>/refactor</code>, feed the change into the spec with <code>/feature-docs sync</code>, and check it on the real screen with <code>/feature-test</code>. On release day <code>/release-notes</code> reads those docs.</p>
+</div>
 <!-- ══════════ GROUP: docs ══════════ -->
-<section class="group" data-g="docs">
+<section class="group" data-g="docs" data-c="build">
   <div class="ghead">
-    <h2 style="margin-top:0">Feature docs, tests, releases</h2>
+    <h3 style="margin-top:0">Feature docs, tests, releases</h3>
     <span class="src">installed by document 03 §7 &middot; a set of six</span>
   </div>
   <p class="gnote">These six are one machine with six levers. They share the same file names and front-matter keys under <code>docs/features/</code>, so they are installed together or not at all &mdash; a partial install fails quietly rather than loudly. <code>/feature-docs init</code> is the door; four of the other five refuse to start until it has run &mdash; only <code>/release-notes</code> carries on without it. If you only want changes made <em>after</em> setup noted lightly, one line each, that is a different item: the feature change log (03 §13), a rule file rather than skills &mdash; nothing to run, nothing to document up front. Need the features you already have written up? That is this set.</p>
@@ -617,9 +615,9 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 </section>
 
 <!-- ══════════ GROUP: code ══════════ -->
-<section class="group" data-g="code">
+<section class="group" data-g="code" data-c="build">
   <div class="ghead">
-    <h2 style="margin-top:0">Code quality</h2>
+    <h3 style="margin-top:0">Code quality</h3>
     <span class="src">installed by document 03 §8 &middot; stands alone</span>
   </div>
   <p class="gnote">Independent of the six above. It will use the feature docs if they happen to be there, and works perfectly well when they are not.</p>
@@ -644,9 +642,9 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
-<section class="group" data-g="plan">
+<section class="group" data-g="plan" data-c="build">
   <div class="ghead">
-    <h2 style="margin-top:0">Planning with another model</h2>
+    <h3 style="margin-top:0">Planning with another model</h3>
     <span class="src">installed by document 02 STEP 3 ⓔ &middot; off by default</span>
   </div>
   <p class="gnote">Separate from everything above. It plans; it does not implement. The name ends in the model you picked at install time &mdash; <code>/plan-fable</code>, <code>/plan-opus</code> and so on.</p>
@@ -670,10 +668,14 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
+<div class="cat" data-c="design">
+  <h2>Design and screen checks</h2>
+  <p class="catlead">Builds a screen and checks it in a real browser. <b>Together</b> &mdash; set the direction with <code>/frontend-design</code>, bring it in line with what Korean users expect with <code>/kr-ui-guide</code>, then look at the real page with <code>/browser-check</code>. <code>/kr-ui-styles</code> covers a look other than the default, and <code>/svg-design</code> covers SVG filter effects.</p>
+</div>
 <!-- ══════════ GROUP: design ══════════ -->
-<section class="group" data-g="design">
+<section class="group" data-g="design" data-c="design">
   <div class="ghead">
-    <h2 style="margin-top:0">Front-end design</h2>
+    <h3 style="margin-top:0">Front-end design</h3>
     <span class="src">installed by document 03 §2, §3, §5, §9 and §14 &middot; optional</span>
   </div>
   <p class="gnote">Skills that only matter if you build UI. None of them installs hooks or keeps records &mdash; they shape how Claude designs, writes and checks front-end code when you ask for it. Picking <code>frontend-design</code> or <code>kr-ui-guide</code> raises one extra question at install time: a <b>font-licence policy</b> &mdash; free-to-use fonts only (the default), be told the terms and decide each time, or leave it out. Unless you leave it out, a short policy section goes into the <code>CLAUDE.md</code> of the scope you installed into, and it applies whichever of the two you use.</p>
@@ -756,10 +758,126 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
-<!-- ══════════ GROUP: pc ══════════ -->
-<section class="group" data-g="pc">
+<div class="cat" data-c="agents">
+  <h2>Agents and parallel work</h2>
+  <p class="catlead">For when several sessions or subagents run at once. <b>Together</b> &mdash; create role agents with <code>/role-agents</code> and fit each one's model and effort with <code>/agent-tune</code>. <code>/agent-guard</code> keeps the number running at once within what the PC can handle, and <code>/session-board</code> tells you when sessions overlap in one folder.</p>
+</div>
+<!-- ══════════ GROUP: board ══════════ -->
+<section class="group" data-g="board" data-c="agents">
   <div class="ghead">
-    <h2 style="margin-top:0">PC upkeep</h2>
+    <h3 style="margin-top:0">Sessions side by side</h3>
+    <span class="src">installed by document 03 §12 &middot; off by default</span>
+  </div>
+  <p class="gnote">A skill that comes with hooks, for when two Claude sessions end up in the same folder. It only reads and warns &mdash; it never edits your code and never stops an edit.</p>
+  <div class="cards">
+
+    <article class="skill" data-g="board">
+      <div class="cmd"><span class="sl">/</span>session-board</div>
+      <div class="args">no arguments — the hooks report on their own; call it to look at the board yourself</div>
+      <p class="one">When more than one session is open in the same folder, tells each of them about the others &mdash; before their uncommitted changes get mixed up.</p>
+      <details class="more"><summary>Details</summary>
+      <dl>
+        <dt>Use when</dt><dd>Two sessions are running in one folder, on purpose or by accident, and you want to see what the other one is doing &mdash; or decide whether to move this work to <code>claude --worktree &lt;name&gt;</code>. Also the check before you choose to stay in the same folder on purpose: it shows which files the other session edited &mdash; look at <code>git status</code> too, since files changed through the shell never reach the board.</dd>
+        <dt>It does</dt><dd>Its hooks record each session&rsquo;s title (or, without one, the first 80 characters of its first prompt), branch and edited files under <code>~/.claude/session-board/</code>. When another active session is in the same folder (the same git top level &mdash; a worktree counts as a different folder), Claude is told at session start and on your next prompt, and gets one warning before it edits a file another session just changed. Calling the skill lists the board and suggests a worktree when the files overlap.</dd>
+        <dt>You get</dt><dd>A line naming the other sessions, their branches and the files they edited. Nothing is blocked &mdash; you choose whether to carry on, move to a worktree or ask that session. With no other session open nothing is added to the conversation, and the hooks never call a model.</dd>
+      </dl>
+      <div class="warn soft"><b>Worth knowing.</b> Needs Node.js 18 or later &mdash; if you pick this item without it, install does not set the hooks or turn the plugin on, and offers to remove hooks already in place. Without Node the hooks are not silent: they raise a <code>hook error</code> notice. After installing Node, re-apply from a new terminal. If you answer parallel or role team at the usage pattern question, install marks it as suggested, but still leaves it unchecked. It is off by default because its hooks run in every session on this PC, and it is always global because sessions belong to the PC, so install does not ask for a scope &mdash; it offers the <code>dandi</code> plugin first, or a copy. On a work PC it also reminds you that a plugin runs code with your permissions &mdash; and these hooks run on every edit. A skill-name alias only applies to the copy, not the plugin. The plugin brings the hooks with it and takes them away in one step; once it is on, you pick up revisions yourself with <code>/plugin marketplace update dandi</code> to refresh the listing, then <code>claude plugin update dandi-agent-guard@dandi</code> &mdash; a newer version in the install record does not change the hooks that are running. The copy adds hooks to <code>~/.claude/settings.json</code> beside the ones you already have, and does not add a second set if they are already there. Keep one or the other &mdash; with both, every event runs twice. The board holds titles, the first 80 characters of the first prompt, branches and file paths, never file contents; sessions idle for three hours or ended are ignored, and records older than a day are deleted. What it cannot see: a session at the root of a multi-repo workspace and one inside a sub-repository miss each other (different git top levels), files changed through the shell (Bash, PowerShell) are not listed, and each <code>claude -p</code> run shows up as a separate session. It does not replace the rule that a second session goes in a worktree &mdash; it is the tool for checking the same-folder exception, and what catches you before you commit when that exception stops holding.</div>
+      </details>
+      <div class="tags"><span class="tag">global</span><span class="tag">off by default</span><span class="tag need">Node 18+</span><span class="tag">installs hooks</span></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ══════════ GROUP: guard ══════════ -->
+<section class="group" data-g="guard" data-c="agents">
+  <div class="ghead">
+    <h3 style="margin-top:0">Parallel agents</h3>
+    <span class="src">installed by document 03 §19 &middot; off by default</span>
+  </div>
+  <p class="gnote">A skill that comes with hooks, for when Claude splits work across many subagents at once on a PC that cannot carry them all. Unlike the session board it does stop something &mdash; a spawn over the limit is refused, and Claude starts it again later.</p>
+  <div class="cards">
+
+    <article class="skill" data-g="guard">
+      <div class="cmd"><span class="sl">/</span>agent-guard</div>
+      <div class="args">no arguments — the hooks work on their own; call it to see or change the limit &middot; as the plugin: /dandi-agent-guard:agent-guard</div>
+      <p class="one">Keeps the number of subagents running at once within what this PC can handle right now &mdash; its cores and memory, and how much memory and CPU are free at that moment.</p>
+      <details class="more"><summary>Details</summary>
+      <dl>
+        <dt>Use when</dt><dd>Parallel subagents make the PC crawl &mdash; especially ones that open browsers, emulators or builds &mdash; a spawn was refused and you want to know why, or you want to change the limit or switch the guard off for a while.</dd>
+        <dt>It does</dt><dd>At session start Claude is told in one line how many subagents can run at once right now, so it splits parallel work into batches from the start. The limit comes from the PC itself: the lowest of half the logical cores, a quarter of total memory in GB, and a ceiling of 8 by default. Each time a subagent is about to start, a hook checks again and refuses the spawn when that limit is reached, when free memory cannot hold another agent, or when CPU use is at 85% or more; Claude starts it again after running agents finish. Running agents are counted across every session on this PC, not across your account. A session&rsquo;s first launch is still allowed until the PC-wide count goes one past the limit, so no session gets stuck behind others, and markers left by sessions that already ended are cleared when the limit is hit. Calling the skill shows the PC&rsquo;s spec, free memory and CPU, the limit, how many are running and how many sessions this PC has open, and how to adjust them.</dd>
+        <dt>You get</dt><dd>A one-line limit at the start of each session, and spawns that arrive in batches instead of all at once. Nothing is written to your project: the hooks never call a model and only keep small &ldquo;running&rdquo; markers under <code>~/.claude/agent-guard/</code>. To change the numbers or switch it off, the skill points you to <code>~/.claude/agent-guard/config.json</code> &mdash; changing it is your call; Claude does not switch the guard off on its own because a spawn was refused.</dd>
+      </dl>
+      <div class="warn soft"><b>Worth knowing.</b> Needs Node.js 18 or later &mdash; if you pick this item without it, install does not set the hooks or turn the plugin on, and offers to remove hooks already in place. After installing Node, re-apply from a new terminal. If you answer parallel or role team at the usage pattern question, install marks it as suggested, but still leaves it unchecked. It is off by default because its hooks run in every session on this PC and refuse spawns, and it is always global because the PC&rsquo;s resources are shared by all its sessions, so install does not ask for a scope &mdash; it offers the <code>dandi</code> plugin first, or a copy. On a work PC it also reminds you that a plugin runs code with your permissions &mdash; and this hook runs on every subagent spawn. A skill-name alias only applies to the copy, not the plugin. Keep one or the other &mdash; with both, every spawn is counted twice and the limit is effectively halved. Agents started by a workflow do not pass through the hook and are never refused; Claude is told the same limit at session start, and install offers one optional step that caps workflows at this PC&rsquo;s limit through a setting in <code>~/.claude/settings.json</code>. How heavy an agent will be cannot be known before it starts, so each is counted as about 1 GB &mdash; raise that in the config if your agents run browsers or emulators.</div>
+      </details>
+      <div class="tags"><span class="tag">global</span><span class="tag">off by default</span><span class="tag need">Node 18+</span><span class="tag">installs hooks</span></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ══════════ GROUP: tune ══════════ -->
+<section class="group" data-g="tune" data-c="agents">
+  <div class="ghead">
+    <h3 style="margin-top:0">Agent models</h3>
+    <span class="src">installed by document 03 §20 &middot; off by default</span>
+  </div>
+  <p class="gnote">For a project that already runs subagents &mdash; from the 02 roster or written by hand. It does not create or delete agents; it re-fits the model and effort of the ones you have to the job each does.</p>
+  <div class="cards">
+
+    <article class="skill" data-g="tune">
+      <div class="cmd"><span class="sl">/</span>agent-tune</div>
+      <div class="args">[점검 | 되돌리기 [agent&hellip;]] (check | revert) — with none: survey, ask, propose, then apply what you approve &middot; manual call only by default &middot; as the plugin: /dandi-agent-tune:agent-tune</div>
+      <p class="one">Proposes a model and effort for each subagent in the project, with a one-line reason and a cost trend &mdash; and changes only the agents you approve.</p>
+      <details class="more"><summary>Details</summary>
+      <dl>
+        <dt>Use when</dt><dd>Some agents seem to run on a model that is costlier than their job needs, or too weak for it so their work gets redone; after adding agents; after changing your operating profile. <code>/agent-tune 점검</code> checks whether the agent files still match what was recorded; <code>/agent-tune 되돌리기</code> puts the previous values back.</dd>
+        <dt>It does</dt><dd>First looks up the official docs that day &mdash; which <code>model</code> and <code>effort</code> values an agent file accepts, which model each alias points to today, each model&rsquo;s effort levels, and prices. Then it surveys <code>.claude/agents/</code> and <code>~/.claude/agents/</code> into a table (where, job, current model and effort, tools); plugin agents and workflow step models are only reported, and settings that override the agent files are flagged first. It shows how it reads each agent&rsquo;s job and difficulty for you to correct, then asks only what the files cannot tell: quality first, balanced (suggested) or cost first; how often each agent runs; and which had problems lately &mdash; and whether they cut corners or got it wrong with everything in front of them. Your operating profile from the install record limits the model only (asked if there is none); effort follows the job alone. Agents where a mistake makes everything downstream redo &mdash; triage, requirements, final review, hard design &mdash; are never lowered.</dd>
+        <dt>You get</dt><dd>An assignment table and, when prices were found, a relative cost index per agent. Only the agents you pick are edited, and only their <code>model:</code> and <code>effort:</code> lines &mdash; tools, <code>isolation:</code> and the body stay as they were. The values it set and the ones they replaced, with the lookup date and links, go into <code>docs/에이전트-배정.md</code> (<code>docs/agent-assignment.md</code> when your output language is English). It ends with the list of changed files; committing is yours.</dd>
+      </dl>
+      <div class="warn soft"><b>Worth knowing.</b> It is off by default because it edits agent definition files; on the role-team usage pattern install marks it as suggested, but still leaves it unchecked. Install suggests global scope &mdash; it looks at the agents of whichever folder you call it from &mdash; or project scope if the team should share the procedure, and manual-only. Agents in <code>~/.claude/agents/</code> apply to every project on this PC, so they are asked about separately; a committed <code>.claude/agents/</code> reaches the whole team. The cost index comes from API prices &mdash; there is no official promise that a subscription allowance is used up in the same proportion. Without web access it asks you to confirm the values and skips the cost trend. Re-applying the 02 roster keeps the recorded values instead of resetting them to the template; after a profile change it tells you to run <code>/agent-tune</code> again. If you install it both as a copy and as the <code>dandi</code> plugin, both show up &mdash; keep one. A skill-name alias only applies to the copy.</div>
+      </details>
+      <div class="tags"><span class="tag hand">manual only</span><span class="tag">global</span><span class="tag">off by default</span><span class="tag">approval gate</span></div>
+    </article>
+
+  </div>
+</section>
+
+<!-- ══════════ GROUP: roles ══════════ -->
+<section class="group" data-g="roles" data-c="agents">
+  <div class="ghead">
+    <h3 style="margin-top:0">Role agents</h3>
+    <span class="src">installed by document 03 §22 &middot; off by default</span>
+  </div>
+  <p class="gnote">For a project that wants helper agents for work roles &mdash; planning, design, operations and the like &mdash; rather than the development split of document 02. It creates new agents; re-fitting the model and effort of agents you already have is <code>/agent-tune</code>&rsquo;s job.</p>
+  <div class="cards">
+
+    <article class="skill" data-g="roles">
+      <div class="cmd"><span class="sl">/</span>role-agents</div>
+      <div class="args">[점검 | 제거] (check | remove) — with none: ask, preview, then create what you approve &middot; manual call only by default &middot; as the plugin: /dandi-role-agents:role-agents</div>
+      <p class="one">Builds subagents for the work roles you pick from a software-company team map &mdash; you only answer multiple-choice questions, and nothing is written until you approve the preview.</p>
+      <details class="more"><summary>Details</summary>
+      <dl>
+        <dt>Use when</dt><dd>You want a planning team, a QA team or just a few roles &mdash; operations planning, feature testing &mdash; set up as agents in this project. <code>/role-agents 점검</code> compares the record with the agent files and writes nothing; <code>/role-agents 제거</code> deletes agents it made and puts back any file they replaced.</dd>
+        <dt>It does</dt><dd>Asks what to make &mdash; a whole team (every role in the groups you pick) or individual roles &mdash; where to make it (this project&rsquo;s <code>.claude/agents/</code>, suggested, or <code>~/.claude/agents/</code> for every project on this PC), and the size of the company: small merges overlapping roles within planning, design, development and QA into one agent; medium (suggested) makes one agent per role. Then you pick the groups &mdash; product-side (planning, design, development, QA) and operations-and-business-side (management, service operations, growth, corporate support) &mdash; and, for individual roles, the roles in each. A generator writes every agent from a fixed template, so the same answers give the same files anywhere: its purpose, its work, inputs and outputs, what it does not handle and whom to hand that to, and a model and effort level by kind of role &mdash; judgement roles get the stronger setting, execution and writing roles a lighter one, and the thrift operating profile changes the model only. It shows a preview table first and points out agents with the same name in the other scope and roles that overlap the 02 roster.</dd>
+        <dt>You get</dt><dd>One <code>.md</code> file per approved agent and a record &mdash; <code>docs/역할-에이전트.md</code> (<code>docs/role-agents.md</code> when your output language is English), or <code>~/.claude/role-agents/record.md</code> for agents made for every project. The agents take effect without a restart. In project scope, committing them gives the team the same agents; committing is yours.</dd>
+      </dl>
+      <div class="warn soft"><b>Worth knowing.</b> It is off by default because it creates agent files in your project; on the role-team usage pattern install marks it as suggested, but still leaves it unchecked. It needs Node.js 18 or later &mdash; without it, the skill installs but stops when run. An agent that already exists is never overwritten without asking; if you choose to overwrite, the old file is kept as a <code>.bak-role-agents</code> backup. It is not the experimental &ldquo;agent teams&rdquo; feature &mdash; it writes ordinary subagent files. It runs only in the main conversation, because the multiple-choice questions cannot be asked from inside a subagent. Install suggests global scope &mdash; it makes agents in whichever folder you call it from &mdash; or project scope if the team should share the procedure, and manual-only. If you install it both as a copy and as the <code>dandi</code> plugin, both show up &mdash; keep one. A skill-name alias only applies to the copy.</div>
+      </details>
+      <div class="tags"><span class="tag hand">manual only</span><span class="tag">global</span><span class="tag">off by default</span><span class="tag">approval gate</span></div>
+    </article>
+
+  </div>
+</section>
+
+<div class="cat" data-c="pc">
+  <h2>PC and tools</h2>
+  <p class="catlead">Looks after this PC and the tools Claude uses, not any one project. <b>Together</b> &mdash; set up a new Windows PC with <code>/win-setup</code>, keep Claude's tools current with <code>/tool-tune</code>, and check with <code>/pc-clean</code> when the PC slows down.</p>
+</div>
+<!-- ══════════ GROUP: pc ══════════ -->
+<section class="group" data-g="pc" data-c="pc">
+  <div class="ghead">
+    <h3 style="margin-top:0">PC upkeep</h3>
     <span class="src">installed by document 03 §10, §17 &middot; off by default</span>
   </div>
   <p class="gnote">Skills for the machine itself rather than for any project. They are unrelated to the skills above and never touch your code. <code>/pc-clean</code> deals with a PC that has got slow; <code>/win-setup</code> gets a Windows PC ready for Claude Code in the first place.</p>
@@ -798,118 +916,10 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
-<!-- ══════════ GROUP: board ══════════ -->
-<section class="group" data-g="board">
-  <div class="ghead">
-    <h2 style="margin-top:0">Sessions side by side</h2>
-    <span class="src">installed by document 03 §12 &middot; off by default</span>
-  </div>
-  <p class="gnote">A skill that comes with hooks, for when two Claude sessions end up in the same folder. It only reads and warns &mdash; it never edits your code and never stops an edit.</p>
-  <div class="cards">
-
-    <article class="skill" data-g="board">
-      <div class="cmd"><span class="sl">/</span>session-board</div>
-      <div class="args">no arguments — the hooks report on their own; call it to look at the board yourself</div>
-      <p class="one">When more than one session is open in the same folder, tells each of them about the others &mdash; before their uncommitted changes get mixed up.</p>
-      <details class="more"><summary>Details</summary>
-      <dl>
-        <dt>Use when</dt><dd>Two sessions are running in one folder, on purpose or by accident, and you want to see what the other one is doing &mdash; or decide whether to move this work to <code>claude --worktree &lt;name&gt;</code>. Also the check before you choose to stay in the same folder on purpose: it shows which files the other session edited &mdash; look at <code>git status</code> too, since files changed through the shell never reach the board.</dd>
-        <dt>It does</dt><dd>Its hooks record each session&rsquo;s title (or, without one, the first 80 characters of its first prompt), branch and edited files under <code>~/.claude/session-board/</code>. When another active session is in the same folder (the same git top level &mdash; a worktree counts as a different folder), Claude is told at session start and on your next prompt, and gets one warning before it edits a file another session just changed. Calling the skill lists the board and suggests a worktree when the files overlap.</dd>
-        <dt>You get</dt><dd>A line naming the other sessions, their branches and the files they edited. Nothing is blocked &mdash; you choose whether to carry on, move to a worktree or ask that session. With no other session open nothing is added to the conversation, and the hooks never call a model.</dd>
-      </dl>
-      <div class="warn soft"><b>Worth knowing.</b> Needs Node.js 18 or later &mdash; if you pick this item without it, install does not set the hooks or turn the plugin on, and offers to remove hooks already in place. Without Node the hooks are not silent: they raise a <code>hook error</code> notice. After installing Node, re-apply from a new terminal. If you answer parallel or role team at the usage pattern question, install marks it as suggested, but still leaves it unchecked. It is off by default because its hooks run in every session on this PC, and it is always global because sessions belong to the PC, so install does not ask for a scope &mdash; it offers the <code>dandi</code> plugin first, or a copy. On a work PC it also reminds you that a plugin runs code with your permissions &mdash; and these hooks run on every edit. A skill-name alias only applies to the copy, not the plugin. The plugin brings the hooks with it and takes them away in one step; once it is on, you pick up revisions yourself with <code>/plugin marketplace update dandi</code> to refresh the listing, then <code>claude plugin update dandi-agent-guard@dandi</code> &mdash; a newer version in the install record does not change the hooks that are running. The copy adds hooks to <code>~/.claude/settings.json</code> beside the ones you already have, and does not add a second set if they are already there. Keep one or the other &mdash; with both, every event runs twice. The board holds titles, the first 80 characters of the first prompt, branches and file paths, never file contents; sessions idle for three hours or ended are ignored, and records older than a day are deleted. What it cannot see: a session at the root of a multi-repo workspace and one inside a sub-repository miss each other (different git top levels), files changed through the shell (Bash, PowerShell) are not listed, and each <code>claude -p</code> run shows up as a separate session. It does not replace the rule that a second session goes in a worktree &mdash; it is the tool for checking the same-folder exception, and what catches you before you commit when that exception stops holding.</div>
-      </details>
-      <div class="tags"><span class="tag">global</span><span class="tag">off by default</span><span class="tag need">Node 18+</span><span class="tag">installs hooks</span></div>
-    </article>
-
-  </div>
-</section>
-
-<!-- ══════════ GROUP: guard ══════════ -->
-<section class="group" data-g="guard">
-  <div class="ghead">
-    <h2 style="margin-top:0">Parallel agents</h2>
-    <span class="src">installed by document 03 §19 &middot; off by default</span>
-  </div>
-  <p class="gnote">A skill that comes with hooks, for when Claude splits work across many subagents at once on a PC that cannot carry them all. Unlike the session board it does stop something &mdash; a spawn over the limit is refused, and Claude starts it again later.</p>
-  <div class="cards">
-
-    <article class="skill" data-g="guard">
-      <div class="cmd"><span class="sl">/</span>agent-guard</div>
-      <div class="args">no arguments — the hooks work on their own; call it to see or change the limit &middot; as the plugin: /dandi-agent-guard:agent-guard</div>
-      <p class="one">Keeps the number of subagents running at once within what this PC can handle right now &mdash; its cores and memory, and how much memory and CPU are free at that moment.</p>
-      <details class="more"><summary>Details</summary>
-      <dl>
-        <dt>Use when</dt><dd>Parallel subagents make the PC crawl &mdash; especially ones that open browsers, emulators or builds &mdash; a spawn was refused and you want to know why, or you want to change the limit or switch the guard off for a while.</dd>
-        <dt>It does</dt><dd>At session start Claude is told in one line how many subagents can run at once right now, so it splits parallel work into batches from the start. The limit comes from the PC itself: the lowest of half the logical cores, a quarter of total memory in GB, and a ceiling of 8 by default. Each time a subagent is about to start, a hook checks again and refuses the spawn when that limit is reached, when free memory cannot hold another agent, or when CPU use is at 85% or more; Claude starts it again after running agents finish. Running agents are counted across every session on this PC, not across your account. A session&rsquo;s first launch is still allowed until the PC-wide count goes one past the limit, so no session gets stuck behind others, and markers left by sessions that already ended are cleared when the limit is hit. Calling the skill shows the PC&rsquo;s spec, free memory and CPU, the limit, how many are running and how many sessions this PC has open, and how to adjust them.</dd>
-        <dt>You get</dt><dd>A one-line limit at the start of each session, and spawns that arrive in batches instead of all at once. Nothing is written to your project: the hooks never call a model and only keep small &ldquo;running&rdquo; markers under <code>~/.claude/agent-guard/</code>. To change the numbers or switch it off, the skill points you to <code>~/.claude/agent-guard/config.json</code> &mdash; changing it is your call; Claude does not switch the guard off on its own because a spawn was refused.</dd>
-      </dl>
-      <div class="warn soft"><b>Worth knowing.</b> Needs Node.js 18 or later &mdash; if you pick this item without it, install does not set the hooks or turn the plugin on, and offers to remove hooks already in place. After installing Node, re-apply from a new terminal. If you answer parallel or role team at the usage pattern question, install marks it as suggested, but still leaves it unchecked. It is off by default because its hooks run in every session on this PC and refuse spawns, and it is always global because the PC&rsquo;s resources are shared by all its sessions, so install does not ask for a scope &mdash; it offers the <code>dandi</code> plugin first, or a copy. On a work PC it also reminds you that a plugin runs code with your permissions &mdash; and this hook runs on every subagent spawn. A skill-name alias only applies to the copy, not the plugin. Keep one or the other &mdash; with both, every spawn is counted twice and the limit is effectively halved. Agents started by a workflow do not pass through the hook and are never refused; Claude is told the same limit at session start, and install offers one optional step that caps workflows at this PC&rsquo;s limit through a setting in <code>~/.claude/settings.json</code>. How heavy an agent will be cannot be known before it starts, so each is counted as about 1 GB &mdash; raise that in the config if your agents run browsers or emulators.</div>
-      </details>
-      <div class="tags"><span class="tag">global</span><span class="tag">off by default</span><span class="tag need">Node 18+</span><span class="tag">installs hooks</span></div>
-    </article>
-
-  </div>
-</section>
-
-<!-- ══════════ GROUP: tune ══════════ -->
-<section class="group" data-g="tune">
-  <div class="ghead">
-    <h2 style="margin-top:0">Agent models</h2>
-    <span class="src">installed by document 03 §20 &middot; off by default</span>
-  </div>
-  <p class="gnote">For a project that already runs subagents &mdash; from the 02 roster or written by hand. It does not create or delete agents; it re-fits the model and effort of the ones you have to the job each does.</p>
-  <div class="cards">
-
-    <article class="skill" data-g="tune">
-      <div class="cmd"><span class="sl">/</span>agent-tune</div>
-      <div class="args">[점검 | 되돌리기 [agent&hellip;]] (check | revert) — with none: survey, ask, propose, then apply what you approve &middot; manual call only by default &middot; as the plugin: /dandi-agent-tune:agent-tune</div>
-      <p class="one">Proposes a model and effort for each subagent in the project, with a one-line reason and a cost trend &mdash; and changes only the agents you approve.</p>
-      <details class="more"><summary>Details</summary>
-      <dl>
-        <dt>Use when</dt><dd>Some agents seem to run on a model that is costlier than their job needs, or too weak for it so their work gets redone; after adding agents; after changing your operating profile. <code>/agent-tune 점검</code> checks whether the agent files still match what was recorded; <code>/agent-tune 되돌리기</code> puts the previous values back.</dd>
-        <dt>It does</dt><dd>First looks up the official docs that day &mdash; which <code>model</code> and <code>effort</code> values an agent file accepts, which model each alias points to today, each model&rsquo;s effort levels, and prices. Then it surveys <code>.claude/agents/</code> and <code>~/.claude/agents/</code> into a table (where, job, current model and effort, tools); plugin agents and workflow step models are only reported, and settings that override the agent files are flagged first. It shows how it reads each agent&rsquo;s job and difficulty for you to correct, then asks only what the files cannot tell: quality first, balanced (suggested) or cost first; how often each agent runs; and which had problems lately &mdash; and whether they cut corners or got it wrong with everything in front of them. Your operating profile from the install record limits the model only (asked if there is none); effort follows the job alone. Agents where a mistake makes everything downstream redo &mdash; triage, requirements, final review, hard design &mdash; are never lowered.</dd>
-        <dt>You get</dt><dd>An assignment table and, when prices were found, a relative cost index per agent. Only the agents you pick are edited, and only their <code>model:</code> and <code>effort:</code> lines &mdash; tools, <code>isolation:</code> and the body stay as they were. The values it set and the ones they replaced, with the lookup date and links, go into <code>docs/에이전트-배정.md</code> (<code>docs/agent-assignment.md</code> when your output language is English). It ends with the list of changed files; committing is yours.</dd>
-      </dl>
-      <div class="warn soft"><b>Worth knowing.</b> It is off by default because it edits agent definition files; on the role-team usage pattern install marks it as suggested, but still leaves it unchecked. Install suggests global scope &mdash; it looks at the agents of whichever folder you call it from &mdash; or project scope if the team should share the procedure, and manual-only. Agents in <code>~/.claude/agents/</code> apply to every project on this PC, so they are asked about separately; a committed <code>.claude/agents/</code> reaches the whole team. The cost index comes from API prices &mdash; there is no official promise that a subscription allowance is used up in the same proportion. Without web access it asks you to confirm the values and skips the cost trend. Re-applying the 02 roster keeps the recorded values instead of resetting them to the template; after a profile change it tells you to run <code>/agent-tune</code> again. If you install it both as a copy and as the <code>dandi</code> plugin, both show up &mdash; keep one. A skill-name alias only applies to the copy.</div>
-      </details>
-      <div class="tags"><span class="tag hand">manual only</span><span class="tag">global</span><span class="tag">off by default</span><span class="tag">approval gate</span></div>
-    </article>
-
-  </div>
-</section>
-
-<!-- ══════════ GROUP: roles ══════════ -->
-<section class="group" data-g="roles">
-  <div class="ghead">
-    <h2 style="margin-top:0">Role agents</h2>
-    <span class="src">installed by document 03 §22 &middot; off by default</span>
-  </div>
-  <p class="gnote">For a project that wants helper agents for work roles &mdash; planning, design, operations and the like &mdash; rather than the development split of document 02. It creates new agents; re-fitting the model and effort of agents you already have is <code>/agent-tune</code>&rsquo;s job.</p>
-  <div class="cards">
-
-    <article class="skill" data-g="roles">
-      <div class="cmd"><span class="sl">/</span>role-agents</div>
-      <div class="args">[점검 | 제거] (check | remove) — with none: ask, preview, then create what you approve &middot; manual call only by default &middot; as the plugin: /dandi-role-agents:role-agents</div>
-      <p class="one">Builds subagents for the work roles you pick from a software-company team map &mdash; you only answer multiple-choice questions, and nothing is written until you approve the preview.</p>
-      <details class="more"><summary>Details</summary>
-      <dl>
-        <dt>Use when</dt><dd>You want a planning team, a QA team or just a few roles &mdash; operations planning, feature testing &mdash; set up as agents in this project. <code>/role-agents 점검</code> compares the record with the agent files and writes nothing; <code>/role-agents 제거</code> deletes agents it made and puts back any file they replaced.</dd>
-        <dt>It does</dt><dd>Asks what to make &mdash; a whole team (every role in the groups you pick) or individual roles &mdash; where to make it (this project&rsquo;s <code>.claude/agents/</code>, suggested, or <code>~/.claude/agents/</code> for every project on this PC), and the size of the company: small merges overlapping roles within planning, design, development and QA into one agent; medium (suggested) makes one agent per role. Then you pick the groups &mdash; product-side (planning, design, development, QA) and operations-and-business-side (management, service operations, growth, corporate support) &mdash; and, for individual roles, the roles in each. A generator writes every agent from a fixed template, so the same answers give the same files anywhere: its purpose, its work, inputs and outputs, what it does not handle and whom to hand that to, and a model and effort level by kind of role &mdash; judgement roles get the stronger setting, execution and writing roles a lighter one, and the thrift operating profile changes the model only. It shows a preview table first and points out agents with the same name in the other scope and roles that overlap the 02 roster.</dd>
-        <dt>You get</dt><dd>One <code>.md</code> file per approved agent and a record &mdash; <code>docs/역할-에이전트.md</code> (<code>docs/role-agents.md</code> when your output language is English), or <code>~/.claude/role-agents/record.md</code> for agents made for every project. The agents take effect without a restart. In project scope, committing them gives the team the same agents; committing is yours.</dd>
-      </dl>
-      <div class="warn soft"><b>Worth knowing.</b> It is off by default because it creates agent files in your project; on the role-team usage pattern install marks it as suggested, but still leaves it unchecked. It needs Node.js 18 or later &mdash; without it, the skill installs but stops when run. An agent that already exists is never overwritten without asking; if you choose to overwrite, the old file is kept as a <code>.bak-role-agents</code> backup. It is not the experimental &ldquo;agent teams&rdquo; feature &mdash; it writes ordinary subagent files. It runs only in the main conversation, because the multiple-choice questions cannot be asked from inside a subagent. Install suggests global scope &mdash; it makes agents in whichever folder you call it from &mdash; or project scope if the team should share the procedure, and manual-only. If you install it both as a copy and as the <code>dandi</code> plugin, both show up &mdash; keep one. A skill-name alias only applies to the copy.</div>
-      </details>
-      <div class="tags"><span class="tag hand">manual only</span><span class="tag">global</span><span class="tag">off by default</span><span class="tag">approval gate</span></div>
-    </article>
-
-  </div>
-</section>
-
 <!-- ══════════ GROUP: tools ══════════ -->
-<section class="group" data-g="tools">
+<section class="group" data-g="tools" data-c="pc">
   <div class="ghead">
-    <h2 style="margin-top:0">Tool versions</h2>
+    <h3 style="margin-top:0">Tool versions</h3>
     <span class="src">installed by document 03 §21 &middot; off by default</span>
   </div>
   <p class="gnote">For the tools Claude itself works with on this PC &mdash; not your project&rsquo;s dependencies, and not the basic Windows setup (that is <code>/win-setup</code>). It checks versions and suggests replacements; it never removes a tool.</p>
@@ -933,10 +943,14 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   </div>
 </section>
 
+<div class="cat" data-c="ops">
+  <h2>Operations and records</h2>
+  <p class="catlead">Ships what you built and keeps it running, and shows accumulated records on one screen. <b>Together</b> &mdash; give a project you deploy its runbooks and checks with <code>/ops-kit</code>. For a repository that collects records rather than code, create it with <code>/kb-init</code> and view it with <code>/kb-dashboard</code>.</p>
+</div>
 <!-- ══════════ GROUP: ops ══════════ -->
-<section class="group" data-g="ops">
+<section class="group" data-g="ops" data-c="ops">
   <div class="ghead">
-    <h2 style="margin-top:0">Deploy and operate</h2>
+    <h3 style="margin-top:0">Deploy and operate</h3>
     <span class="src">installed by document 03 §15 &middot; off by default</span>
   </div>
   <p class="gnote">For a project you deploy and keep running on your own. It looks at the project first and makes only what that project needs &mdash; a small site with no server or database gets no dashboard.</p>
@@ -961,9 +975,9 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 </section>
 
 <!-- ══════════ GROUP: kb ══════════ -->
-<section class="group" data-g="kb">
+<section class="group" data-g="kb" data-c="ops">
   <div class="ghead">
-    <h2 style="margin-top:0">Knowledge base</h2>
+    <h3 style="margin-top:0">Knowledge base</h3>
     <span class="src">installed by document 03 §18 &middot; off by default</span>
   </div>
   <p class="gnote">For a repository of notes rather than code &mdash; Markdown files sorted by a <code>type:</code> line at the top. One skill sets such a repository up in an empty folder; the other only reads it and builds a page to look at. The session records in a software project&rsquo;s <code>docs/</code> are not what they are for.</p>
@@ -1212,7 +1226,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 <p class="lead" style="margin-top:16px">Every one of these has a documented removal path, which is deliberate: an install you cannot reverse was never really a choice. The full procedures &mdash; detect, install, verify, remove &mdash; are in the documents themselves. For what each install question means, see the <a href="options.html">options dictionary</a>; to work through it step by step, take the <a href="learn.html">course</a>. Some install items are missing here on purpose: policy notes (03 §11) and the feature change log (03 §13) add rule files, <code>.claude/rules/policy-recording.md</code> and <code>.claude/rules/feature-log.md</code>, not skills &mdash; there is no command to call, so they have no card. The diff review tools (03 §16) are not skills either: they put three command-line programs on your PC &mdash; lazygit, delta and difftastic &mdash; for reading what Claude changed in the terminal, and you start them yourself with <code>lazygit</code>.</p>
 </details>
 
-<footer>Dandi &middot; Skill catalog &middot; 2026-11-30 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21 and §22. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
+<footer>Dandi &middot; Skill catalog &middot; 2026-12-01 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21 and §22. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
 
 </div>
 <script>
@@ -1220,13 +1234,52 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
   var q=document.getElementById('q'), chips=[].slice.call(document.querySelectorAll('.chip')),
       cards=[].slice.call(document.querySelectorAll('.skill')),
       groups=[].slice.call(document.querySelectorAll('.group')),
+      cats=[].slice.call(document.querySelectorAll('.cat')),
       count=document.getElementById('count'), empty=document.getElementById('empty'), g='all';
+
+  // 함께 쓰면 — 카드 이름(슬래시 뺀 것) → 같이 쓰는 스킬. 이름은 전부 이 페이지의 카드여야 한다(check.ps1이 본다).
+  var PAIR={
+    'resume':['wrap','scope'], 'wrap':['resume'], 'scope':['resume','wrap'],
+    'dropin-check':['dropin-update','dropin-apply'], 'dropin-update':['dropin-check','dropin-apply'],
+    'dropin-apply':['dropin-check','dropin-pick'], 'dropin-sync':['dropin-update','dropin-check','dropin-apply'], 'dropin-pick':['dropin-apply'],
+    'feature-docs':['feature-test','feature-doc-audit','feature-doc-guard'], 'feature-test':['feature-docs','test-to-script','browser-check'],
+    'feature-doc-audit':['feature-docs','release-notes'], 'feature-doc-guard':['feature-docs'], 'test-to-script':['feature-test'],
+    'release-notes':['feature-doc-audit','feature-test'], 'refactor':['feature-test'],
+    'svg-design':['frontend-design','browser-check'], 'frontend-design':['kr-ui-guide','browser-check'],
+    'browser-check':['frontend-design','kr-ui-guide','feature-test'], 'kr-ui-guide':['kr-ui-styles','frontend-design','browser-check'], 'kr-ui-styles':['kr-ui-guide'],
+    'session-board':['agent-guard','resume'], 'agent-guard':['session-board','pc-clean'], 'agent-tune':['role-agents'], 'role-agents':['agent-tune','agent-guard'],
+    'pc-clean':['win-setup','agent-guard'], 'win-setup':['pc-clean','tool-tune'], 'tool-tune':['win-setup','browser-check'],
+    'ops-kit':['kr-ui-guide'], 'kb-init':['kb-dashboard'], 'kb-dashboard':['kb-init']
+  };
+  var byName={};
+  cards.forEach(function(c){
+    var n=c.querySelector('.cmd').textContent.replace(/^\s*\//,'').trim(), sec=c.closest('.group');
+    c._n=n; c.id='s-'+n.replace(/[^A-Za-z0-9-]/g,''); byName[n]=c;
+    c._c=(sec&&sec.dataset.c)||''; c._t=c.textContent.toLowerCase();
+  });
+  cards.forEach(function(c){
+    var list=(PAIR[c._n]||[]).filter(function(x){return byName[x]});
+    if(!list.length) return;
+    var p=document.createElement('p'), b=document.createElement('b');
+    p.className='pair'; b.textContent='Works well with'; p.appendChild(b);
+    list.forEach(function(x){ var a=document.createElement('a'); a.href='#'+byName[x].id; a.textContent='/'+x; p.appendChild(a); });
+    c.appendChild(p);
+  });
+  // 가려진 카드로 가는 링크면 필터를 풀어 준다(가려진 채로는 스크롤되지 않는다)
+  window.addEventListener('hashchange', function(){
+    var el=null; try{ el=document.getElementById(decodeURIComponent(location.hash.slice(1))); }catch(e){}
+    if(el && el.hidden){
+      g='all'; q.value='';
+      chips.forEach(function(o){o.setAttribute('aria-pressed', String(o.dataset.g==='all'))});
+      apply();
+    }
+  });
 
   function apply(){
     var t=(q.value||'').trim().toLowerCase(), n=0;
     cards.forEach(function(c){
-      var okG = (g==='all' || c.dataset.g===g),
-          okT = (!t || c.textContent.toLowerCase().indexOf(t)>-1);
+      var okG = (g==='all' || c._c===g),
+          okT = (!t || c._t.indexOf(t)>-1);
       c.hidden = !(okG&&okT);
       if(t && !c.hidden){ var d=c.querySelector('details.more'); if(d) d.open=true; }
       if(!c.hidden) n++;
@@ -1234,6 +1287,9 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
     groups.forEach(function(s){
       var any=[].slice.call(s.querySelectorAll('.skill')).some(function(c){return !c.hidden});
       s.hidden=!any;
+    });
+    cats.forEach(function(h){
+      h.hidden=!cards.some(function(c){return !c.hidden && c._c===h.dataset.c});
     });
     count.textContent = n===cards.length ? cards.length+' shown' : n+' of '+cards.length+' shown';
     empty.style.display = n ? 'none' : 'block';
