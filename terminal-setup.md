@@ -563,6 +563,56 @@ claude remote-control --spawn worktree --name "home-main"
 - API 키, Bedrock·Vertex·Foundry, 게이트웨이 주소(`ANTHROPIC_BASE_URL`)를 쓰면 동작하지 않는다.
 - 서버 모드는 네트워크가 10분쯤 끊기면 종료된다. 같은 폴더에서 다시 실행하면 4시간 안에는 이전 세션이 돌아온다.
 
+*방법 1-1. 여러 프로젝트를 한 번에 대기시키기 (선택 구성 · PC 1대에서 2026-12-03 확인).* 프로젝트 폴더마다 대기 서버를 하나씩 띄워 두면 앱의 새 세션 목록에서 프로젝트를 골라 세션을 만들 수 있다. 대기 서버는 대화를 하지 않고 요청만 기다리며, 터미널에서 `claude`를 직접 실행하는 방식과 함께 쓸 수 있다. 아래를 `~/.claude/rc-servers.ps1`로 저장하고 `$servers` 표만 사용자의 폴더로 고친다(이름은 앱 목록에 보이는 머리말이다 — 폴더 목록은 사용자에게 묻는다):
+
+```powershell
+# 폴더마다 Remote Control 대기 서버를 Windows Terminal 창 "rc"의 탭으로 띄운다.
+# 사용: pwsh -File ~/.claude/rc-servers.ps1              (전부)
+#       pwsh -File ~/.claude/rc-servers.ps1 -Only app,docs (일부만)
+param([string[]]$Only, [int]$Capacity = 2, [int]$DelaySeconds = 0)
+
+if ($DelaySeconds) { Start-Sleep -Seconds $DelaySeconds }   # 로그인 직후 네트워크 대기
+# 이미 떠 있는 서버 (같은 폴더에 둘을 띄우지 않는다)
+$running = @(Get-CimInstance Win32_Process -Filter "Name='claude.exe'" |
+  Where-Object { $_.CommandLine -match 'remote-control --spawn' } |
+  ForEach-Object { ($_.CommandLine -replace '^.*-prefix\s+', '').Trim() })
+
+# pwsh -File은 "a,b,c"를 문자열 하나로 넘긴다 — 쉼표로 나눈다.
+$Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
+# 이름(공백 없이) = 프로젝트 폴더. 이 표만 고친다.
+$servers = [ordered]@{
+  'app'  = 'D:\work\my-app'
+  'docs' = 'D:\work\my-docs'
+}
+
+foreach ($name in $servers.Keys) {
+  if ($Only -and $name -notin $Only) { continue }
+  if ($name -in $running) { Write-Host "$name 이미 실행 중 — 건너뜀"; continue }
+  $dir = $servers[$name]
+  if (-not (Test-Path $dir)) { Write-Warning "$name 폴더 없음: $dir"; continue }
+  $cmd = "claude remote-control --spawn worktree --capacity $Capacity --remote-control-session-name-prefix $name"
+  wt -w rc new-tab -d $dir --title $name pwsh -NoExit -c $cmd
+  Start-Sleep -Milliseconds 800
+}
+```
+
+- 처음 한 번은 폴더마다 사용자가 직접 `claude remote-control`을 실행해 확인 질문(Remote Control 사용, 폴더 신뢰)에 답해 둔다.
+- `--spawn worktree`는 세션마다 `.claude/worktrees/` 아래 워크트리와 브랜치를 새로 만든다. 예약 작업 등으로 기본 브랜치를 직접 고치는 무인 실행이 있어도 작업 트리가 섞이지 않는다. 세션을 보관하면 변경이 없는 워크트리와 브랜치는 함께 지워지고, 커밋하지 않은 변경이나 커밋이 있으면 남는다(2026-12-03 실측). 남은 것은 병합 뒤 사용자가 정리한다. git 저장소가 아닌 폴더는 `same-dir`로 바꾼다.
+- `--capacity`는 서버 하나가 동시에 여는 세션 수다. 메모리는 대기 서버 하나 약 180MB, 세션 하나 약 250~300MB였다(RAM 14GB PC 실측).
+- 로그온 때 자동으로 띄우려면(선택) 시작프로그램에 바로가기를 둔다:
+
+  ```powershell
+  $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\Claude RC 서버.lnk")
+  $lnk.TargetPath = (Get-Command pwsh).Source
+  $lnk.Arguments = "-NoProfile -WindowStyle Hidden -File `"$HOME\.claude\rc-servers.ps1`" -DelaySeconds 30"
+  $lnk.Save()
+  ```
+
+- **세션을 닫을 때** — 앱에서 세션을 `보관`하면 이 PC의 그 세션 프로세스가 내려가 메모리가 반환된다. 대기 서버와 대화 기록 파일(`~/.claude/projects/`)은 남고, 워크트리는 위 불릿대로다. 앱에서 `보관 해제`만 해서는 세션이 다시 뜨지 않고(`Remote Control 연결 끊김`), 대기 서버가 떠 있는 폴더에서는 `claude remote-control --session-id <ID>`도 "already being served by another instance" 오류로 거부된다. **이어 갈 세션은 보관하지 않고 열어 두고, 끝난 세션만 보관한다.** 보관한 세션을 앱에서 되살리려면 그 폴더의 대기 서버를 끄고 `claude remote-control --session-id <ID>`로 띄운 뒤, 다 쓰면 대기 서버를 다시 띄운다(2026-12-03 실측). 이렇게 되살린 세션은 작업 폴더가 워크트리가 아니라 명령을 실행한 폴더(본체)가 된다 — 기본 브랜치를 직접 고치는 무인 실행이 있으면 그 세션에서 작업하지 말고 확인용으로만 쓴다. 대기 서버를 끄는 동안 같은 서버의 다른 세션은 끊기고, 대기 서버를 다시 띄우면 대화를 기억한 채 돌아온다. 터미널에서는 `claude --resume <로컬 세션 ID>`로 이어진다(워크트리가 지워진 세션은 본체 폴더에서, 남은 세션은 그 워크트리 폴더에서 실행, 2026-12-03 실측). 로컬 세션 ID는 대화 기록 파일 이름이다.
+- **같이 쓰는 것과의 관계** — 대기 서버는 서브에이전트 수에 들어가지 않는다. 다만 동시 세션이 늘면 PC 단위 상한(단디 agent-guard)을 세션들이 나눠 쓰고, 남은 메모리가 줄면 그 상한이 내려갈 수 있다. "다른 세션이 활동 중이면 쉰다"는 조건을 둔 예약 실행이 있으면 원격 세션을 열어 둔 동안 그 실행도 쉰다.
+- 완료 조건: `Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -match 'remote-control --spawn' }`가 표의 폴더 수만큼 나오고, 앱의 새 세션 목록에 각 이름이 보인다(사용자 확인).
+
 *방법 2. SSH로 들어와 psmux에 붙기 — 관리자 PowerShell.*
 
 ```powershell
@@ -872,7 +922,7 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 - **프로필**: S8에서 맨 위에 `if ($env:CLAUDECODE) { return }`를 넣었다면 그 줄도 함께 지운다.
 - **`~/.claude/settings.json`(단디 PC)**: S1에서 만든 백업으로 되돌린다 — `Copy-Item $HOME\.claude\settings.json.bak-ccguide $HOME\.claude\settings.json -Force`
 - **`~/.claude/settings.json`(단디 없음)**: 이 문서에서 더한 키(`autoUpdatesChannel`, `remoteControlAtStartup`, `teammateMode`, `preferredNotifChannel`, `env`의 Git Bash 경로, Notification 훅)만 지운다.
-- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
+- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`와 `~/.claude/rc-servers.ps1`을 지운 뒤, 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
 - **Claude Code·Git·WSL**: 이 문서는 지우지 않는다.
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
@@ -884,6 +934,7 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 - 경로 B의 lazygit zip 패턴
 - 단디 훅이 PowerShell 프로필을 불러오는지
 - S13 SSH 명령의 Microsoft 문서 대조(되돌리기 명령 포함)
+- S13 방법 1-1: 앱에서 세션을 `삭제`한 뒤의 복구 여부, 4시간 조건이 보관한 세션에도 적용되는지, `--session-id`를 워크트리 폴더에서 실행하면 되살린 세션이 그 워크트리에서 열리는지(동작 확인은 PC 1대·Claude Code 2.1.335, 2026-12-03)
 - psmux 안에서 `Ctrl+↑` 명령 이동
 - `CLAUDE_CODE_GIT_BASH_PATH` 환경 변수 이름
 - yazi의 `YAZI_FILE_ONE` 필요 여부
@@ -892,5 +943,5 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 ## 9. 근거
 
 - psmux 공식 문서: [저장소](https://github.com/psmux/psmux) · [keybindings](https://github.com/psmux/psmux/blob/master/docs/keybindings.md) · [configuration](https://github.com/psmux/psmux/blob/master/docs/configuration.md) · [claude-code](https://github.com/psmux/psmux/blob/master/docs/claude-code.md) · [mouse-ssh](https://github.com/psmux/psmux/blob/master/docs/mouse-ssh.md) · [faq](https://github.com/psmux/psmux/blob/master/docs/faq.md) · [plugins](https://github.com/psmux/psmux/blob/master/docs/plugins.md)
-- Claude Code 공식 문서: [Configure your terminal](https://code.claude.com/docs/en/terminal-config) · [Agent teams](https://code.claude.com/docs/en/agent-teams) · [Worktrees](https://code.claude.com/docs/en/worktrees) · [Hooks](https://code.claude.com/docs/en/hooks) · [Advanced setup](https://code.claude.com/docs/en/setup)
+- Claude Code 공식 문서: [Configure your terminal](https://code.claude.com/docs/en/terminal-config) · [Agent teams](https://code.claude.com/docs/en/agent-teams) · [Worktrees](https://code.claude.com/docs/en/worktrees) · [Remote Control](https://code.claude.com/docs/en/remote-control) · [Hooks](https://code.claude.com/docs/en/hooks) · [Advanced setup](https://code.claude.com/docs/en/setup)
 - Windows Terminal 문서: [Command line arguments](https://learn.microsoft.com/windows/terminal/command-line-arguments) · [Advanced profile settings](https://learn.microsoft.com/windows/terminal/customize-settings/profile-advanced)
