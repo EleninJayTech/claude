@@ -37,6 +37,8 @@ const T = {
     lastRun: '마지막 실행', nextRun: '다음 실행', days: '{n}일', sEnv: '환경변수 이름', sStartup: '시작 앱', sMcp: 'MCP 서버',
     sPlugins: '플러그인·마켓·업데이트 채널', sPluginHooks: '플러그인 hook', sWorktrees: '남은 작업 트리',
     wStop: '멈춤 의심', wOver: '기한 경과', wSoon: '7일 안 만료', wFail: '점검 실패', wTail: '이 내용을 사용자에게 한 줄로 알리고 /kb-dashboard 로 확인하라고 안내한다.',
+    ag: '직원', agGlobal: '전역 (~/.claude/agents)', agLines: '이 팀의 인벤토리 줄', agNone: '직원 파일 없음',
+    agHint: '각 저장소의 .claude/agents 아래 *.md 머리말(name·description·model·effort)만 읽습니다. 본문은 싣지 않습니다. 인벤토리 줄에 「프로젝트:<저장소 폴더명>」을 적으면 그 팀 아래에 함께 보입니다.',
   },
   en: {
     home: 'Home', todo: 'Todos', art: 'Artifacts', tip: 'Tips', rec: 'Records', tag: 'Tags & projects', warn: 'Format warnings',
@@ -56,14 +58,16 @@ const T = {
     lastRun: 'Last run', nextRun: 'Next run', days: '{n}d', sEnv: 'Environment variable names', sStartup: 'Startup apps', sMcp: 'MCP servers',
     sPlugins: 'Plugins, marketplaces, update channel', sPluginHooks: 'Plugin hooks', sWorktrees: 'Leftover worktrees',
     wStop: 'possibly stopped', wOver: 'overdue', wSoon: 'expiring within 7 days', wFail: 'check failed', wTail: 'Tell the user in one line and suggest running /kb-dashboard.',
+    ag: 'Agents', agGlobal: 'Global (~/.claude/agents)', agLines: 'Inventory lines for this team', agNone: 'No agent files',
+    agHint: 'Reads only the frontmatter (name, description, model, effort) of *.md files under each repository\'s .claude/agents. The body is never included. An inventory line with "project:<repository folder name>" is shown under that team.',
   },
 };
 // 인벤토리 줄의 필드 이름 — 읽을 때는 두 언어 모두 받고, 쓸 때는 설정 lang을 따른다.
 const IK = {
-  ko: { kind: '종류', pc: 'PC', live: '실물', every: '주기', expires: '만료', ends: '종료', revert: '해제', since: '대기', check: '점검', added: '등록', off: '끔', type: '인벤토리', heading: '인벤토리' },
-  en: { kind: 'kind', pc: 'pc', live: 'live', every: 'every', expires: 'expires', ends: 'ends', revert: 'revert', since: 'since', check: 'check', added: 'added', off: 'off', type: 'inventory', heading: 'Inventory' },
+  ko: { kind: '종류', pc: 'PC', live: '실물', every: '주기', expires: '만료', ends: '종료', revert: '해제', since: '대기', check: '점검', project: '프로젝트', added: '등록', off: '끔', type: '인벤토리', heading: '인벤토리' },
+  en: { kind: 'kind', pc: 'pc', live: 'live', every: 'every', expires: 'expires', ends: 'ends', revert: 'revert', since: 'since', check: 'check', project: 'project', added: 'added', off: 'off', type: 'inventory', heading: 'Inventory' },
 };
-const IK_FIELDS = ['kind', 'pc', 'live', 'every', 'expires', 'ends', 'revert', 'since', 'check', 'added'];
+const IK_FIELDS = ['kind', 'pc', 'live', 'every', 'expires', 'ends', 'revert', 'since', 'check', 'added', 'project'];
 // 아티팩트 줄의 필드 이름 — 읽을 때는 두 언어 모두 받고, 쓸 때는 설정 lang을 따른다.
 const AK = {
   ko: { purpose: '용도', project: '프로젝트', added: '등록', type: '아티팩트', heading: '아티팩트' },
@@ -112,7 +116,13 @@ export function loadConfig(root, configPath) {
     if (iv.repos != null) strArr(iv.repos, 'inventory.repos', true);
     cfg.inventory = { warnDays: 30, waitDays: 14, ignore: [], repos: [], probe: true, ...iv };
   }
-  return { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, output: null, ...cfg };
+  if (cfg.agents != null) {
+    const ag = cfg.agents;
+    if (typeof ag !== 'object' || Array.isArray(ag)) fail('config "agents" must be an object');
+    if (ag.repos != null) strArr(ag.repos, 'agents.repos', true);
+    cfg.agents = { repos: [], ...ag };
+  }
+  return { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, agents: null, output: null, ...cfg };
 }
 
 // ---------- 파싱 ----------
@@ -184,6 +194,54 @@ export function parseArtifactLine(line) {
   const url = get('URL', 'url');
   if (!url) return null;
   return { title: m[1].trim(), url, purpose: get(AK.ko.purpose, AK.en.purpose), project: get(AK.ko.project, AK.en.project), date: get(AK.ko.added, AK.en.added) };
+}
+
+// ---------- 직원(서브에이전트) — 머리말만 읽는다. 본문(프롬프트)은 어디에도 싣지 않는다. ----------
+const AGENT_DESC_MAX = 300;
+export function parseAgentMeta(text) {
+  const src = String(text).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
+  if (!src.startsWith('---\n')) return null;
+  const end = src.indexOf('\n---', 3);
+  if (end < 0) return null;
+  const lines = src.slice(4, end).split('\n');
+  const unq = s => s.trim().replace(/^(["'])(.*)\1$/, '$2');
+  const out = { name: '', description: '', model: '', effort: '' };
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^(name|description|model|effort):\s*(.*)$/);
+    if (!m) continue;
+    let v = m[2].trim();
+    if (/^[|>][+-]?$/.test(v)) { // 블록 스칼라 — 들여쓴 줄을 한 줄로 잇는다
+      const buf = [];
+      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) buf.push(lines[++i].trim());
+      v = buf.join(' ');
+    } else if (m[1] === 'description') v = unq(v); // 설명문의 #은 주석이 아니다
+    else v = unq(v.replace(/\s+#.*$/, ''));
+    out[m[1]] = v;
+  }
+  if (out.description.length > AGENT_DESC_MAX) out.description = out.description.slice(0, AGENT_DESC_MAX) + '…';
+  return out;
+}
+
+// 팀 = 저장소 하나(<저장소>/.claude/agents) 또는 전역(~/.claude/agents). 없는 폴더는 건너뛴다. 하위 폴더까지 본다.
+export function gatherAgents(root, cfg, home = os.homedir()) {
+  if (!cfg.agents) return null;
+  const read = dir => walk(dir, new Set()).filter(f => f.toLowerCase().endsWith('.md')).map(f => {
+    let meta = null;
+    try { meta = parseAgentMeta(readText(f)); } catch { /* 읽지 못한 파일은 직원으로 치지 않는다 */ }
+    if (!meta) return null;
+    return { name: meta.name || path.basename(f).replace(/\.md$/i, ''), description: meta.description, model: meta.model, effort: meta.effort };
+  }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+  const teams = [];
+  const seen = new Set();
+  for (const repo of [root, ...cfg.agents.repos]) {
+    const abs = path.resolve(repo);
+    if (seen.has(normCase(abs)) || !isDir(abs)) continue;
+    seen.add(normCase(abs));
+    const name = path.basename(abs);
+    teams.push({ name, key: name.toLowerCase(), global: false, agents: read(path.join(abs, '.claude', 'agents')) });
+  }
+  teams.push({ name: '', key: '', global: true, agents: read(path.join(home, '.claude', 'agents')) });
+  return teams;
 }
 
 // ---------- 마크다운(부분 집합) → HTML. 먼저 이스케이프하고 그 위에 마크업을 입힌다. ----------
@@ -636,7 +694,7 @@ target(secs[0].dataset.t);
 })();
 `;
 
-export function buildHtml(targets, cfg, generatedAt, pc = null) {
+export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
   const t = T[cfg.lang];
   const templates = [];
   const byDate = (a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : a.title.localeCompare(b.title));
@@ -700,6 +758,9 @@ export function buildHtml(targets, cfg, generatedAt, pc = null) {
     return `<div class="todo" data-s><span class="badge ${badgeCls(lv)}">${esc(u.flags.length ? flagText(u.flags[0]) : 'task')}</span><span class="ttl">${esc(u.task.name)}</span>${chipsOf(chips)}</div>`;
   };
   const unrecHookHtml = h => `<div class="todo" data-s><span class="badge">hook</span><span class="ttl">${esc(h.id)}</span>${chipsOf(h.label ? [kv('', h.label)] : [])}</div>`;
+  const agentHtml = a => `<div class="todo" data-s><span class="badge">${esc(a.model || '—')}</span><span class="ttl">${esc(a.name)}</span>`
+    + chipsOf(a.effort ? [kv('effort', a.effort)] : [])
+    + (a.description ? `<div class="chips"><span>${esc(a.description)}</span></div>` : '') + `</div>`;
   const invShared = (() => {
     if (!cfg.inventory || !pc) return { unrec: [], unrecAlert: 0, html: '' };
     const unrec = [...pc.unrecorded.tasks.map(unrecTaskHtml), ...pc.unrecorded.hooks.map(unrecHookHtml)];
@@ -786,6 +847,20 @@ export function buildHtml(targets, cfg, generatedAt, pc = null) {
       h += invShared.html;
       views.push(['inv', t.inv, invItems.length, h, careAlert]);
     }
+    // 직원 — 팀(저장소)별. 그 팀에 묶인 이 대상의 인벤토리 줄(「프로젝트:<저장소 폴더명>」)을 함께 보인다.
+    let agentRows = [];
+    if (teams) {
+      const bound = tm => (tm.global ? [] : invItems.filter(it => lower(it.project) === tm.key));
+      const shown = teams.filter(tm => tm.agents.length || bound(tm).length);
+      agentRows = shown.flatMap(tm => tm.agents.map(agentHtml));
+      const h = `<p class="empty">${esc(t.agHint)}</p>` + (shown.length ? shown.map(tm => {
+        const lines = bound(tm);
+        return `<h3 class="sec">${esc(tm.global ? t.agGlobal : tm.name)} <span class="n">${tm.agents.length}</span></h3>`
+          + panel(tm.agents.map(agentHtml), t.agNone)
+          + (lines.length ? `<p class="cnt">${esc(t.agLines)} ${lines.length}</p>${panel(lines.map(invHtml))}` : '');
+      }).join('') : `<p class="empty">${esc(t.none)}</p>`);
+      views.push(['ag', t.ag, agentRows.length, h]);
+    }
     // 아티팩트
     if (cfg.artifacts) {
       let h = '';
@@ -825,7 +900,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null) {
         `<div class="warnrow"><code>${esc(w.path)}</code> — ${esc(t[w.why] || w.why)}${w.detail ? ` (${esc(w.detail)})` : ''}</div>`))]);
     }
     // 검색(전 항목을 미리 깔아 두고 페이지 JS가 가린다)
-    const all = [...recs.map(r => row(r)), ...outs.filter(o => o.record).map(outHtml), ...live.map(todoHtml), ...invItems.map(invHtml), ...arts.map(artHtml), ...outs.filter(o => !o.record).map(outHtml)];
+    const all = [...recs.map(r => row(r)), ...outs.filter(o => o.record).map(outHtml), ...live.map(todoHtml), ...invItems.map(invHtml), ...agentRows, ...arts.map(artHtml), ...outs.filter(o => !o.record).map(outHtml)];
     const searchView = `<div class="view" data-v="search" hidden><h2>${esc(t.searchPh)}</h2><p class="cnt" aria-live="polite" data-f="${esc(t.found)}"></p><p class="empty" hidden>${esc(t.noResult)}</p><div class="panel"><div class="list">${all.join('')}</div></div></div>`;
 
     const nav = views.map(([v, label, n, , alert]) => `<button type="button" class="navbtn${alert ? ' alert' : ''}" data-v="${v}"><span>${esc(label)}</span>${n == null ? '' : `<span class="n">${n}</span>`}</button>`).join('');
@@ -947,19 +1022,21 @@ function assess(root, cfg, targets, { noProbe, live, probed } = {}) {
   return applyAssessment(targets, cfg, L);
 }
 
-export function build({ root, config, out, json, open, noProbe, live }) {
+export function build({ root, config, out, json, open, noProbe, live, home }) {
   const cfg = loadConfig(root, config);
   const targets = collect(root, cfg);
   const pc = assess(root, cfg, targets, { noProbe, live });
-  if (json) return { text: JSON.stringify({ title: cfg.title, lang: cfg.lang, targets, pc }, null, 2) };
+  const teams = gatherAgents(root, cfg, home);
+  if (json) return { text: JSON.stringify({ title: cfg.title, lang: cfg.lang, targets, pc, teams }, null, 2) };
   const file = resolveOut(root, cfg, out);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc));
+  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc, teams));
   const sum = k => targets.reduce((n, t) => n + counts(t)[k], 0);
   if (open) openFile(file);
   const tips = cfg.tipType ? targets.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
   const inv = pc ? ` inventory=${sum('inventory')} alerts=${pc.counts.alert} unrecorded=${pc.counts.unrecorded}` : '';
-  return { text: `OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}`, file };
+  const ag = teams ? ` agents=${teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${teams.filter(tm => tm.agents.length).length}` : '';
+  return { text: `OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, file };
 }
 
 // 수준이 매겨진 줄과 미기록 후보 — 스킬의 「인벤토리」 절차가 쓴다.
@@ -1231,6 +1308,35 @@ export function selftest() {
       watchOff(root);
       ok(!isFile(path.join(tmp, 'state', 'watch.json')), 'watch-off removes the state file when empty');
     } finally { if (prevHome == null) delete process.env.KB_DASHBOARD_HOME; else process.env.KB_DASHBOARD_HOME = prevHome; }
+    // 직원 — 머리말만 읽는다(본문은 페이지에 가지 않는다)
+    const am = parseAgentMeta('---\nname: a1\ndescription: "역할: 조사 #1 담당"\nmodel: opus  # 주석\neffort: high\ntools: Read\n---\nBODY-SECRET-PROMPT\n');
+    ok(am.name === 'a1' && am.description === '역할: 조사 #1 담당' && am.model === 'opus' && am.effort === 'high', 'agent meta: quoted description keeps colon and #, comment stripped from model');
+    ok(parseAgentMeta('---\nname: b\ndescription: >\n  first\n  second\nmodel: sonnet\n---\n').description === 'first second', 'agent meta: block scalar joined');
+    ok(parseAgentMeta('# no frontmatter\n') === null, 'agent meta: no frontmatter is not an agent');
+    ok(!ih.includes('data-v="ag"'), 'no agents view without agents config');
+    const teamA = path.join(tmp, 'teamA');
+    const wa = (rel, text) => { const f = path.join(teamA, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+    wa('.claude/agents/x.md', '---\nname: x-agent\ndescription: does x\nmodel: sonnet\neffort: medium\n---\nBODY-SECRET-PROMPT\n');
+    wa('.claude/agents/sub/y.md', '---\nname: y-agent\ndescription: does y\n---\nbody\n');
+    wa('.claude/agents/README.md', 'not an agent\n');
+    fs.mkdirSync(path.join(fh, '.claude', 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(fh, '.claude', 'agents', 'g.md'), '---\nname: g-agent\ndescription: global one\nmodel: opus\n---\nbody\n');
+    w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: { repos: [teamA, path.join(tmp, 'no-such-repo')] } }));
+    fs.appendFileSync(path.join(root, 'a/inv.md'), '- 팀 회차 — 종류:수동회차 · 프로젝트:teamA · 등록:2026-01-01\n');
+    const ac = loadConfig(root);
+    const tms = gatherAgents(root, ac, fh);
+    const tA = tms.find(x => x.name === 'teamA');
+    const tG = tms.find(x => x.global);
+    ok(tA && tA.agents.map(a => a.name).join() === 'x-agent,y-agent' && tG.agents.map(a => a.name).join() === 'g-agent' && !tms.some(x => x.name === 'no-such-repo'), 'agents: subfolders read, README left out, missing repo skipped, global team');
+    ok(!JSON.stringify(tms).includes('BODY-SECRET-PROMPT'), 'agent body is not read into the result');
+    const ab = build({ root, out: outFile, live: fakeLive, home: fh });
+    ok(/ agents=3 teams=2$/.test(ab.text), 'build reports agent counts: ' + ab.text);
+    const ah = fs.readFileSync(outFile, 'utf8');
+    const agView = ah.slice(ah.indexOf('<div class="view" data-v="ag"'), ah.indexOf('<div class="view" data-v="art"'));
+    ok(agView.includes('x-agent') && agView.includes('does y') && agView.includes('g-agent') && agView.includes(T.ko.agGlobal), 'agents view: repo team and global team');
+    ok(agView.includes('팀 회차') && !agView.includes('IP 알림'), 'agents view: only lines with a matching project field are bound');
+    ok(!ah.includes('BODY-SECRET-PROMPT') && (ah.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(ah), 'agents page: no agent body, still self-contained');
+    throws(() => { w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: [] })); loadConfig(root); }, 'agents must be an object');
     ok(Object.keys(IK.ko).sort().join() === Object.keys(IK.en).sort().join(), 'inventory key tables match');
     return `selftest OK (${n} checks)`;
   } finally {

@@ -2,7 +2,7 @@
 
 Two skills for a Markdown knowledge base — a repository of notes classified by frontmatter that Claude files and searches for you. **kb-init** creates one in an empty folder; **kb-dashboard** shows it as a single local HTML page.
 
-One local HTML page for a Markdown knowledge base — a repository of notes classified by frontmatter. A bundled Node script reads the notes and builds the page: todos by status with overdue items on top, published artifact links and local outputs, tips, records by type, tag and project filters, search, and each note's text expandable in place. The page is **view-only** and is written **outside the repository** (`~/.claude/kb-dashboard/`), so no copy of your notes ends up in git or on an external service.
+One local HTML page for a Markdown knowledge base — a repository of notes classified by frontmatter. A bundled Node script reads the notes and builds the page: todos by status with overdue items on top, published artifact links and local outputs, tips, records by type, tag and project filters, search, each note's text expandable in place, and an optional roster of the subagents you defined across repositories (frontmatter only — name, description, model, effort). The page is **view-only** and is written **outside the repository** (`~/.claude/kb-dashboard/`), so no copy of your notes ends up in git or on an external service.
 
 ## Install
 
