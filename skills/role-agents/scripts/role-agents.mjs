@@ -443,6 +443,7 @@ export async function selftest() {
         ok(g.content.startsWith(`---\nname: ${id.toLowerCase()}\n`), `name first: ${lang} ${id}`);
         ok(!/반드시|IMPORTANT|MUST/.test(g.description), `no emphasis: ${lang} ${id}`);
         ok(R.roles.get(id).code === g.body.includes(lang === 'ko' ? '코드는 1절의' : 'Change code only'), `code block switch: ${lang} ${id}`);
+        if (id === 'PLN-OPS') ok(g.body.includes(lang === 'ko' ? '자율 점검(직접 사용)' : 'self-review (direct use)') && g.body.includes('docs/team/pln-ops/00_cycle.md'), `self-review mode: ${lang}`);
       }
     }
     ALL_IDS = [...ko.keys()];

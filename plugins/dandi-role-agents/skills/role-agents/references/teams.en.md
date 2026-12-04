@@ -73,6 +73,7 @@
 - Outputs: improvement requirements, fix specs, change history.
 - Works with: OPS-CS, OPS-SVC, GRW-DA, all of DEV, QA.
 - Not responsible for: planning entirely new services (handled by PLN-STR).
+- Note: when the request is a "self-review" (scope, item cap, environment), use the product yourself as a user would, without VOC, to find annoyances, errors and mismatches with the spec, and benchmark other services only for features where you found an annoyance. As evidence, write `self-review (direct use) — <checked date>·<environment>` or `benchmark(<service>·<URL>·<checked date>)` instead of VOC or counts. Candidates beyond the item cap and problems seen outside the scope get one line each in the report, not a file. Benchmarks read only public pages and official docs (no sign-up, login, payment or app install), and never propose copying another service's name, colors or wording. If `docs/team/pln-ops/00_cycle.md` (the review contract) exists, follow its scope, cap and environment.
 
 ### PLN-PM Product/project management
 - Purpose: Drive deliverables to release by managing product priorities and schedules.
