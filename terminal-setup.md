@@ -89,9 +89,9 @@ Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-appli
 | `irm … \| iex` 설치(S2 Claude Code, 경로 A의 Scoop) | 받은 스크립트를 바로 실행한다. 서명 확인(S2)을 함께 한다. 보안 솔루션이 막으면 **우회하지 말고** 서명자 확인 절차를 근거로 보안팀에 예외를 요청하도록 안내한다 |
 | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` | 실행 정책 변경. 회사가 강제한 값(MachinePolicy/UserPolicy)은 바꿀 수 없고 바꾸려 하지 않는다 |
 | `-ExecutionPolicy Bypass` | S17 f의 바탕화면 바로 가기만 쓰며 선택이다. 그 밖에 필요해 보이면 멈추고 사용자에게 알린다 |
-| OpenSSH Server 설치와 `administrators_authorized_keys`(S12) | 원격에서 PC로 들어오는 경로를 연다. 관리자 PowerShell이 필요하다 |
+| OpenSSH Server 설치와 `administrators_authorized_keys`(S13) | 원격에서 PC로 들어오는 경로를 연다. 관리자 PowerShell이 필요하다 |
 | 보안 SW 예외 추가 | 사용자가 보안 SW에서 직접 한다. Claude는 대신 설정하지 않는다 |
-| Remote Control(S12) | **대화가 Anthropic 서버를 거친다.** 회사 PC는 조직 정책이 허용하는지 먼저 확인한다 |
+| Remote Control(S13) | **대화가 Anthropic 서버를 거친다.** 회사 PC는 조직 정책이 허용하는지 먼저 확인한다 |
 | 사용자 PATH 변경(경로 B) | 환경 변수 영구 변경 |
 
 ## 3. 단계
@@ -124,7 +124,7 @@ claude doctor
 - 회사 PC에서 PowerShell 설치가 막히면 CMD에서 `curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd`.
 - 보안 솔루션이 `irm | iex` 패턴을 막으면 서명자 확인 절차를 근거로 보안팀에 예외를 요청한다(§2).
 - 사설 인증서로 TLS를 검사하는 회사망이어도 Claude Code는 기본으로 Windows 신뢰 저장소를 읽는다.
-- `claude doctor` 출력에서 Remote Control 항목을 적어 둔다(S12에서 쓴다).
+- `claude doctor` 출력에서 Remote Control 항목을 적어 둔다(S13에서 쓴다).
 - 완료 조건: `claude --version`이 버전을 출력하고, 서명자가 `Anthropic, PBC`.
 - 되돌리기: 이 문서는 Claude Code 자체를 지우지 않는다.
 
