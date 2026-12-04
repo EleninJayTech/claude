@@ -148,7 +148,7 @@ footer{margin-top:36px;color:var(--ink-soft);font-size:13px;font-family:var(--sa
   <p>If something is already installed, you are asked whether to keep it first &mdash; nothing is overwritten silently. What each document does is on the <a href="../index.html">guide page</a>; what each install choice means is in the <a href="options.html">options dictionary</a>. To learn it from the ground up, take the <a href="learn.html">options course</a>.</p>
 </div>
 
-<footer>Dandi &middot; Install walkthrough &middot; 2026-11-29 &middot; This replay reproduces the real procedure of documents 00&ndash;06 (detect &rarr; choose mode and bundles &rarr; install &rarr; verify with evidence &rarr; record). Design follows the kr-ui-guide skill (repository skills/kr-ui-guide). &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
+<footer>Dandi &middot; Install walkthrough &middot; 2026-12-04 &middot; This replay reproduces the real procedure of documents 00&ndash;06 (detect &rarr; choose mode and bundles &rarr; install &rarr; verify with evidence &rarr; record). Design follows the kr-ui-guide skill (repository skills/kr-ui-guide). &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
 </div>
 
 <script>
@@ -230,7 +230,7 @@ const term=document.getElementById("term"), cap=document.getElementById("cap"),
       btnPlay=document.getElementById("btnPlay"), btnRestart=document.getElementById("btnRestart"),
       btnSpeed=document.getElementById("btnSpeed"), chWrap=document.getElementById("chapters");
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SPEEDS=[1,1.5,2]; let spd=0, idx=0, playing=false, timer=null, typeTimer=null;
+const SPEEDS=[1,1.5,2]; let spd=0, idx=0, playing=false, timer=null, typeTimer=null, typing=null;
 
 CH.forEach((c,i)=>{ const b=document.createElement("button");
   b.textContent=c.label; b.setAttribute("role","tab");
@@ -238,6 +238,7 @@ CH.forEach((c,i)=>{ const b=document.createElement("button");
   chWrap.appendChild(b); c.btn=b; });
 
 function pause(){ playing=false; clearTimeout(timer); clearInterval(typeTimer);
+  if(typing){ typing.tgt.textContent=typing.text; typing.caret.remove(); typing=null; }
   btnPlay.textContent = idx>=S.length ? "\u21ba Replay" : "\u25b6 Play";
   btnPlay.setAttribute("aria-pressed","false"); }
 function play(){ if(idx>=S.length){ seek(0); }
@@ -265,8 +266,9 @@ function next(){ if(!playing) return;
   if(st.kind==="cmd" && !RM){
     const tgt=d.querySelector(".typed"), caret=document.createElement("span"); caret.className="caret"; d.appendChild(caret);
     let i=0; wait=st.text.length*34+900;
+    typing={tgt,caret,text:st.text};
     typeTimer=setInterval(()=>{ tgt.textContent=st.text.slice(0,++i); term.scrollTop=term.scrollHeight;
-      if(i>=st.text.length){ clearInterval(typeTimer); caret.remove(); } }, delay(34));
+      if(i>=st.text.length){ clearInterval(typeTimer); caret.remove(); typing=null; } }, delay(34));
   } else if(st.kind==="cmd"){ d.querySelector(".typed").textContent=st.text; wait=900; }
   else if(st.kind==="chk"){ wait=520; }
   else if(st.kind==="out"||st.kind==="ask"){ wait=1400; }

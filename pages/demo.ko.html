@@ -148,7 +148,7 @@ footer{margin-top:36px;color:var(--ink-soft);font-size:13px;font-family:var(--sa
   <p>이미 설치된 것이 있으면 그대로 둘지 먼저 물어보고, 말없이 덮어쓰지 않습니다. 문서가 각각 무엇을 하는지는 <a href="../index.ko.html">사용법 페이지</a>에, 설치 중에 고르는 항목의 뜻은 <a href="options.ko.html">설치 옵션 사전</a>에 있습니다. 처음부터 차근차근 배우려면 <a href="learn.ko.html">설치 옵션 학습 코스</a>를 보세요.</p>
 </div>
 
-<footer>단디 · 설치 시연 페이지 · 2026-11-29 · 이 페이지의 시연은 00~06 문서의 실제 절차(감지 → 모드·번들 선택 → 설치 → 증거 검증 → 적용 기록)를 재현한 것입니다. 디자인은 kr-ui-guide 스킬(저장소 skills/kr-ui-guide) 기준을 따릅니다. · 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
+<footer>단디 · 설치 시연 페이지 · 2026-12-04 · 이 페이지의 시연은 00~06 문서의 실제 절차(감지 → 모드·번들 선택 → 설치 → 증거 검증 → 적용 기록)를 재현한 것입니다. 디자인은 kr-ui-guide 스킬(저장소 skills/kr-ui-guide) 기준을 따릅니다. · 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
 </div>
 
 <script>
@@ -230,7 +230,7 @@ const term=document.getElementById("term"), cap=document.getElementById("cap"),
       btnPlay=document.getElementById("btnPlay"), btnRestart=document.getElementById("btnRestart"),
       btnSpeed=document.getElementById("btnSpeed"), chWrap=document.getElementById("chapters");
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SPEEDS=[1,1.5,2]; let spd=0, idx=0, playing=false, timer=null, typeTimer=null;
+const SPEEDS=[1,1.5,2]; let spd=0, idx=0, playing=false, timer=null, typeTimer=null, typing=null;
 
 CH.forEach((c,i)=>{ const b=document.createElement("button");
   b.textContent=c.label; b.setAttribute("role","tab");
@@ -238,6 +238,7 @@ CH.forEach((c,i)=>{ const b=document.createElement("button");
   chWrap.appendChild(b); c.btn=b; });
 
 function pause(){ playing=false; clearTimeout(timer); clearInterval(typeTimer);
+  if(typing){ typing.tgt.textContent=typing.text; typing.caret.remove(); typing=null; }
   btnPlay.textContent = idx>=S.length ? "↺ 다시 보기" : "▶ 재생";
   btnPlay.setAttribute("aria-pressed","false"); }
 function play(){ if(idx>=S.length){ seek(0); }
@@ -265,8 +266,9 @@ function next(){ if(!playing) return;
   if(st.kind==="cmd" && !RM){
     const tgt=d.querySelector(".typed"), caret=document.createElement("span"); caret.className="caret"; d.appendChild(caret);
     let i=0; wait=st.text.length*34+900;
+    typing={tgt,caret,text:st.text};
     typeTimer=setInterval(()=>{ tgt.textContent=st.text.slice(0,++i); term.scrollTop=term.scrollHeight;
-      if(i>=st.text.length){ clearInterval(typeTimer); caret.remove(); } }, delay(34));
+      if(i>=st.text.length){ clearInterval(typeTimer); caret.remove(); typing=null; } }, delay(34));
   } else if(st.kind==="cmd"){ d.querySelector(".typed").textContent=st.text; wait=900; }
   else if(st.kind==="chk"){ wait=520; }
   else if(st.kind==="out"||st.kind==="ask"){ wait=1400; }
