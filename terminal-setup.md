@@ -563,55 +563,131 @@ claude remote-control --spawn worktree --name "home-main"
 - API 키, Bedrock·Vertex·Foundry, 게이트웨이 주소(`ANTHROPIC_BASE_URL`)를 쓰면 동작하지 않는다.
 - 서버 모드는 네트워크가 10분쯤 끊기면 종료된다. 같은 폴더에서 다시 실행하면 4시간 안에는 이전 세션이 돌아온다.
 
-*방법 1-1. 여러 프로젝트를 한 번에 대기시키기 (선택 구성 · PC 1대에서 2026-12-03 확인).* 프로젝트 폴더마다 대기 서버를 하나씩 띄워 두면 앱의 새 세션 목록에서 프로젝트를 골라 세션을 만들 수 있다. 대기 서버는 대화를 하지 않고 요청만 기다리며, 터미널에서 `claude`를 직접 실행하는 방식과 함께 쓸 수 있다. 아래를 `~/.claude/rc-servers.ps1`로 저장하고 `$servers` 표만 사용자의 폴더로 고친다(이름은 앱 목록에 보이는 머리말이다 — 폴더 목록은 사용자에게 묻는다):
+*방법 1-1. 여러 프로젝트를 골라서 대기시키기 (선택 구성 · Windows + PowerShell 7 + Windows Terminal 전용 · PC 1대에서 2026-12-03 확인, 선택 메뉴는 2026-12-06).* 프로젝트 폴더마다 대기 서버를 하나씩 띄워 두면 앱의 새 세션 목록에서 프로젝트를 골라 세션을 만들 수 있다. 대기 서버는 대화를 하지 않고 요청만 기다리며, 터미널에서 `claude`를 직접 실행하는 방식과 함께 쓸 수 있다. 아래 스크립트는 인수 없이 실행하면 번호 메뉴에서 고른 폴더만 띄우고, 같은 이름의 서버가 이미 떠 있으면 건너뛴다.
+
+**먼저 본다(읽기 전용)** — 예전 구성이 있는지:
+
+```powershell
+Test-Path $HOME\.claude\rc-servers.ps1
+$sh = New-Object -ComObject WScript.Shell
+Get-ChildItem ([Environment]::GetFolderPath('Startup')), ([Environment]::GetFolderPath('Desktop')) -Filter *.lnk |
+  ForEach-Object { $l = $sh.CreateShortcut($_.FullName); if ($l.Arguments -match 'rc-servers\.ps1') { "$($_.FullName) :: $($l.Arguments)" } }
+```
+
+파일도 바로 가기도 없으면 새로 만든다. 하나라도 있으면 아래 「예전 구성에서 옮길 때」를 먼저 따른다.
+
+**표에 넣을 값은 사용자에게 묻는다**(폴더를 추측해 넣지 않는다):
+
+| 칸 | 뜻 | 정하는 법 |
+| --- | --- | --- |
+| `Name` | 앱 세션 목록에 보이는 머리말 | 공백 없이(한글 가능), 표 안에서 겹치지 않게 |
+| `Dir` | 폴더 절대 경로 | 사용자가 준 경로 그대로. `Test-Path`로 확인한다 |
+| `Spawn` | 세션을 여는 방식 | `git -C <Dir> rev-parse --is-inside-work-tree`가 `true`면 `worktree`, 아니면 `same-dir`를 권한다(`worktree`는 git 저장소가 있어야 한다) |
+| `Cap` | 그 서버가 동시에 여는 세션 수 | `worktree`는 2, `same-dir`는 4를 기본으로 제시하고 사용자가 정한다 |
+
+**아래 블록이 정본이다.** `$servers` 표의 행만 사용자의 값으로 바꾸고 나머지는 그대로 `~/.claude/rc-servers.ps1`로 저장한다(UTF-8):
 
 ```powershell
 # 폴더마다 Remote Control 대기 서버를 Windows Terminal 창 "rc"의 탭으로 띄운다.
-# 사용: pwsh -File ~/.claude/rc-servers.ps1              (전부)
-#       pwsh -File ~/.claude/rc-servers.ps1 -Only app,docs (일부만)
-param([string[]]$Only, [int]$Capacity = 2, [int]$DelaySeconds = 0)
+# Windows + PowerShell 7 전용(추가 모듈 없음 — 선택은 번호 입력).
+# 사용: pwsh -File ~/.claude/rc-servers.ps1                (선택 메뉴)
+#       pwsh -File ~/.claude/rc-servers.ps1 -All           (전부)
+#       pwsh -File ~/.claude/rc-servers.ps1 -Only app,hub  (지정한 것만)
+#       -DelaySeconds 30 (로그온 자동 실행용 대기) · -Capacity 3 (표의 Cap 덮어쓰기) · -DryRun (띄우지 않고 출력만)
+# 메뉴는 -All·-Only·-DelaySeconds·-Capacity가 하나도 없을 때만 뜬다. 그중 하나라도 있고 -Only가 없으면 전부 띄운다.
+param([string[]]$Only, [switch]$All, [int]$Capacity = 0, [int]$DelaySeconds = 0, [switch]$DryRun)
 
-if ($DelaySeconds) { Start-Sleep -Seconds $DelaySeconds }   # 로그인 직후 네트워크 대기
-# 이미 떠 있는 서버 (같은 폴더에 둘을 띄우지 않는다)
-$running = @(Get-CimInstance Win32_Process -Filter "Name='claude.exe'" |
-  Where-Object { $_.CommandLine -match 'remote-control --spawn' } |
-  ForEach-Object { ($_.CommandLine -replace '^.*-prefix\s+', '').Trim() })
+# 이 표의 행만 고친다. Name = 앱 목록에 보이는 머리말(공백 없이) · Spawn = worktree(git 저장소) | same-dir(git이 아닌 폴더)
+# Cap = 그 서버가 동시에 여는 세션 수
+$servers = @(
+  @{ Name = 'app';  Dir = 'D:\work\my-app';  Spawn = 'worktree'; Cap = 2 }
+  @{ Name = 'docs'; Dir = 'D:\work\my-docs'; Spawn = 'worktree'; Cap = 2 }
+  @{ Name = 'hub';  Dir = 'D:\work';         Spawn = 'same-dir'; Cap = 4 }
+)
+
+# 이미 떠 있는 서버의 이름 (같은 이름을 둘 띄우지 않는다)
+function Get-RunningNames {
+  @(Get-CimInstance Win32_Process -Filter "Name='claude.exe'" |
+    Where-Object { $_.CommandLine -match 'remote-control --spawn' } |
+    ForEach-Object { ($_.CommandLine -replace '^.*-prefix\s+', '').Trim() })
+}
+
+# 한글은 콘솔에서 두 칸을 차지한다 — 표시 폭 기준으로 맞춘다.
+function Get-Width([string]$s) { ($s.ToCharArray() | ForEach-Object { if ([int]$_ -ge 0x1100) { 2 } else { 1 } } | Measure-Object -Sum).Sum }
+function Format-Pad([string]$s, [int]$w) { $s + (' ' * [math]::Max(1, $w - (Get-Width $s))) }
 
 # pwsh -File은 "a,b,c"를 문자열 하나로 넘긴다 — 쉼표로 나눈다.
 $Only = @($Only | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
-# 이름(공백 없이) = 프로젝트 폴더. 이 표만 고친다.
-$servers = [ordered]@{
-  'app'  = 'D:\work\my-app'
-  'docs' = 'D:\work\my-docs'
-}
+$menu = -not ($All -or $Only -or $PSBoundParameters.ContainsKey('DelaySeconds') -or $PSBoundParameters.ContainsKey('Capacity'))
+if ($menu) {
+  $running = Get-RunningNames
+  $wn = ($servers | ForEach-Object { Get-Width $_.Name } | Measure-Object -Maximum).Maximum + 2
+  $wd = ($servers | ForEach-Object { Get-Width $_.Dir } | Measure-Object -Maximum).Maximum + 2
+  Write-Host 'Claude RC 서버 선택'
+  for ($i = 0; $i -lt $servers.Count; $i++) {
+    $s = $servers[$i]
+    $tag = if ($s.Name -in $running) { '[실행 중]' } elseif ($s.Spawn -eq 'same-dir') { '(same-dir)' } else { '' }
+    Write-Host ('  {0,2}. {1}{2}{3}' -f ($i + 1), (Format-Pad $s.Name $wn), (Format-Pad $s.Dir $wd), $tag)
+  }
+  $ans = "$(Read-Host '번호(여러 개는 1,3 / 전부는 a / 취소는 Enter)')".Trim()
+  if (-not $ans) { return }
+  if ($ans -eq 'a') { $All = $true }
+  else {
+    $Only = @($ans -split '[,\s]+' | Where-Object { $_ } | ForEach-Object {
+      $n = 0
+      if ([int]::TryParse($_, [ref]$n) -and $n -ge 1 -and $n -le $servers.Count) { $servers[$n - 1].Name }
+      else { Write-Warning "잘못된 번호: $_" }
+    })
+    if (-not $Only) { Start-Sleep -Seconds 3; return }
+  }
+} elseif (-not $Only) { $All = $true }
 
-foreach ($name in $servers.Keys) {
-  if ($Only -and $name -notin $Only) { continue }
-  if ($name -in $running) { Write-Host "$name 이미 실행 중 — 건너뜀"; continue }
-  $dir = $servers[$name]
-  if (-not (Test-Path $dir)) { Write-Warning "$name 폴더 없음: $dir"; continue }
-  $cmd = "claude remote-control --spawn worktree --capacity $Capacity --remote-control-session-name-prefix $name"
-  wt -w rc new-tab -d $dir --title $name pwsh -NoExit -c $cmd
+$Only | Where-Object { $_ -notin $servers.Name } | ForEach-Object { Write-Warning "표에 없는 이름: $_" }
+if ($DelaySeconds -and -not $DryRun) { Start-Sleep -Seconds $DelaySeconds }   # 로그온 직후 네트워크 대기
+$running = Get-RunningNames
+
+foreach ($s in $servers) {
+  if (-not $All -and $s.Name -notin $Only) { continue }
+  if ($s.Name -in $running) { Write-Host "$($s.Name) 이미 실행 중 — 건너뜀"; continue }
+  if (-not (Test-Path $s.Dir)) { Write-Warning "$($s.Name) 폴더 없음: $($s.Dir)"; continue }
+  $cap = if ($Capacity) { $Capacity } else { $s.Cap }
+  $cmd = "claude remote-control --spawn $($s.Spawn) --capacity $cap --remote-control-session-name-prefix $($s.Name)"
+  if ($DryRun) { Write-Host "$($s.Name) 시작 예정: $cmd"; continue }
+  wt -w rc new-tab -d $s.Dir --title $s.Name pwsh -NoExit -c $cmd
+  Write-Host "$($s.Name) 시작"
   Start-Sleep -Milliseconds 800
 }
+if (-not $DryRun) { Start-Sleep -Seconds 2 }   # 바로 가기 창이 닫히기 전에 결과를 잠깐 보인다
 ```
 
 - 처음 한 번은 폴더마다 사용자가 직접 `claude remote-control`을 실행해 확인 질문(Remote Control 사용, 폴더 신뢰)에 답해 둔다.
-- `--spawn worktree`는 세션마다 `.claude/worktrees/` 아래 워크트리와 브랜치를 새로 만든다. 예약 작업 등으로 기본 브랜치를 직접 고치는 무인 실행이 있어도 작업 트리가 섞이지 않는다. 세션을 보관하면 변경이 없는 워크트리와 브랜치는 함께 지워지고, 커밋하지 않은 변경이나 커밋이 있으면 남는다(2026-12-03 실측). 남은 것은 병합 뒤 사용자가 정리한다. git 저장소가 아닌 폴더는 `same-dir`로 바꾼다.
-- `--capacity`는 서버 하나가 동시에 여는 세션 수다. 메모리는 대기 서버 하나 약 180MB, 세션 하나 약 250~300MB였다(RAM 14GB PC 실측).
-- 로그온 때 자동으로 띄우려면(선택) 시작프로그램에 바로가기를 둔다:
+- **실행** — 인수 없이 실행하면 메뉴가 뜬다: `1,3`처럼 번호 여러 개, `a`는 전부, Enter는 취소. 이미 떠 있는 서버는 `[실행 중]`으로 보이고 골라도 건너뛴다. `-All`은 전부, `-Only 이름,이름`은 지정한 것만 메뉴 없이 띄운다. `-DryRun`을 붙이면 띄우지 않고 무엇을 띄울지만 출력한다. **메뉴는 `-All`·`-Only`·`-DelaySeconds`·`-Capacity`가 하나도 없을 때만 뜬다** — 그중 하나라도 있으면 묻지 않고, `-Only`가 없으면 전부 띄운다.
+- `--spawn worktree`는 세션마다 `.claude/worktrees/` 아래 워크트리와 브랜치를 새로 만든다. 예약 작업 등으로 기본 브랜치를 직접 고치는 무인 실행이 있어도 작업 트리가 섞이지 않는다. 세션을 보관하면 변경이 없는 워크트리와 브랜치는 함께 지워지고, 커밋하지 않은 변경이나 커밋이 있으면 남는다(2026-12-03 실측). 남은 것은 병합 뒤 사용자가 정리한다. `same-dir`는 워크트리를 만들지 않고 그 폴더에서 바로 세션을 연다. 세션들이 파일 한 벌을 함께 써 수정이 부딪힐 수 있으므로(공식 문서) git이 아닌 폴더나 여러 저장소를 거느린 상위 폴더에 쓰고, 세션마다 다른 저장소를 맡긴다.
+- `--capacity`는 서버 하나가 동시에 여는 세션 수다(표의 `Cap`. 주지 않으면 공식 기본값은 32다 — 2026-12-06 확인). `-Capacity N`을 주면 그 실행에서만 표의 값을 덮는다. 메모리는 대기 서버 하나 약 180MB, 세션 하나 약 250~300MB였다(RAM 14GB PC 실측).
+- 바탕화면에서 골라 띄우려면(선택) 바로 가기를 둔다. 메뉴가 보여야 하므로 창을 숨기지 않는다:
+
+  ```powershell
+  $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Claude RC 선택.lnk")
+  $lnk.TargetPath = (Get-Command pwsh).Source
+  $lnk.Arguments = "-NoProfile -File `"$HOME\.claude\rc-servers.ps1`""
+  $lnk.Save()
+  ```
+
+- 로그온 때 자동으로 띄우려면(선택) 시작프로그램에 바로가기를 둔다. 일부만 띄우려면 `-All` 대신 `-Only 이름,이름`을 쓴다. **인수 없이 숨김 실행하면 보이지 않는 메뉴에서 멈추므로 `-All`이나 `-Only`를 반드시 넣는다**:
 
   ```powershell
   $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Startup'))\Claude RC 서버.lnk")
   $lnk.TargetPath = (Get-Command pwsh).Source
-  $lnk.Arguments = "-NoProfile -WindowStyle Hidden -File `"$HOME\.claude\rc-servers.ps1`" -DelaySeconds 30"
+  $lnk.Arguments = "-NoProfile -WindowStyle Hidden -File `"$HOME\.claude\rc-servers.ps1`" -All -DelaySeconds 30"
   $lnk.Save()
   ```
 
+- **예전 구성에서 옮길 때**(이 문서의 2026-12-03판 — 인수 없이 실행하면 전부 띄우던 스크립트) — ① 덮어쓰기 전에 백업한다: `Copy-Item $HOME\.claude\rc-servers.ps1 "$HOME\.claude\rc-servers.ps1.bak-$(Get-Date -Format yyyyMMdd)"`. 고칠 바로 가기는 `$HOME\.claude\rc-lnk-backup\`에 복사해 둔다. ② 예전 표의 `'이름' = '폴더'` 줄을 새 표의 행으로 옮기고(`Spawn`은 위 표의 판별대로, `Cap`은 2) 사용자에게 보여 확인받는다. ③ 「먼저 본다」에서 나온 바로 가기를 인수로 가른다. 스크립트 인수(`-All`·`-Only`·`-DelaySeconds`·`-Capacity`)가 하나라도 있으면 고치지 않아도 예전처럼 메뉴 없이 동작한다. 하나도 없는데 `-WindowStyle Hidden`이면 보이지 않는 메뉴에서 멈추므로 `-All`을 넣거나 숨김을 뺀다(어느 쪽인지 사용자에게 묻는다). 하나도 없고 숨김도 없으면 이제 메뉴가 뜬다고 알린다. ④ 바로 가기마다 그 인수 뒤에 `-DryRun`을 붙여 직접 실행해, 메뉴 없이 `시작 예정`·`이미 실행 중` 줄만 나오는지 본다. 예약 작업처럼 바로 가기가 아닌 호출이 있는지는 사용자에게 묻는다.
+
 - **세션을 닫을 때** — 앱에서 세션을 `보관`하면 이 PC의 그 세션 프로세스가 내려가 메모리가 반환된다. 대기 서버와 대화 기록 파일(`~/.claude/projects/`)은 남고, 워크트리는 위 불릿대로다. 앱에서 `보관 해제`만 해서는 세션이 다시 뜨지 않고(`Remote Control 연결 끊김`), 대기 서버가 떠 있는 폴더에서는 `claude remote-control --session-id <ID>`도 "already being served by another instance" 오류로 거부된다. **이어 갈 세션은 보관하지 않고 열어 두고, 끝난 세션만 보관한다.** 보관한 세션을 앱에서 되살리려면 그 폴더의 대기 서버를 끄고 `claude remote-control --session-id <ID>`로 띄운 뒤, 다 쓰면 대기 서버를 다시 띄운다(2026-12-03 실측). 이렇게 되살린 세션은 작업 폴더가 워크트리가 아니라 명령을 실행한 폴더(본체)가 된다 — 기본 브랜치를 직접 고치는 무인 실행이 있으면 그 세션에서 작업하지 말고 확인용으로만 쓴다. 대기 서버를 끄는 동안 같은 서버의 다른 세션은 끊기고, 대기 서버를 다시 띄우면 대화를 기억한 채 돌아온다. 터미널에서는 `claude --resume <로컬 세션 ID>`로 이어진다(워크트리가 지워진 세션은 본체 폴더에서, 남은 세션은 그 워크트리 폴더에서 실행, 2026-12-03 실측). 로컬 세션 ID는 대화 기록 파일 이름이다.
 - **같이 쓰는 것과의 관계** — 대기 서버는 서브에이전트 수에 들어가지 않는다. 다만 동시 세션이 늘면 PC 단위 상한(단디 agent-guard)을 세션들이 나눠 쓰고, 남은 메모리가 줄면 그 상한이 내려갈 수 있다. "다른 세션이 활동 중이면 쉰다"는 조건을 둔 예약 실행이 있으면 원격 세션을 열어 둔 동안 그 실행도 쉰다.
-- 완료 조건: `Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -match 'remote-control --spawn' }`가 표의 폴더 수만큼 나오고, 앱의 새 세션 목록에 각 이름이 보인다(사용자 확인).
+- 완료 조건: ① 구문 오류 0 — `$t = $null; $e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile("$HOME\.claude\rc-servers.ps1", [ref]$t, [ref]$e); $e.Count`가 `0`. ② `pwsh -NoProfile -File $HOME\.claude\rc-servers.ps1 -All -DryRun`이 표의 행마다 `시작 예정` 또는 `이미 실행 중` 한 줄을 내고 `폴더 없음` 경고가 없다. ③ 사용자가 고른 것을 띄운 뒤 `Get-CimInstance Win32_Process -Filter "Name='claude.exe'" | Where-Object { $_.CommandLine -match 'remote-control --spawn' }`가 띄운 폴더 수만큼 나오고, 앱의 새 세션 목록에 각 이름이 보인다(사용자 확인).
 
 *방법 2. SSH로 들어와 psmux에 붙기 — 관리자 PowerShell.*
 
@@ -922,7 +998,7 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 - **프로필**: S8에서 맨 위에 `if ($env:CLAUDECODE) { return }`를 넣었다면 그 줄도 함께 지운다.
 - **`~/.claude/settings.json`(단디 PC)**: S1에서 만든 백업으로 되돌린다 — `Copy-Item $HOME\.claude\settings.json.bak-ccguide $HOME\.claude\settings.json -Force`
 - **`~/.claude/settings.json`(단디 없음)**: 이 문서에서 더한 키(`autoUpdatesChannel`, `remoteControlAtStartup`, `teammateMode`, `preferredNotifChannel`, `env`의 Git Bash 경로, Notification 훅)만 지운다.
-- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`와 `~/.claude/rc-servers.ps1`을 지운 뒤, 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
+- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`, 바탕화면의 `Claude RC 선택.lnk`, `~/.claude/rc-servers.ps1`을 지운 뒤(예전 구성으로 돌아가려면 지우는 대신 백업 `rc-servers.ps1.bak-<날짜>`와 `~/.claude/rc-lnk-backup/`의 바로 가기를 되돌린다), 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
 - **Claude Code·Git·WSL**: 이 문서는 지우지 않는다.
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
@@ -934,7 +1010,7 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 - 경로 B의 lazygit zip 패턴
 - 단디 훅이 PowerShell 프로필을 불러오는지
 - S13 SSH 명령의 Microsoft 문서 대조(되돌리기 명령 포함)
-- S13 방법 1-1: 앱에서 세션을 `삭제`한 뒤의 복구 여부, 4시간 조건이 보관한 세션에도 적용되는지, `--session-id`를 워크트리 폴더에서 실행하면 되살린 세션이 그 워크트리에서 열리는지(동작 확인은 PC 1대·Claude Code 2.1.335, 2026-12-03)
+- S13 방법 1-1: 앱에서 세션을 `삭제`한 뒤의 복구 여부, 4시간 조건이 보관한 세션에도 적용되는지, `--session-id`를 워크트리 폴더에서 실행하면 되살린 세션이 그 워크트리에서 열리는지(동작 확인은 PC 1대·Claude Code 2.1.335, 2026-12-03 · 선택 메뉴와 `same-dir` 항목은 같은 PC·Claude Code 2.1.337, 2026-12-06 — 메뉴·인수 경로는 `-DryRun`으로, 실제로 띄우는 경로는 개정 전 스크립트로 확인했다)
 - psmux 안에서 `Ctrl+↑` 명령 이동
 - `CLAUDE_CODE_GIT_BASH_PATH` 환경 변수 이름
 - yazi의 `YAZI_FILE_ONE` 필요 여부
