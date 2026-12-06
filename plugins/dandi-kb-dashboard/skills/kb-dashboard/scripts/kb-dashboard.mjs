@@ -601,7 +601,7 @@ button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{o
 h1{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-title-2);line-height:1.45;margin:0;font-weight:800;white-space:nowrap;letter-spacing:-.02em}
 .logo{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:var(--radius-md);background:var(--brand);color:var(--on-fill);font-size:var(--fs-headline);font-weight:800;text-transform:uppercase}
 .tabs{display:flex;gap:var(--space-1);padding:var(--space-1);background:var(--raised);border-radius:var(--radius-full)}
-.tab{border:0;background:none;min-height:40px;padding:0 var(--space-5);border-radius:var(--radius-full);cursor:pointer;color:var(--ink2);font-size:var(--fs-body-2);font-weight:600}
+.tab{border:0;background:none;min-height:40px;padding:0 var(--space-5);border-radius:var(--radius-full);cursor:pointer;color:var(--ink2);font-size:var(--fs-body-2);font-weight:600;flex:none;white-space:nowrap}
 .tab:hover{color:var(--ink)}
 .tab.on{background:var(--surface);color:var(--ink);font-weight:800;box-shadow:var(--elevation-2);outline:1px solid var(--line)}
 .sbox{position:relative;flex:1;min-width:180px;max-width:440px;margin-left:auto}
@@ -750,7 +750,7 @@ details.fold>summary{cursor:pointer;font-size:var(--fs-headline);font-weight:800
 :root{--gutter:var(--space-4)}
 .top-in{gap:var(--space-2) var(--space-3);padding:var(--space-2) var(--gutter)}
 h1 .ttxt{display:none}
-.tabs{overflow-x:auto;scrollbar-width:none}
+.tabs{min-width:0;overflow-x:auto;scrollbar-width:none}
 .tab{padding:0 var(--space-4)}
 .target{grid-template-columns:minmax(0,1fr);gap:var(--space-4);padding:var(--space-4) var(--gutter)}
 .hero h2{font-size:var(--fs-title-1)}
