@@ -107,6 +107,14 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-si
   <div class="card"><b>원격에서 이어받기</b><p>Remote Control로 휴대폰·브라우저에서 같은 세션을 이어 간다.</p></div>
   <div class="card"><b>macOS와 같은 손맛</b><p><code>y</code> <code>z</code> <code>ll</code> <code>lg</code> 같은 별칭을 Windows에서도 같게 쓴다.</p></div>
 </div>
+<p class="lead" style="margin-top:16px">프로젝트가 여럿이면 폴더마다 Remote Control <b>대기 서버</b>를 띄워 두고, Claude 앱(휴대폰·브라우저)의 새 세션 목록에서 프로젝트를 골라 세션을 열 수도 있다(선택 구성).</p>
+<details><summary>여러 프로젝트 대기 서버 — 어떻게 동작하나</summary>
+<ul class="plain">
+  <li>대기 서버는 대화를 하지 않고 요청만 기다린다. 터미널에서 <code>claude</code>를 직접 실행하는 방식과 함께 쓸 수 있다.</li>
+  <li>스크립트를 실행하면 번호 메뉴가 뜨고, 고른 폴더만 Windows Terminal 창 <code>rc</code>의 탭으로 띄운다.</li>
+  <li>폴더마다 세션을 여는 방식을 정한다. 보통 git 저장소는 세션마다 워크트리를 따로 만들고, git이 아닌 폴더는 같은 폴더에서 연다. 동시에 여는 세션 수도 폴더마다 정한다.</li>
+  <li>Windows + PowerShell 7 + Windows Terminal 전용이고, PC 1대에서 확인했다(2026-12-03 · 선택 메뉴 2026-12-06). 구성 방법은 <code>terminal-setup.md</code>의 원격 절(방법 1-1)이 맡는다.</li>
+</ul></details>
 
 <h2 id="rec">추천 구성: 지금 구성은 두고 세 층을 얹는다</h2>
 <p class="lead">터미널과 셸을 바꿀 이유는 없다. Windows Terminal은 꾸준히 갱신되고 PC에 기본으로 깔려 있다. 부족한 것은 세션이 창에 묶인다는 점과 원격에서 이어받을 수단이고, 아래 층이 그 둘을 채운다.</p>

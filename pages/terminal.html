@@ -107,6 +107,14 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-si
   <div class="card"><b>Resume from anywhere</b><p>Remote Control continues the same session from a phone or browser.</p></div>
   <div class="card"><b>macOS-style muscle memory</b><p>Aliases such as <code>y</code>, <code>z</code>, <code>ll</code> and <code>lg</code> work the same on Windows.</p></div>
 </div>
+<p class="lead" style="margin-top:16px">With several projects, you can also keep a Remote Control <b>standby server</b> running per folder and start a session by picking the project from the new-session list in the Claude app (phone or browser) (optional setup).</p>
+<details><summary>Standby servers for several projects — how it works</summary>
+<ul class="plain">
+  <li>A standby server holds no conversation; it only waits for requests. It works alongside running <code>claude</code> in a terminal yourself.</li>
+  <li>The script shows a numbered menu and opens only the folders you pick, as tabs in a Windows Terminal window named <code>rc</code>.</li>
+  <li>Each folder sets how sessions open: usually a git repository gets a separate worktree per session, and a non-git folder opens in place. The number of concurrent sessions is set per folder too.</li>
+  <li>Windows + PowerShell 7 + Windows Terminal only, confirmed on one PC (2026-12-03 · menu 2026-12-06). Setup is covered by the remote section of <code>terminal-setup.md</code> (method 1-1).</li>
+</ul></details>
 
 <h2 id="rec">Recommended setup: keep what you have, add three layers</h2>
 <p class="lead">There is no reason to replace the terminal or the shell. Windows Terminal is updated steadily and ships with the PC. What is missing is sessions bound to a window and a way to resume remotely; the layers below fill exactly that.</p>
