@@ -4,7 +4,7 @@ A knowledge base: Claude classifies and stores what the user hands over, and sea
 Nobody is expected to open these files and read them — the user asks and gets answers.
 
 ## Where to run and where to store
-<!--if:multi-->
+<!--if:folders-->
 - Run from the repository root by default.
 - Storage folders: {{TARGET_LIST}}. Decide by what is checked out — if only one is present, use that one.
 <!--endif-->
@@ -14,6 +14,12 @@ Nobody is expected to open these files and read them — the user asks and gets 
 <!--if:!multi-->
 - Run from the repository root and store records in the type folders under the root.
 <!--endif-->
+<!--if:sync-->
+- Run from the repository root by default.
+- Several PCs share this repository (shared mode). **Each PC has one folder.** Read this PC's name with `git config kb-dashboard.pc`; its folder is the `dir` in `{{SHARE_DIR}}/pcs/<PC name>.json`.
+- If there is no name, this PC is not registered yet — do not guess and write into another PC's folder; tell the user to join with the knowledge base setup skill (`kb-init`).
+- Things that do not depend on a PC go in `{{COMMON_DIR}}/` (see "PC folders and {{COMMON_DIR}}" below).
+<!--endif-->
 
 ## Classification (this table is the source of truth for the types in use)
 
@@ -22,10 +28,24 @@ Nobody is expected to open these files and read them — the user asks and gets 
 {{TYPE_TABLE}}
 
 - **If the type is unclear, ask.** Do not drop it into `{{REF}}` on your own.
-<!--if:shared-->
+<!--if:sharedonly-->
 - Things every target shares go in {{SHARED_DIRS}}.
 <!--endif-->
 
+<!--if:sync-->
+### PC folders and {{COMMON_DIR}}
+
+| where | what |
+| --- | --- |
+| this PC's folder | Work done on this PC (todos), things installed or registered on this PC (inventory lines with `pc:`), steps and issues that only hold on this PC, outputs made on this PC |
+| `{{COMMON_DIR}}/` | Things that stay useful whatever the PC — prompts, general steps, references and tips, inventory lines without `pc:` (expiry dates, account-level items, cloud schedules) |
+
+- One question decides it: **"If this PC disappeared, would this item still be useful as it is?"** If yes, `{{COMMON_DIR}}/`; if not, this PC's folder.
+- Work information is the exception — keep it in the work PC's folder (every PC receives `{{COMMON_DIR}}/`).
+- Never write into another PC's folder. If unsure, ask.
+- The dashboard in `{{SHARE_DIR}}/` carries every PC's todo and inventory lines and record **titles** (no note text). PCs that do not check out a folder still receive that much.
+
+<!--endif-->
 ### Changing types (they can grow or shrink)
 
 Types change as records pile up. But **the only way to change them is to edit the table above.**

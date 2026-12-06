@@ -54,6 +54,28 @@ cd <폴더>
 전체를 받으려면 `git sparse-checkout disable`을 쓴다.
 
 <!--endif-->
+<!--if:sync-->
+## 여러 PC에서 쓰기 (공유 모드)
+
+PC마다 폴더가 하나씩 있고, 대시보드(`{{CMD_DASH}}`)가 모든 PC의 현황을 `{{SHARE_DIR}}/index.html` 한 장으로 모아 커밋·푸시한다.
+
+새 PC를 더하려면:
+
+1. 그 PC에서 이 저장소를 받는다 — `git clone <원격 주소>`.
+2. 받은 폴더에서 `claude`를 실행하고 지식 베이스 구성 스킬(`kb-init`)을 부른다. PC 이름과 성격(회사·개인)을 물은 뒤 그 PC의 폴더를 만든다.
+3. `{{CMD_DASH}}`를 부르면 탭이 하나 늘어난 대시보드가 올라간다.
+
+한 PC에 자기 폴더만 두려면 sparse-checkout으로 받는다. **`.claude`·`{{SHARE_DIR}}`·`{{COMMON_DIR}}`는 빼지 않는다.**
+
+```bash
+git clone --filter=blob:none --sparse <원격 주소>
+cd <폴더>
+git sparse-checkout set .claude {{SHARE_DIR}} {{COMMON_DIR}} <이 PC의 폴더>
+```
+
+`{{SHARE_DIR}}/`에는 다른 PC의 할일·인벤토리 줄과 기록 **제목**이 들어 있다(본문은 없다). 폴더를 받지 않아도 그만큼은 이 PC에 내려온다.
+
+<!--endif-->
 ## PC 고유 설정
 
 경로·계정·도구명처럼 PC마다 다른 값은 `CLAUDE.local.md`에 둔다. 이 파일은 커밋되지 않는다.

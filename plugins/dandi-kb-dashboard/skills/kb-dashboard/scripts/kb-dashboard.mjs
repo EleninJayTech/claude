@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // kb-dashboard — 마크다운 지식 베이스를 로컬 HTML 한 장으로 모아 본다(보기 전용).
-// 사용: node kb-dashboard.mjs <build|add-artifact|check|selftest> --root <저장소> [옵션]
+// 사용: node kb-dashboard.mjs <build|add-artifact|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
 // 원칙: 저장소 규칙은 <저장소>/.claude/kb-dashboard.json만 믿는다 · 외부 패키지 없음(Node 18+) ·
 //       add-artifact 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
+//       예외는 공유 모드(mode: "shared")다 — <저장소>/dashboard/ 두 파일만 쓰고 커밋·푸시한다(share.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { probe, readClaude, worktrees, judgeTask, dateFlags, isUserTask, parseEvery, everyOfTask } from './inventory.mjs';
+import { SHARE_SCHEMA, HIDE_KEYS, DEFAULT_HIDE, validPcName, runGit, classifyGit, getPcName, setPcName, readPcs, writePc, sanitize, redact,
+  scanSecrets, reviewStrings, syncState, pullRebase, commitAndPush } from './share.mjs';
 
 const MAX_BODY = 200000;
 const LONG_VALUE = 120;
@@ -43,6 +46,9 @@ const T = {
     agGlobalShort: '전역', agCards: '카드', agTable: '표', agViewAs: '보기 방식', agTeams: '팀', agMix: '모델 구성', agName: '이름', agModel: '모델',
     agEffort: '생각 깊이', agDesc: '맡은 일', agInherit: '기본값', agMore: '더 보기', agLess: '접기', agAuto: '이 팀의 자동화', unitP: '명',
     agHint: '각 저장소의 .claude/agents 아래 *.md 머리말(name·description·model·effort)만 읽습니다. 본문은 싣지 않습니다. 인벤토리 줄에 「프로젝트:<저장소 폴더명>」을 적으면 그 팀 아래에 함께 보입니다.',
+    noBody: '공유 대시보드에는 본문을 싣지 않습니다. 저장소의 이 파일을 여십시오.', pcUpdated: '이 PC가 올린 시각',
+    pcNever: '이 PC는 아직 대시보드를 올린 적이 없습니다.', sharedFoot: '공유 대시보드 — 보기 전용입니다. 각 PC에서 스킬을 호출할 때 그 PC의 탭이 갱신됩니다.',
+    ago: '{n}일 전', hiddenSecs: '이 PC가 공유하지 않기로 한 구획이 있습니다.',
   },
   en: {
     home: 'Home', todo: 'Todos', art: 'Artifacts', tip: 'Tips', rec: 'Records', tag: 'Tags & projects', warn: 'Format warnings',
@@ -68,6 +74,9 @@ const T = {
     agGlobalShort: 'Global', agCards: 'Cards', agTable: 'Table', agViewAs: 'View as', agTeams: 'Teams', agMix: 'Model mix', agName: 'Name', agModel: 'Model',
     agEffort: 'Effort', agDesc: 'Role', agInherit: 'default', agMore: 'More', agLess: 'Less', agAuto: 'Automation for this team', unitP: '',
     agHint: 'Reads only the frontmatter (name, description, model, effort) of *.md files under each repository\'s .claude/agents. The body is never included. An inventory line with "project:<repository folder name>" is shown under that team.',
+    noBody: 'The shared dashboard does not carry note text. Open this file in the repository.', pcUpdated: 'Last published by this PC',
+    pcNever: 'This PC has not published to the dashboard yet.', sharedFoot: 'Shared dashboard — view-only. Each PC updates its own tab when the skill is called there.',
+    ago: '{n}d ago', hiddenSecs: 'Some sections are not shared by this PC.',
   },
 };
 // 인벤토리 줄의 필드 이름 — 읽을 때는 두 언어 모두 받고, 쓸 때는 설정 lang을 따른다.
@@ -130,8 +139,24 @@ export function loadConfig(root, configPath) {
     if (ag.repos != null) strArr(ag.repos, 'agents.repos', true);
     cfg.agents = { repos: [], ...ag };
   }
-  return { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, agents: null, output: null, ...cfg };
+  if (cfg.mode != null && !['local', 'shared'].includes(cfg.mode)) fail('config "mode" must be "local" or "shared"');
+  if (cfg.share != null) {
+    const sh = cfg.share;
+    if (typeof sh !== 'object' || Array.isArray(sh)) fail('config "share" must be an object');
+    if (sh.dir != null && !plainDir(sh.dir)) fail('config "share.dir" must be a plain folder name');
+    if (sh.common != null && !plainDir(sh.common)) fail('config "share.common" must be a plain folder name');
+    if (sh.redact != null) strArr(sh.redact, 'share.redact', true);
+  }
+  const out = { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, agents: null, output: null, ...cfg, mode: cfg.mode || 'local', share: null };
+  if (out.mode === 'shared') {
+    out.share = { dir: 'dashboard', common: null, redact: [], ...cfg.share };
+    const pcs = readPcs(path.join(root, out.share.dir, 'pcs')).filter(p => !p.bad && plainDir(p.dir));
+    const seen = new Set();
+    out.targets = [...pcs.map(p => p.dir), out.share.common, ...cfg.targets].filter(t => t && !seen.has(normCase(t)) && seen.add(normCase(t)));
+  }
+  return out;
 }
+const plainDir = s => typeof s === 'string' && !!s && s.trim() === s && s !== '..' && !s.startsWith('.') && !/[\\/<>:"|?*\x00-\x1f]/.test(s);
 
 // ---------- 파싱 ----------
 export function parseFrontmatter(text) {
@@ -918,7 +943,7 @@ secs.forEach(sc=>{cur=sc;agView(agv0==='table'?'table':'cards');});cur=secs.find
 });
 `;
 
-export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
+export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, opts = {}) {
   const t = T[cfg.lang];
   const templates = [];
   const byDate = (a, b) => (a.updated < b.updated ? 1 : a.updated > b.updated ? -1 : a.title.localeCompare(b.title));
@@ -928,7 +953,9 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
       + `<button type="button" class="rowbtn" aria-expanded="false"><span class="ttl">${esc(r.title)}</span><span class="meta">${esc(meta)}</span>`
       + (r.tags.length ? `<span class="tags">${r.tags.map(x => '#' + esc(x)).join(' ')}</span>` : '') + `</button><div class="body" hidden></div></div>`;
   };
-  const tpl = r => templates.push(`<template id="t-${r.id}"><p class="path">${esc(r.path)}</p><div class="md">${r.html}${r.truncated ? `<p><em>${esc(t.truncated)}</em></p>` : ''}</div></template>`);
+  const tpl = r => templates.push(r.html == null
+    ? `<template id="t-${r.id}"><p class="path"><a href="../${esc(encodeURI(r.path))}">${esc(r.path)}</a></p><p class="empty">${esc(t.noBody)}</p></template>`
+    : `<template id="t-${r.id}"><p class="path">${esc(r.path)}</p><div class="md">${r.html}${r.truncated ? `<p><em>${esc(t.truncated)}</em></p>` : ''}</div></template>`);
   const todoHtml = td => {
     const si = cfg.todo.states.indexOf(td.state);
     const cls = td.overdue ? 'over' : td.state === cfg.todo.done ? 'done' : si === 1 ? 's1' : si === 2 ? 's2' : '';
@@ -985,29 +1012,50 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
   const agentHtml = a => `<div class="todo" data-s><span class="badge">${esc(a.model || '—')}</span><span class="ttl">${esc(a.name)}</span>`
     + chipsOf(a.effort ? [kv('effort', a.effort)] : [])
     + (a.description ? `<div class="chips"><span>${esc(a.description)}</span></div>` : '') + `</div>`;
-  const invShared = (() => {
+  // 공유 모드의 탭은 PC마다 자기 실물 블록(tg.pc)·직원(tg.teams)을 갖는다. 키가 없으면(로컬 모드) 인수를 쓴다.
+  // 공유하지 않기로 한 구획은 null로 온다 — 그 줄은 그리지 않는다.
+  const invSharedOf = pc => {
     if (!cfg.inventory || !pc) return { unrec: [], unrecAlert: 0, html: '' };
-    const unrec = [...pc.unrecorded.tasks.map(unrecTaskHtml), ...pc.unrecorded.hooks.map(unrecHookHtml)];
-    const unrecAlert = pc.unrecorded.tasks.filter(u => levelOf(u.flags) === 'alert').length;
-    const s = pc.snapshot;
-    const line = (label, list) => `<h3 class="sec">${esc(label)} <span class="n">${list.length}</span></h3>${list.length ? chipsOf(list.map(x => kv('', x))) : `<p class="empty">${esc(t.none)}</p>`}`;
+    const un = pc.unrecorded || {};
+    const tasks = un.tasks || [], hooks = un.hooks || [];
+    const unrec = [...tasks.map(unrecTaskHtml), ...hooks.map(unrecHookHtml)];
+    const unrecAlert = tasks.filter(u => levelOf(u.flags) === 'alert').length;
+    const s = pc.snapshot || {};
+    let hidden = un.tasks == null;
+    const line = (label, list) => {
+      if (list == null) { hidden = true; return ''; }
+      return `<h3 class="sec">${esc(label)} <span class="n">${list.length}</span></h3>${list.length ? chipsOf(list.map(x => kv('', x))) : `<p class="empty">${esc(t.none)}</p>`}`;
+    };
+    const both = (a, b) => (a == null && b == null ? null : [...(a || []), ...(b || [])]);
     let html = '';
     if (!pc.probeOk && pc.probeWhy !== 'off') html += `<p class="empty">${esc(t.invNoProbe)} (${esc(pc.probeWhy)})</p>`;
-    html += `<h3 class="sec">${esc(t.invUnrec)} <span class="n">${unrec.length}</span></h3>`
+    if (un.tasks != null) html += `<h3 class="sec">${esc(t.invUnrec)} <span class="n">${unrec.length}</span></h3>`
       + (unrec.length ? `<p class="empty">${esc(t.invUnrecHint)}</p>` : '') + panel(unrec);
     html += `<details class="fold"><summary>${esc(t.invSnap)} — ${esc(pc.host)}</summary>`
-      + line(t.sEnv, s.env) + line(t.sStartup, [...s.run, ...s.startup]) + line(t.sMcp, s.mcp)
-      + line(t.sPlugins, [...s.plugins, ...s.marketplaces.map(m => 'marketplace:' + m), ...(s.channel ? ['autoUpdatesChannel:' + s.channel] : [])])
-      + line(t.sPluginHooks, s.pluginHooks.map(h => h.id))
-      + line(t.sWorktrees, s.worktrees.map(w => `${w.path} [${w.branch || '?'}] ${w.last}`))
-      + `</details>`;
+      + line(t.sEnv, s.env) + line(t.sStartup, both(s.run, s.startup)) + line(t.sMcp, s.mcp)
+      + line(t.sPlugins, s.plugins == null ? null : [...s.plugins, ...(s.marketplaces || []).map(m => 'marketplace:' + m), ...(s.channel ? ['autoUpdatesChannel:' + s.channel] : [])])
+      + line(t.sPluginHooks, s.pluginHooks == null ? null : s.pluginHooks.map(h => h.id))
+      + line(t.sWorktrees, s.worktrees == null ? null : s.worktrees.map(w => `${w.path} [${w.branch || '?'}] ${w.last}`));
+    html += (hidden ? `<p class="empty">${esc(t.hiddenSecs)}</p>` : '') + `</details>`;
     return { unrec, unrecAlert, html };
-  })();
+  };
 
   const day = String(generatedAt).slice(0, 10);
   const wd = /^\d{4}-\d{2}-\d{2}$/.test(day) ? t.weekdays[new Date(day + 'T00:00:00').getDay()] : '';
-  const hero = `<div class="hero"><div><p class="hero-d">${esc(day)}${wd ? ` (${esc(wd)})` : ''}</p><h2>${esc(t.homeTitle)}</h2></div><span class="hero-g">${esc(t.generated)} ${esc(generatedAt)}</span></div>`;
+  const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 86400000);
+  const heroOf = tg => {
+    let g = `${esc(t.generated)} ${esc(generatedAt)}`;
+    if (tg.never) g = esc(t.pcNever);
+    else if (tg.generatedAt) {
+      const n = daysBetween(String(tg.generatedAt).slice(0, 10), day);
+      g = `${esc(t.pcUpdated)} ${esc(tg.generatedAt)}${n >= 1 ? ` · ${esc(t.ago.replace('{n}', n))}` : ''}`;
+    }
+    return `<div class="hero"><div><p class="hero-d">${esc(day)}${wd ? ` (${esc(wd)})` : ''}</p><h2>${esc(t.homeTitle)}</h2></div><span class="hero-g">${g}</span></div>`;
+  };
   const sections = targets.map(tg => {
+    const teamsT = 'teams' in tg ? tg.teams : teams;
+    const invShared = invSharedOf('pc' in tg ? tg.pc : pc);
+    const hero = heroOf(tg);
     const recs = [...tg.records].sort(byDate);
     recs.forEach(tpl);
     tg.outputs.forEach(o => { if (o.record) tpl(o.record); });
@@ -1042,7 +1090,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
       if (nCare) home.push(card(t.invCare, nCare, [...care.map(invHtml), ...invShared.unrec], 'inv', careAlert ? 'alert' : '', 'bell'));
     }
     stats.push(stat(t.rec, recs.filter(r => r.type !== cfg.tipType).length, 'rec', false, 'rec', 'green'));
-    if (teams) stats.push(stat(t.ag, teams.reduce((n, tm) => n + tm.agents.length, 0), 'ag', false, 'ag', 'purple'));
+    if (teamsT) stats.push(stat(t.ag, teamsT.reduce((n, tm) => n + tm.agents.length, 0), 'ag', false, 'ag', 'purple'));
     if (cfg.artifacts) home.push(card(t.recentArt, arts.length, arts.slice(0, 5).map(artHtml), 'art'));
     if (cfg.tipType && tips.length) home.push(card(t.recentTip, tips.length, tips.slice(0, 5).map(r => row(r)), 'tip'));
     home.push(card(t.recentChange, recs.length, recs.slice(0, 10).map(r => row(r)), 'rec', 'wide'));
@@ -1078,9 +1126,9 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
     // 직원 — 팀(저장소)별. 그 팀에 묶인 이 대상의 인벤토리 줄(「프로젝트:<저장소 폴더명>」)을 함께 보인다.
     // 카드 보기(팀별 직원 카드)와 표 보기(정렬 가능) 두 가지. 모델 칩으로 둘 다 거른다.
     let agentRows = [];
-    if (teams) {
+    if (teamsT) {
       const bound = tm => (tm.global ? [] : invItems.filter(it => lower(it.project) === tm.key));
-      const shown = teams.filter(tm => tm.agents.length || bound(tm).length);
+      const shown = teamsT.filter(tm => tm.agents.length || bound(tm).length);
       agentRows = shown.flatMap(tm => tm.agents.map(agentHtml));
       const teamName = tm => (tm.global ? t.agGlobal : tm.name);
       const teamShort = tm => (tm.global ? t.agGlobalShort : tm.name);
@@ -1190,7 +1238,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null) {
 <div class="sbox">${ico('search')}<input id="q" type="search" placeholder="${esc(t.searchPh)} ( / )" aria-label="${esc(t.searchPh)}" title="${esc(t.searchKey)}" autocomplete="off"></div>
 <div class="fs" role="group" aria-label="${esc(t.textSize)}"><span class="fs-l">${esc(t.textSize)}</span>${[['m', t.sizeM], ['l', t.sizeL], ['xl', t.sizeXL]].map(([k, l]) => `<button type="button" class="sz" data-fs="${k}" aria-label="${esc(t.textSize)} ${esc(l)}" title="${esc(l)}" aria-pressed="false">가</button>`).join('')}</div></div></header>
 ${sections.join('\n')}
-<p class="foot">${esc(t.viewOnly)}</p>
+<p class="foot">${esc(opts.foot || t.viewOnly)}</p>
 ${templates.join('\n')}
 </body>
 </html>
@@ -1287,8 +1335,249 @@ function assess(root, cfg, targets, { noProbe, live, probed } = {}) {
   return applyAssessment(targets, cfg, L);
 }
 
-export function build({ root, config, out, json, open, noProbe, live, home }) {
+// ---------- 공유 모드 ----------
+// <저장소>/<share.dir>/pcs/<PC>.json(PC마다 그 PC만 쓴다)과 그것을 합친 index.html. 본문은 싣지 않는다.
+function sharePaths(root, cfg) {
+  const dirRel = cfg.share.dir;
+  const dirAbs = path.join(root, dirRel);
+  return { dirRel, dirAbs, pcsDir: path.join(dirAbs, 'pcs'), indexAbs: path.join(dirAbs, 'index.html'), indexRel: `${dirRel}/index.html` };
+}
+const needShared = cfg => { if (cfg.mode !== 'shared') fail('this knowledge base is not in shared mode (mode --set shared)'); };
+const asStr = v => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const asArr = v => (Array.isArray(v) ? v : []);
+const asNum = v => (Number.isFinite(v) ? v : null);
+const normFlags = fl => asArr(fl).map(f => ({ code: asStr(f && f.code), level: asStr(f && f.level), detail: asStr(f && f.detail), days: asNum(f && f.days) }));
+const strList = v => (v == null ? null : asArr(v).map(asStr));
+
+// 다른 PC가 올린 JSON은 바깥 입력이다 — 모양을 고치고, 본문·로컬 링크는 버리고, 링크는 http(s)와 저장소 상대 경로만 남긴다.
+function normTarget(src, name, ids) {
+  const s = src || {};
+  return {
+    name,
+    records: asArr(s.records).map(r => ({ id: 'r' + (++ids.n), path: asStr(r.path), type: asStr(r.type), title: asStr(r.title), project: asStr(r.project),
+      tags: asArr(r.tags).map(asStr), updated: asStr(r.updated).slice(0, 10), html: null, truncated: false })),
+    todos: asArr(s.todos).map(x => ({ state: asStr(x.state), known: !!x.known, title: asStr(x.title), fields: asArr(x.fields).map(f => [asStr(f && f[0]), asStr(f && f[1])]),
+      overdue: !!x.overdue, waitDays: asNum(x.waitDays), archived: !!x.archived })),
+    artifacts: asArr(s.artifacts).filter(a => isHttp(a && a.url)).map(a => ({ title: asStr(a.title), url: asStr(a.url), purpose: asStr(a.purpose), project: asStr(a.project), date: asStr(a.date) })),
+    outputs: asArr(s.outputs).map(o => ({ title: asStr(o.title), date: asStr(o.date), path: asStr(o.path), href: '../' + encodeURI(asStr(o.path)), record: null })),
+    inventory: asArr(s.inventory).map(it => {
+      const o = { title: asStr(it.title), fields: asArr(it.fields).map(f => [asStr(f && f[0]), asStr(f && f[1])]), target: name };
+      for (const k of IK_FIELDS) o[k] = asStr(it[k]);
+      o.flags = normFlags(it.flags);
+      o.liveInfo = it.liveInfo ? { last: asStr(it.liveInfo.last), next: asStr(it.liveInfo.next), result: it.liveInfo.result } : null;
+      o.scope = asStr(it.scope); o.level = asStr(it.level);
+      return o;
+    }),
+    warnings: asArr(s.warnings).map(w => ({ path: asStr(w.path), why: asStr(w.why), detail: asStr(w.detail) })),
+  };
+}
+function normLive(L) {
+  if (!L || typeof L !== 'object') return null;
+  const un = L.unrecorded || {}, s = L.snapshot || {};
+  return {
+    host: asStr(L.host), probeOk: !!L.probeOk, probeWhy: asStr(L.probeWhy),
+    unrecorded: {
+      tasks: un.tasks == null ? null : asArr(un.tasks).map(u => ({ task: { name: asStr(u.task && u.task.name), exe: asStr(u.task && u.task.exe), last: asStr(u.task && u.task.last), next: asStr(u.task && u.task.next) }, flags: normFlags(u.flags) })),
+      hooks: un.hooks == null ? null : asArr(un.hooks).map(h => ({ id: asStr(h.id), label: asStr(h.label) })),
+    },
+    snapshot: {
+      env: strList(s.env), run: strList(s.run), startup: strList(s.startup), mcp: strList(s.mcp), plugins: strList(s.plugins), marketplaces: strList(s.marketplaces),
+      channel: asStr(s.channel), pluginHooks: s.pluginHooks == null ? null : asArr(s.pluginHooks).map(h => ({ id: asStr(h.id) })),
+      worktrees: s.worktrees == null ? null : asArr(s.worktrees).map(w => ({ path: asStr(w.path), branch: asStr(w.branch), last: asStr(w.last) })),
+    },
+    counts: {},
+  };
+}
+function normTeams(T0) {
+  if (!Array.isArray(T0)) return null;
+  return T0.map(tm => ({ name: asStr(tm.name), key: asStr(tm.key || tm.name).toLowerCase(), global: !!tm.global,
+    agents: asArr(tm.agents).map(a => ({ name: asStr(a.name), description: asStr(a.description), model: asStr(a.model), effort: asStr(a.effort) })) }));
+}
+const secretFail = (list, prefix = '') => fail(`refusing to share: secret-like values found — ${list.slice(0, 10).map(x => `${prefix}${x.where} (${x.pattern})`).join(', ')}${list.length > 10 ? ', …' : ''}. Remove them, or add a pattern to "share.redact".`, 4);
+const redactOrFail = (v, patterns) => { try { return redact(v, patterns); } catch (e) { return fail(e.message); } };
+
+// common 탭: 이 체크아웃에서 바로 훑고, 같은 규칙으로 본문을 빼고 가린다.
+function commonTab(root, cfg, ids) {
+  const c = cfg.share.common;
+  if (!c || !isDir(path.join(root, c))) return null;
+  const raw = scanTarget(root, cfg, c, { n: 0 });
+  const t = redactOrFail(sanitize({ target: raw, live: null, teams: null }, []).target, cfg.share.redact);
+  return { tab: normTarget(t, c, ids), secrets: scanSecrets(t) };
+}
+
+// 탭 목록 = 등록된 PC(올린 순서가 아니라 등록 순서) + common. override는 아직 파일에 쓰지 않은 이 PC의 데이터다.
+function sharedTabs(root, cfg, override = null) {
+  const { pcsDir } = sharePaths(root, cfg);
+  const ids = { n: 0 };
+  const tabs = readPcs(pcsDir).filter(p => !p.bad).map(p => {
+    const e = override && override.pc === p.pc ? override : p;
+    if (!e.target) return { name: e.pc, records: [], todos: [], artifacts: [], outputs: [], inventory: [], warnings: [], never: true, pc: null, teams: null };
+    return { ...normTarget(e.target, e.pc, ids), generatedAt: asStr(e.generatedAt), pc: normLive(e.live), teams: normTeams(e.teams) };
+  }).sort((a, b) => Number(!!a.never) - Number(!!b.never)); // 아직 올린 적 없는 PC는 뒤로 — 페이지를 열면 데이터가 있는 탭부터 보인다
+  const c = commonTab(root, cfg, ids);
+  if (c) {
+    if (c.secrets.length) secretFail(c.secrets, cfg.share.common + ':');
+    if (cfg.inventory) applyAssessment([c.tab], cfg, null);
+    tabs.push({ ...c.tab, pc: null, teams: null });
+  }
+  return tabs;
+}
+function writeSharedIndex(root, cfg, tabs = sharedTabs(root, cfg)) {
+  const { indexAbs } = sharePaths(root, cfg);
+  fs.mkdirSync(path.dirname(indexAbs), { recursive: true });
+  fs.writeFileSync(indexAbs, buildHtml(tabs, cfg, stamp(), null, null, { foot: T[cfg.lang].sharedFoot }));
+  return tabs;
+}
+
+// 이 PC가 올릴 데이터 — 이 PC의 폴더만 훑고, 실물·직원은 그 PC 것만, 걸러내고 가린다.
+function snapshotMine(root, cfg, mine, { noProbe, live, home } = {}) {
+  if (!isDir(path.join(root, mine.dir))) fail(`the folder of PC "${mine.pc}" does not exist: ${mine.dir}`);
+  const t = scanTarget(root, cfg, mine.dir, { n: 0 });
+  const c = cfg.share.common && isDir(path.join(root, cfg.share.common)) ? [scanTarget(root, cfg, cfg.share.common, { n: 0 })] : [];
+  const pc = assess(root, cfg, [t, ...c], { noProbe, live });
+  const teams = gatherAgents(root, cfg, home);
+  const s = sanitize({ target: t, live: pc, teams }, Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE);
+  s.target.name = mine.pc;
+  for (const it of s.target.inventory) it.target = mine.pc;
+  return redactOrFail(s, cfg.share.redact);
+}
+
+function minePc(root, cfg, host) {
+  const me = getPcName(root);
+  const notReg = 'this PC is not registered for the shared dashboard (run pc-add, or join with the knowledge base setup skill)';
+  if (!me) fail(notReg);
+  const mine = readPcs(sharePaths(root, cfg).pcsDir).find(p => !p.bad && p.pc === me);
+  if (!mine) fail(notReg);
+  if (mine.host && lower(mine.host) !== lower(host)) fail(`PC name "${me}" is held by another host — run pc-add with --takeover to claim it`);
+  return mine;
+}
+
+export function modeCmd({ root, config, set, common, dir }) {
+  const file = config ? path.resolve(config) : path.join(root, '.claude', 'kb-dashboard.json');
+  if (!set) {
+    const cfg = loadConfig(root, config);
+    const pcs = cfg.mode === 'shared' ? readPcs(sharePaths(root, cfg).pcsDir).filter(p => !p.bad)
+      .map(p => ({ pc: p.pc, host: p.host || '', dir: p.dir, kind: p.kind || '', generatedAt: p.generatedAt || '' })) : [];
+    return { text: JSON.stringify({ mode: cfg.mode, share: cfg.share, pc: getPcName(root), pcs }, null, 2) };
+  }
+  if (!['shared', 'local'].includes(set)) fail('--set must be "shared" or "local"');
+  loadConfig(root, config);
+  const raw = JSON.parse(readText(file));
+  if (set === 'shared') {
+    const top = runGit(root, ['rev-parse', '--show-toplevel']);
+    const real = p => { try { return normCase(fs.realpathSync.native(p)); } catch { return normCase(path.resolve(p)); } };
+    if (!top.ok || real(top.out.trim()) !== real(root)) fail('shared mode needs the knowledge base to be the root of a git repository');
+    raw.share = { ...(raw.share && typeof raw.share === 'object' ? raw.share : {}) };
+    if (dir) raw.share.dir = dir;
+    if (common) {
+      if (!plainDir(common) || !isDir(path.join(root, common))) fail(`--common must be an existing folder in the repository: ${common}`);
+      raw.share.common = common;
+    }
+  }
+  raw.mode = set;
+  fs.writeFileSync(file, JSON.stringify(raw, null, 2) + '\n');
+  loadConfig(root, config);
+  return { text: `OK mode ${set} ${file}` };
+}
+
+export function pcAdd({ root, config, name, dir, kind, hide, placeholder, takeover, host = os.hostname() }) {
   const cfg = loadConfig(root, config);
+  needShared(cfg);
+  if (!validPcName(name)) fail('--name must be 1-40 characters without \\ / < > : " | ? *, not starting with "." or ending with "." or a space');
+  if (!['work', 'personal'].includes(kind)) fail('--kind must be "work" or "personal"');
+  if (!plainDir(dir) || !isDir(path.join(root, dir))) fail(`--dir must be an existing folder in the repository: ${dir}`);
+  const reserved = [cfg.share.dir, cfg.share.common].filter(Boolean).map(lower);
+  if (reserved.includes(lower(dir))) fail(`--dir cannot be the dashboard or the common folder: ${dir}`);
+  if (cfg.share.common && lower(name) === lower(cfg.share.common)) fail('--name cannot be the same as the common folder');
+  const { pcsDir } = sharePaths(root, cfg);
+  const pcs = readPcs(pcsDir).filter(p => !p.bad);
+  const same = pcs.find(p => lower(p.pc) === lower(name));
+  if (same && same.pc !== name) fail(`a PC named "${same.pc}" already exists (names differ only in case)`);
+  const owner = pcs.find(p => p.pc !== name && lower(p.dir) === lower(dir));
+  if (owner) fail(`folder ${dir} already belongs to PC "${owner.pc}" — one folder per PC`);
+  if (placeholder && same) fail(`PC "${name}" is already registered`);
+  if (same && same.host && !placeholder && lower(same.host) !== lower(host) && !takeover) fail(`PC name "${name}" is held by another host — add --takeover to claim it`);
+  let hides = same && Array.isArray(same.hide) ? same.hide : DEFAULT_HIDE;
+  if (hide != null) {
+    hides = String(hide).split(',').map(s => s.trim()).filter(Boolean);
+    const badKey = hides.find(h => !HIDE_KEYS.includes(h));
+    if (badKey) fail(`--hide accepts: ${HIDE_KEYS.join(', ')} (got ${badKey})`);
+  }
+  const obj = same ? { ...same, host, dir, kind, hide: hides }
+    : { schema: SHARE_SCHEMA, pc: name, host: placeholder ? '' : host, dir, kind, hide: hides, registered: today() };
+  const file = writePc(pcsDir, obj);
+  if (!placeholder) { try { setPcName(root, name); } catch (e) { fail(e.message); } }
+  return { text: `OK pc ${name} dir=${dir} kind=${kind} host=${obj.host || '-'} ${file}` };
+}
+
+export function shareCheck({ root, config, noProbe, live, home, host = os.hostname() }) {
+  const cfg = loadConfig(root, config);
+  needShared(cfg);
+  const mine = minePc(root, cfg, host);
+  const snap = snapshotMine(root, cfg, mine, { noProbe, live, home });
+  const n = v => (v == null ? null : v.length);
+  const s = snap.live ? snap.live.snapshot : null;
+  const sections = {
+    records: snap.target.records.length, todos: snap.target.todos.length, artifacts: snap.target.artifacts.length, outputs: snap.target.outputs.length,
+    inventory: snap.target.inventory.length, warnings: snap.target.warnings.length,
+    unrecordedTasks: snap.live ? n(snap.live.unrecorded.tasks) : null, unrecordedHooks: snap.live ? n(snap.live.unrecorded.hooks) : null,
+    env: s ? n(s.env) : null, run: s ? n(s.run) : null, startup: s ? n(s.startup) : null, mcp: s ? n(s.mcp) : null,
+    plugins: s ? n(s.plugins) : null, worktrees: s ? n(s.worktrees) : null,
+    agents: snap.teams ? snap.teams.reduce((k, tm) => k + tm.agents.length, 0) : null,
+  };
+  const c = commonTab(root, cfg, { n: 0 });
+  const secrets = [...scanSecrets(snap), ...(c ? c.secrets.map(x => ({ ...x, where: cfg.share.common + ':' + x.where })) : [])];
+  return { text: JSON.stringify({ pc: mine.pc, dir: mine.dir, hide: Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE, sections, review: reviewStrings(snap), secrets }, null, 2) };
+}
+
+// 순서: 점검 → git pull --rebase → 생성 → 커밋 → 푸시. 동기화가 실패해도 페이지는 만든다(그때는 커밋·푸시하지 않는다).
+export function buildShared({ root, config, open, noProbe, live, home, noSync, beforePush, host = os.hostname() }) {
+  let cfg = loadConfig(root, config);
+  needShared(cfg);
+  const mine = minePc(root, cfg, host);
+  const header = { schema: SHARE_SCHEMA, pc: mine.pc, host, dir: mine.dir, kind: mine.kind, hide: Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE, registered: mine.registered || today() };
+  const { dirRel, pcsDir, indexAbs, indexRel } = sharePaths(root, cfg);
+  const myRel = `${dirRel}/pcs/${mine.pc}.json`;
+  const regen = () => writeSharedIndex(root, loadConfig(root, config));
+  let sync = noSync ? 'skipped:no-sync' : null;
+  const lines = [];
+  if (!noSync) {
+    const st = syncState(root, dirRel, mine.pc);
+    if (!st.ok) {
+      if (st.kind === 'dirty') { sync = 'skipped:dirty'; lines.push(...st.files.slice(0, 20).map(f => 'DIRTY ' + f)); }
+      else { sync = 'failed:' + st.kind; lines.push(`SYNC ${st.kind} check — ${st.why}`); }
+    } else {
+      const pr = pullRebase(root, { indexRel, regen });
+      if (!pr.ok) { sync = 'failed:' + pr.kind; lines.push(`SYNC ${pr.kind} pull — ${pr.detail}`); }
+    }
+  }
+  cfg = loadConfig(root, config);
+  const snap = snapshotMine(root, cfg, header, { noProbe, live, home });
+  const secrets = scanSecrets(snap);
+  if (secrets.length) secretFail(secrets);
+  const mineObj = { ...header, generatedAt: stamp(), target: snap.target, live: snap.live, teams: snap.teams };
+  const tabs = sharedTabs(root, cfg, mineObj);
+  writePc(pcsDir, mineObj);
+  writeSharedIndex(root, cfg, tabs);
+  if (!sync) {
+    const r = commitAndPush(root, { paths: [indexRel, myRel], indexRel, message: `dashboard: update from ${mine.pc} (${stamp()})`, regen, beforePush });
+    sync = r.state === 'failed' ? 'failed:' + r.kind : r.state;
+    if (r.state === 'failed') lines.push(`SYNC ${r.kind} ${r.stage} — ${r.detail}`);
+  }
+  if (open) openFile(indexAbs);
+  const sum = k => tabs.reduce((n, t) => n + asArr(t[k]).filter(x => !(k === 'todos' && x.archived)).length, 0);
+  const tips = cfg.tipType ? tabs.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
+  const items = tabs.flatMap(t => t.inventory);
+  const inv = cfg.inventory ? ` inventory=${items.length} alerts=${items.filter(i => i.level === 'alert').length} unrecorded=${snap.live && snap.live.counts ? snap.live.counts.unrecorded || 0 : 0}` : '';
+  const ag = snap.teams ? ` agents=${snap.teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${snap.teams.filter(tm => tm.agents.length).length}` : '';
+  const code = ['pushed', 'nochange', 'skipped:no-sync'].includes(sync) ? 0 : 3;
+  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines].join('\n');
+  return { text, file: indexAbs, code, sync };
+}
+
+export function build({ root, config, out, json, open, noProbe, live, home, local, noSync, beforePush }) {
+  const cfg = loadConfig(root, config);
+  if (cfg.mode === 'shared' && !local && !json) return buildShared({ root, config, open, noProbe, live, home, noSync, beforePush });
   const targets = collect(root, cfg);
   const pc = assess(root, cfg, targets, { noProbe, live });
   const teams = gatherAgents(root, cfg, home);
@@ -1397,6 +1686,125 @@ export function check({ root, config }) {
   const missing = cfg.targets.filter(t => !isDir(path.join(root, t)));
   const targets = collect(root, cfg);
   return { text: JSON.stringify({ ok: true, lang: cfg.lang, missingTargets: missing, targets: targets.map(t => ({ ...counts(t), tips: cfg.tipType ? t.records.filter(r => r.type === cfg.tipType).length : 0, warningList: t.warnings })) }, null, 2) };
+}
+
+// 공유 모드 검사 — 걸러내기·실패 구분은 git 없이, 동기화는 임시 폴더의 bare 저장소와 두 클론으로 본다. git이 없으면 false.
+function shareChecks({ ok, throws, tmp }) {
+  const cls = [['fatal: Authentication failed for \'https://github.com/x/y.git/\'', 'auth'],
+    ['fatal: unable to access \'https://github.com/x/y.git/\': Could not resolve host: github.com', 'network'],
+    [' ! [rejected]        main -> main (fetch first)', 'conflict'],
+    ['ssh: connect to host github.com port 22: Connection timed out\nPlease make sure you have the correct access rights', 'network'],
+    ['git@github.com: Permission denied (publickey).', 'auth'], ['CONFLICT (content): Merge conflict in dashboard/index.html', 'conflict'],
+    ['fatal: bad object', 'other'], ['remote: Repository not found.', 'auth'], ['error: RPC failed; curl 56', 'network']];
+  ok(cls.every(([e, k]) => classifyGit(e, false) === k) && classifyGit('', true) === 'network', 'git failures are classified');
+  ok(validPcName('회사pc') && validPcName('jbs-pc') && !validPcName('a/b') && !validPcName('.x') && !validPcName('') && !validPcName('x.') && !validPcName('x'.repeat(41)), 'PC name rule');
+  const input = {
+    target: { name: 'a', records: [{ id: 'r1', path: 'a/x.md', type: 'note', title: 't', project: '', tags: [], updated: '2026-01-01', html: '<p>BODY-TEXT</p>', truncated: false }],
+      todos: [], artifacts: [], outputs: [{ title: 'o', date: '2026-01-01', path: 'a/out/o.html', href: 'file:///C:/Users/someone/x.html', record: null }], inventory: [], warnings: [] },
+    live: { host: 'h', probeOk: true, probeWhy: '', unrecorded: { tasks: [{ task: { name: 't1', exe: 'C:\\Tools\\run.exe', args: '--key value', last: '', next: '' }, flags: [] }], hooks: [] },
+      snapshot: { env: ['MY_TOKEN_NAME'], run: [], startup: [], mcp: [], plugins: [], marketplaces: [], channel: '', pluginHooks: [],
+        worktrees: [{ repo: 'D:/work/app', path: 'D:/work/app/.claude/worktrees/wt1', branch: 'x', last: '2026-01-01' }] }, counts: {} },
+    teams: null,
+  };
+  const sn = sanitize(input, ['env']);
+  const sj = JSON.stringify(sn);
+  ok(!sj.includes('BODY-TEXT') && !sj.includes('file:///') && !sj.includes('Tools') && !sj.includes('D:/work') && !sj.includes('--key')
+    && sn.live.snapshot.env === null && sn.live.snapshot.worktrees[0].path === 'app/wt1' && sn.live.unrecorded.tasks[0].task.exe === 'run.exe', 'sanitize drops bodies, local links and absolute paths');
+  ok(input.target.records[0].html === '<p>BODY-TEXT</p>', 'sanitize leaves its input alone');
+  ok(redact({ a: ['host.internal.example'] }, ['internal\\.example']).a[0] === 'host.▒▒', 'redact replaces matches');
+  throws(() => { try { redact({}, ['(']); } catch (e) { throw new Fail(e.message); } }, 'bad redact pattern rejected');
+  const sec = scanSecrets({ x: ['ghp_' + 'a'.repeat(36), 'password: hunter2hunter2', '-----BEGIN RSA PRIVATE KEY-----', '위치:비밀번호 관리자', '토큰 만료 2027-01-01'] });
+  ok(sec.map(s => s.where).join() === 'x[0],x[1],x[2]' && !JSON.stringify(sec).includes('hunter2'), 'secret-like values found by place, not value');
+  const vroot = path.join(tmp, 'share-cfg');
+  const vw = obj => { fs.mkdirSync(path.join(vroot, '.claude'), { recursive: true }); fs.writeFileSync(path.join(vroot, '.claude', 'kb-dashboard.json'), JSON.stringify({ lang: 'ko', targets: [], types: ['note'], ...obj })); };
+  vw({ mode: 'cloud' }); throws(() => loadConfig(vroot), 'unknown mode rejected');
+  vw({ share: [] }); throws(() => loadConfig(vroot), 'share must be an object');
+  vw({ mode: 'shared', share: { dir: 'a/b' } }); throws(() => loadConfig(vroot), 'share.dir must be a plain folder');
+  vw({}); ok(loadConfig(vroot).mode === 'local' && loadConfig(vroot).share === null, 'no mode means local');
+
+  if (!runGit(tmp, ['--version']).ok) return false;
+  const R = path.join(tmp, 'share');
+  fs.mkdirSync(R, { recursive: true });
+  const G = (dir, ...args) => { const r = runGit(dir, args); if (!r.ok) throw new Fail(`selftest git failed: git ${args.join(' ')} — ${r.err.trim().split('\n').pop()}`, 1); return r.out; };
+  const origin = path.join(R, 'origin.git'), A = path.join(R, 'A'), B = path.join(R, 'B');
+  G(R, 'init', '-q', '--bare', 'origin.git');
+  G(origin, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  const setup = d => { for (const [k, v] of [['user.name', 'selftest'], ['user.email', 'selftest@example.invalid'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.hooksPath', path.join(R, 'no-hooks')]]) G(d, 'config', k, v); };
+  const wf = (d, rel, text) => { const f = path.join(d, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); };
+  const rd = (d, rel) => fs.readFileSync(path.join(d, rel), 'utf8');
+  G(R, 'clone', '-q', '-c', 'core.autocrlf=false', origin, A); setup(A); G(A, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+  const scfg = { title: 'share', lang: 'ko', targets: ['a', 'b', 'common'], types: ['note'], todo: { file: 'todo.md', states: ['할일', '진행중', '보류', '완료'], done: '완료' }, mode: 'shared', share: { common: 'common' } };
+  wf(A, '.claude/kb-dashboard.json', JSON.stringify(scfg));
+  for (const d of ['a', 'b', 'common']) { wf(A, `${d}/n.md`, `---\ntype: note\n---\n# ${d} note\n\nBODY-${d}-TEXT\n`); wf(A, `${d}/todo.md`, `---\ntype: todo\n---\n- [할일] ${d}-task — 등록:2026-01-01\n`); }
+  G(A, 'add', '-A'); G(A, 'commit', '-q', '-m', 'init'); G(A, 'push', '-q', '-u', 'origin', 'HEAD');
+  G(R, 'clone', '-q', '-c', 'core.autocrlf=false', origin, B); setup(B);
+  // 등록
+  ok(pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal' }).text.startsWith('OK pc pc-a dir=a'), 'pc-add registers');
+  pcAdd({ root: B, name: 'pc-b', dir: 'b', kind: 'work' });
+  ok(getPcName(A) === 'pc-a' && getPcName(B) === 'pc-b', 'PC name kept in each clone\'s git config');
+  throws(() => pcAdd({ root: A, name: 'pc-x', dir: 'a', kind: 'work' }), 'one folder per PC');
+  throws(() => pcAdd({ root: A, name: 'pc-x', dir: 'common', kind: 'work' }), 'common folder is not a PC folder');
+  throws(() => pcAdd({ root: A, name: 'pc-x', dir: 'dashboard', kind: 'work' }), 'dashboard folder is not a PC folder');
+  throws(() => pcAdd({ root: A, name: 'pc-x', dir: 'missing', kind: 'work' }), 'missing folder rejected');
+  throws(() => pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal', host: 'other-host' }), 'another host cannot take a name without --takeover');
+  ok(pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal', host: 'other-host', takeover: true }).text.includes('host=other-host'), 'takeover');
+  pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal', takeover: true });
+  // 첫 PC
+  const b1 = build({ root: A, noProbe: true });
+  ok(b1.sync === 'pushed' && b1.code === 0, 'first PC publishes: ' + b1.text);
+  const h1 = rd(A, 'dashboard/index.html');
+  ok(h1.includes('data-t="pc-a"') && h1.includes('data-t="common"') && !h1.includes('BODY-a-TEXT') && !h1.includes('BODY-common-TEXT'), 'shared page: PC tab and common tab, no note text');
+  ok((h1.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(h1)
+    && [...h1.matchAll(/href="([^"]*)"/g)].every(m => /^(https?:\/\/|\.\.\/)/.test(m[1])), 'shared page: self-contained, links are http(s) or repository-relative');
+  // 두 번째 PC가 이어서
+  const b2 = build({ root: B, noProbe: true });
+  ok(b2.sync === 'pushed', 'second PC publishes: ' + b2.text);
+  ok(rd(B, 'dashboard/index.html').includes('data-t="pc-a"') && rd(B, 'dashboard/index.html').includes('data-t="pc-b"'), 'both PC tabs after the second push');
+  ok(G(B, 'log', '-1', '--format=%s').startsWith('dashboard: update from pc-b ('), 'commit message names the PC');
+  // 경합 — A가 올리기 직전에 B가 먼저 올린다
+  wf(A, 'a/todo.md', rd(A, 'a/todo.md') + '- [할일] a-second — 등록:2026-01-02\n'); G(A, 'commit', '-q', '-am', 'a todo');
+  const race = buildShared({ root: A, noProbe: true, beforePush: () => {
+    wf(B, 'b/todo.md', rd(B, 'b/todo.md') + '- [할일] b-second — 등록:2026-01-02\n'); G(B, 'commit', '-q', '-am', 'b todo');
+    const rb = build({ root: B, noProbe: true });
+    ok(rb.sync === 'pushed', 'racing PC publishes first: ' + rb.text);
+  } });
+  ok(race.sync === 'pushed', 'rejected push recovers by rebase and rebuild: ' + race.text);
+  const stA = G(A, 'status', '--porcelain').trim();
+  const rbDir = path.resolve(A, G(A, 'rev-parse', '--git-path', 'rebase-merge').trim());
+  ok(stA === '' && !fs.existsSync(rbDir), 'no rebase left behind, clean tree: ' + stA);
+  const h3 = rd(A, 'dashboard/index.html');
+  ok(h3.includes('data-t="pc-a"') && h3.includes('data-t="pc-b"') && h3.includes('b-second') && h3.includes('a-second'), 'merged page carries both PCs\' latest data');
+  // 커밋 안 된 기록이 있으면 올리지 않는다
+  wf(A, 'a/n.md', rd(A, 'a/n.md') + 'more\n');
+  const d1 = build({ root: A, noProbe: true });
+  ok(d1.sync === 'skipped:dirty' && d1.code === 3 && d1.text.includes('DIRTY a/n.md') && isFile(path.join(A, 'dashboard/index.html')), 'dirty tree: page built, not pushed');
+  G(A, 'checkout', '--', 'a/n.md');
+  // 원격에 닿지 못하면 실패를 알리고 로컬 결과물은 남긴다
+  G(A, 'remote', 'set-url', 'origin', path.join(R, 'nope.git'));
+  const f1 = build({ root: A, noProbe: true });
+  ok(f1.sync.startsWith('failed:') && f1.code === 3 && /^SYNC /m.test(f1.text) && JSON.parse(rd(A, 'dashboard/pcs/pc-a.json')).generatedAt, 'unreachable remote: failure reported, local files kept: ' + f1.text.split('\n').pop());
+  G(A, 'remote', 'set-url', 'origin', origin);
+  // 비밀 값 꼴이 있으면 아무것도 쓰지 않는다
+  wf(B, 'b/todo.md', rd(B, 'b/todo.md') + `- [할일] key ghp_${'Z'.repeat(36)} — 등록:2026-01-03\n`); G(B, 'commit', '-q', '-am', 'oops');
+  const before = rd(B, 'dashboard/pcs/pc-b.json');
+  let code4 = false;
+  try { build({ root: B, noProbe: true }); } catch (e) { code4 = e instanceof Fail && e.code === 4 && !e.message.includes('ZZZZ'); }
+  ok(code4 && rd(B, 'dashboard/pcs/pc-b.json') === before, 'secret-like value stops the publish and writes nothing');
+  wf(B, '.claude/kb-dashboard.json', JSON.stringify({ ...scfg, share: { common: 'common', redact: ['ghp_[A-Za-z0-9]+'] } })); G(B, 'commit', '-q', '-am', 'redact');
+  const r2 = build({ root: B, noProbe: true });
+  ok(r2.sync === 'pushed' && rd(B, 'dashboard/pcs/pc-b.json').includes('▒▒') && !rd(B, 'dashboard/pcs/pc-b.json').includes('ZZZZ'), 'share.redact masks before publishing');
+  // 자리 잡기
+  fs.mkdirSync(path.join(A, 'c2'));
+  pcAdd({ root: A, name: 'pc-c', dir: 'c2', kind: 'work', placeholder: true });
+  ok(JSON.parse(rd(A, 'dashboard/pcs/pc-c.json')).host === '' && getPcName(A) === 'pc-a', 'placeholder holds a name without claiming this clone');
+  ok(buildShared({ root: A, noProbe: true, noSync: true }).sync === 'skipped:no-sync' && rd(A, 'dashboard/index.html').includes('data-t="pc-c"')
+    && rd(A, 'dashboard/index.html').includes(T.ko.pcNever), 'placeholder tab says it has not published yet');
+  // 로컬 페이지는 공유 모드에서도 그대로
+  const lo = path.join(tmp, 'share-local.html');
+  ok(build({ root: A, local: true, out: lo, noProbe: true }).text.startsWith('OK ') && fs.readFileSync(lo, 'utf8').includes('BODY-a-TEXT'), 'build --local keeps the full local page');
+  const sc = JSON.parse(shareCheck({ root: A, noProbe: true }).text);
+  ok(sc.sections && sc.review && Array.isArray(sc.secrets) && sc.pc === 'pc-a', 'share-check reports sections, strings to review and secrets');
+  return true;
 }
 
 // ---------- selftest: 임시 폴더에 픽스처를 만들고 지운다(대상 저장소에 쓰지 않는다) ----------
@@ -1603,7 +2011,8 @@ export function selftest() {
     ok(!ah.includes('BODY-SECRET-PROMPT') && (ah.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(ah), 'agents page: no agent body, still self-contained');
     throws(() => { w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: [] })); loadConfig(root); }, 'agents must be an object');
     ok(Object.keys(IK.ko).sort().join() === Object.keys(IK.en).sort().join(), 'inventory key tables match');
-    return `selftest OK (${n} checks)`;
+    const gitRan = shareChecks({ ok, throws, tmp });
+    return `selftest OK (${n} checks${gitRan ? '' : ', share sync checks skipped: git not found'})`;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1616,8 +2025,9 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (k === 'open' || k === 'json') o[k] = true;
+    if (['open', 'json', 'local', 'placeholder', 'takeover'].includes(k)) o[k] = true;
     else if (k === 'no-probe') o.noProbe = true;
+    else if (k === 'no-sync') o.noSync = true;
     else if (k === 'field') { if (i + 1 >= argv.length) fail('missing value for --field'); (o.field = o.field || []).push(argv[++i]); }
     else { if (i + 1 >= argv.length) fail(`missing value for --${k}`); o[k] = argv[++i]; }
   }
@@ -1630,7 +2040,10 @@ function main() {
   const o = parseArgs(process.argv.slice(3));
   const needRoot = () => { if (!o.root) fail('--root <repository> is required'); const r = path.resolve(o.root); if (!isDir(r)) fail(`--root is not a folder: ${r}`); return r; };
   if (cmd === 'selftest') return selftest();
-  if (cmd === 'build') return build({ root: needRoot(), config: o.config, out: o.out, json: o.json, open: o.open, noProbe: o.noProbe }).text;
+  if (cmd === 'build') return build({ root: needRoot(), config: o.config, out: o.out, json: o.json, open: o.open, noProbe: o.noProbe, local: o.local, noSync: o.noSync });
+  if (cmd === 'mode') return modeCmd({ root: needRoot(), config: o.config, set: o.set, common: o.common, dir: o.dir }).text;
+  if (cmd === 'pc-add') return pcAdd({ root: needRoot(), config: o.config, name: o.name, dir: o.dir, kind: o.kind, hide: o.hide, placeholder: o.placeholder, takeover: o.takeover }).text;
+  if (cmd === 'share-check') return shareCheck({ root: needRoot(), config: o.config, noProbe: o.noProbe }).text;
   if (cmd === 'check') return check({ root: needRoot(), config: o.config }).text;
   if (cmd === 'inventory') return inventoryReport({ root: needRoot(), config: o.config, json: o.json }).text;
   if (cmd === 'add-artifact') {
@@ -1646,11 +2059,15 @@ function main() {
   if (cmd === 'watch-on') return watchOn(needRoot()).text;
   if (cmd === 'watch-off') return watchOff(needRoot()).text;
   if (cmd === 'watch-status') return watchStatus().text;
-  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe]');
+  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  try { const out = main(); if (out) console.log(out); } catch (e) {
+  try {
+    const out = main();
+    if (out && typeof out === 'object') { console.log(out.text); if (out.code) process.exitCode = out.code; }
+    else if (out) console.log(out);
+  } catch (e) {
     if (process.argv[2] === 'watch') process.exit(0);
     if (e instanceof Fail) { console.error(e.message); process.exit(e.code); }
     throw e;

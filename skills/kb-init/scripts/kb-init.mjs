@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // kb-init — 빈 폴더에 마크다운 지식 베이스 한 벌을 만든다(kb-dashboard가 바로 읽는 설정 포함).
 // 사용: node kb-init.mjs <plan|apply|selftest> --root <폴더> --answers <답 JSON 파일>
+//       node kb-init.mjs join --root <공유 모드 지식 베이스> --pc <PC 이름> --kind <work|personal> [--dry]
 // 원칙: 외부 패키지 없음(Node 18+) · 있는 파일은 쓰지 않는다 · 루트 CLAUDE.md나 대시보드 설정이 있으면 거부 ·
 //       루트 밖에는 쓰지 않는다 · git 명령을 실행하지 않는다.
 import fs from 'node:fs';
@@ -137,6 +138,12 @@ export function normalize(raw, root) {
   if (typeof A.commandPrefix !== 'string' || !/^[a-z0-9-]*$/.test(A.commandPrefix)) fail('answers "commandPrefix" must match ^[a-z0-9-]*$');
   A.dashboardCmd = raw.dashboardCmd == null ? '/kb-dashboard' : raw.dashboardCmd;
   if (typeof A.dashboardCmd !== 'string' || !/^\/\S+$/.test(A.dashboardCmd)) fail('answers "dashboardCmd" must look like /name');
+  A.mode = raw.mode == null ? 'local' : raw.mode; // 기본은 로컬 — 기존 답 파일의 결과가 바뀌지 않게
+  if (!['local', 'shared'].includes(A.mode)) fail('answers "mode" must be "local" or "shared"');
+  if (A.mode === 'shared') {
+    if (A.targets.length !== 1) fail('answers "mode": "shared" needs exactly one target (this PC)');
+    if (A.shared == null) fail('answers "mode": "shared" needs "shared" (the common folder)');
+  }
   return A;
 }
 
@@ -175,6 +182,7 @@ export function buildFiles(A, day = today()) {
   const L = PRESET[A.lang];
   const T = k => L.types[k];
   const multi = A.targets.length > 0;
+  const sync = A.mode === 'shared';
   const P = multi ? L.pMulti : '';
   const cmd = n => '/' + A.commandPrefix + n;
   const name = n => A.commandPrefix + n;
@@ -206,10 +214,12 @@ export function buildFiles(A, day = today()) {
     CMD_LOG: cmd('log'), CMD_FIND: cmd('find'), CMD_TODO: cmd('todo'), CMD_REPORT: cmd('report'),
     NAME_LOG: name('log'), NAME_FIND: name('find'), NAME_TODO: name('todo'), NAME_REPORT: name('report'),
     CMD_DASH: A.dashboardCmd, FOLDER_TREE: tree.join('\n'),
-    SPARSE_LINES: A.targets.map(t => `git sparse-checkout set .claude${A.shared ? ' ' + A.shared : ''} ${t.dir}   # ${L.kind[t.kind]}`).join('\n'),
-    TARGET_DIR: '', TARGET_KIND: '',
+    SPARSE_LINES: sync ? `git sparse-checkout set .claude dashboard ${A.shared} ${A.targets[0].dir}`
+      : A.targets.map(t => `git sparse-checkout set .claude${A.shared ? ' ' + A.shared : ''} ${t.dir}   # ${L.kind[t.kind]}`).join('\n'),
+    TARGET_DIR: '', TARGET_KIND: '', SHARE_DIR: 'dashboard', COMMON_DIR: A.shared || '',
   };
-  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, inventory: A.inventory, work: false };
+  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, inventory: A.inventory, work: false,
+    sync, folders: multi && !sync, sharedonly: !!A.shared && !sync };
   const r = (file, v = {}, f = {}) => render(tpl(A.lang, file), { ...vars, ...v }, { ...flags, ...f });
 
   const files = [];
@@ -221,8 +231,9 @@ export function buildFiles(A, day = today()) {
   const dash = {
     title: A.title, lang: A.lang,
     targets: [...A.targets.map(t => t.dir), ...(A.shared ? [A.shared] : [])],
-    types: A.types.map(k => T(k)[0]),
   };
+  if (sync) { dash.mode = 'shared'; dash.share = { dir: 'dashboard', common: A.shared }; }
+  dash.types = A.types.map(k => T(k)[0]);
   if (A.types.includes('tip')) dash.tipType = T('tip')[0];
   if (A.todo) dash.todo = { file: L.todoFile, states: L.states, done: L.done, dueKey: L.keys.due, archiveDir: L.archiveDir };
   dash.artifacts = A.artifacts ? { file: L.artFile, outputsDir: L.outDir } : { outputsDir: L.outDir };
@@ -232,21 +243,71 @@ export function buildFiles(A, day = today()) {
 
   for (const n of ['log', 'find', ...(A.todo ? ['todo'] : []), 'report']) add(`.claude/skills/${name(n)}/SKILL.md`, r(`skill-${n}.md`));
 
+  const ctx = { L, title: A.title, r, typeNames: A.types.map(k => T(k)[0]), todoFile: A.todo ? L.todoFile : null, archiveDir: A.todo ? L.archiveDir : null,
+    artFile: A.artifacts ? L.artFile : null, outDir: L.outDir, invFile: A.inventory ? L.invFile : null };
   const bases = multi ? A.targets : [{ dir: '', kind: null }];
-  for (const t of bases) {
-    const B = t.dir ? t.dir + '/' : '';
-    const label = t.dir || A.title;
-    if (t.dir) add(`${B}CLAUDE.md`, r('claude-target.md', { TARGET_DIR: t.dir, TARGET_KIND: L.kind[t.kind] }, { work: t.kind === 'work' }));
-    add(`${B}CLAUDE.local.md.example`, r('claude-local-example.md'));
-    if (A.todo) add(`${B}${L.todoFile}`, ['---', `type: ${L.todoType}`, `updated: ${day}`, '---', '', `# ${L.todoHeading} (${label})`, '', ...L.todoComments(L.archiveDir)].join('\n'));
-    if (A.artifacts) add(`${B}${L.artFile}`, `---\ntype: ${L.artType}\nupdated: ${day}\n---\n\n# ${L.artHeading} (${label})\n\n`);
-    if (A.inventory) add(`${B}${L.invFile}`, ['---', `type: ${L.invType}`, `updated: ${day}`, '---', '', `# ${L.invHeading} (${label})`, '', ...L.invComments].join('\n'));
-    for (const k of A.types) add(`${B}${T(k)[0]}/.gitkeep`, '');
-    add(`${B}${L.outDir}/.gitkeep`, '');
-    if (A.todo) add(`${B}${L.archiveDir}/.gitkeep`, '');
-  }
-  if (A.shared) for (const d of [ref, ...(A.types.includes('prompt') ? [T('prompt')[0]] : [])]) add(`${A.shared}/${d}/.gitkeep`, '');
+  for (const t of bases) for (const f of targetFiles(ctx, t, day)) add(f.path, f.content);
+  if (A.shared && sync) {
+    for (const d of ctx.typeNames) add(`${A.shared}/${d}/.gitkeep`, '');
+    if (A.inventory) add(`${A.shared}/${L.invFile}`, invHead(L, A.shared, day));
+  } else if (A.shared) for (const d of [ref, ...(A.types.includes('prompt') ? [T('prompt')[0]] : [])]) add(`${A.shared}/${d}/.gitkeep`, '');
   return files;
+}
+
+const invHead = (L, label, day) => ['---', `type: ${L.invType}`, `updated: ${day}`, '---', '', `# ${L.invHeading} (${label})`, '', ...L.invComments].join('\n');
+
+// 대상 폴더 한 벌. 새 지식 베이스(buildFiles)와 공유 모드 합류(join)가 같이 쓴다.
+// ctx: { L, title, r(템플릿, 변수, 플래그), typeNames, todoFile, archiveDir, artFile, outDir, invFile } — 없는 파일은 null.
+function targetFiles(ctx, t, day) {
+  const { L } = ctx;
+  const out = [];
+  const add = (p, content) => out.push({ path: p, content });
+  const B = t.dir ? t.dir + '/' : '';
+  const label = t.dir || ctx.title;
+  if (t.dir) add(`${B}CLAUDE.md`, ctx.r('claude-target.md', { TARGET_DIR: t.dir, TARGET_KIND: L.kind[t.kind] }, { work: t.kind === 'work' }));
+  add(`${B}CLAUDE.local.md.example`, ctx.r('claude-local-example.md'));
+  if (ctx.todoFile) add(`${B}${ctx.todoFile}`, ['---', `type: ${L.todoType}`, `updated: ${day}`, '---', '', `# ${L.todoHeading} (${label})`, '', ...L.todoComments(ctx.archiveDir || L.archiveDir)].join('\n'));
+  if (ctx.artFile) add(`${B}${ctx.artFile}`, `---\ntype: ${L.artType}\nupdated: ${day}\n---\n\n# ${L.artHeading} (${label})\n\n`);
+  if (ctx.invFile) add(`${B}${ctx.invFile}`, invHead(L, label, day));
+  for (const n of ctx.typeNames) add(`${B}${n}/.gitkeep`, '');
+  if (ctx.outDir) add(`${B}${ctx.outDir}/.gitkeep`, '');
+  if (ctx.todoFile && ctx.archiveDir) add(`${B}${ctx.archiveDir}/.gitkeep`, '');
+  return out;
+}
+
+// ---------- 합류: 공유 모드 지식 베이스에 PC 폴더 한 벌만 더한다(루트 파일은 만들지도 고치지도 않는다) ----------
+export function join({ root, pc, kind, dry }) {
+  const file = path.join(root, '.claude', 'kb-dashboard.json');
+  if (!exists(file)) fail(`not a knowledge base: ${file} does not exist`);
+  let cfg;
+  try { cfg = JSON.parse(readText(file)); } catch (e) { fail(`dashboard config is not valid JSON: ${file} (${e.message})`); }
+  if (!cfg || cfg.mode !== 'shared') fail('this knowledge base is not in shared mode');
+  if (!PRESET[cfg.lang]) fail('dashboard config "lang" must be "ko" or "en"');
+  if (!goodName(pc)) fail(`--pc must be a plain folder name: ${JSON.stringify(pc)}`);
+  if (!['work', 'personal'].includes(kind)) fail('--kind must be "work" or "personal"');
+  const share = cfg.share || {};
+  if ([share.dir || 'dashboard', share.common].filter(Boolean).map(s => s.toLowerCase()).includes(pc.toLowerCase())) fail(`--pc cannot be the dashboard or the common folder: ${pc}`);
+  const L = PRESET[cfg.lang];
+  const ctx = {
+    L, title: cfg.title || path.basename(root), r: (f, v = {}, fl = {}) => render(tpl(cfg.lang, f), v, fl),
+    typeNames: Array.isArray(cfg.types) ? cfg.types : [], todoFile: cfg.todo && cfg.todo.file || null, archiveDir: cfg.todo && cfg.todo.archiveDir || null,
+    artFile: cfg.artifacts && cfg.artifacts.file || null, outDir: cfg.artifacts && cfg.artifacts.outputsDir || null, invFile: cfg.inventory && cfg.inventory.file || null,
+  };
+  const files = targetFiles(ctx, { dir: pc, kind }, today()).map(f => ({ path: f.path, content: f.content.endsWith('\n') || f.content === '' ? f.content : f.content + '\n' }));
+  if (dry) {
+    const lines = files.map(f => (exists(path.join(root, f.path)) ? 'EXISTS ' : 'CREATE ') + f.path);
+    const ex = lines.filter(l => l.startsWith('EXISTS')).length;
+    return { text: [...lines, `PLAN ${root} join=${pc} create=${files.length - ex} exists=${ex}`].join('\n') };
+  }
+  let created = 0, skipped = 0;
+  for (const f of files) {
+    const dst = path.join(root, f.path);
+    if (exists(dst)) { skipped++; continue; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.writeFileSync(dst, f.content, { flag: 'wx' });
+    created++;
+  }
+  return { text: `OK ${root} joined=${pc} created=${created} skipped=${skipped}`, created, skipped };
 }
 
 // ---------- 명령 ----------
@@ -385,6 +446,38 @@ export async function selftest() {
         ok(c.targets.every(t => t.warningList.length === 0 && t.inventory === 0), 'kb-dashboard check clean with inventory: ' + path.basename(r));
       }
     }
+    // 13. 공유 모드
+    const r13 = path.join(tmp, 'shared');
+    apply({ root: r13, answers: normalize({ lang: 'ko', mode: 'shared', targets: [{ dir: 'pc-one', kind: 'personal' }], shared: 'common', inventory: true }, r13) });
+    const cfg13 = JSON.parse(fs.readFileSync(path.join(r13, '.claude/kb-dashboard.json'), 'utf8'));
+    ok(cfg13.mode === 'shared' && cfg13.share.common === 'common' && cfg13.share.dir === 'dashboard', 'shared mode: dashboard config');
+    ok(exists(path.join(r13, 'common/회의/.gitkeep')) && exists(path.join(r13, 'common/인벤토리.md')) && exists(path.join(r13, 'pc-one/할일.md')), 'shared mode: common gets every type folder and the inventory file');
+    const root13 = fs.readFileSync(path.join(r13, 'CLAUDE.md'), 'utf8');
+    ok(root13.includes('PC 폴더와 common') && root13.includes('kb-dashboard.pc') && !root13.includes('어느 쪽인지 묻는다'), 'shared mode: root CLAUDE.md wording');
+    ok(fs.readFileSync(path.join(r13, 'README.md'), 'utf8').includes('git sparse-checkout set .claude dashboard common'), 'shared mode: README sparse line');
+    ok(texts(r13).every(([, t]) => !t.includes('{{') && !t.includes('<!--if') && !t.includes('<!--endif')), 'shared mode: no template markers left');
+    const r13e = path.join(tmp, 'shared-en');
+    apply({ root: r13e, answers: normalize({ lang: 'en', mode: 'shared', targets: [{ dir: 'pc-one', kind: 'work' }], shared: 'common' }, r13e) });
+    ok(texts(r13e).every(([, t]) => !/[가-힣]/.test(t)), 'shared mode en has no Hangul');
+    throws(() => normalize({ lang: 'ko', mode: 'shared', targets: [{ dir: 'a', kind: 'work' }, { dir: 'b', kind: 'work' }], shared: 'c' }, tmp), 'shared mode needs exactly one target');
+    throws(() => normalize({ lang: 'ko', mode: 'shared', targets: [{ dir: 'a', kind: 'work' }] }, tmp), 'shared mode needs a common folder');
+    throws(() => normalize({ lang: 'ko', mode: 'x' }, tmp), 'bad mode');
+    ok(normalize({ lang: 'ko' }, tmp).mode === 'local' && !('mode' in cfg) && !('share' in cfg), 'no mode means local, config unchanged');
+    // 14. 합류
+    const before13 = fs.readFileSync(path.join(r13, 'CLAUDE.md'), 'utf8');
+    ok(join({ root: r13, pc: 'pc-two', kind: 'work', dry: true }).text.split('\n').pop().startsWith('PLAN ') && !exists(path.join(r13, 'pc-two')), 'join --dry writes nothing');
+    const j = join({ root: r13, pc: 'pc-two', kind: 'work' });
+    ok(j.created > 0 && fs.readFileSync(path.join(r13, 'pc-two/CLAUDE.md'), 'utf8').includes('회사 정보 취급') && exists(path.join(r13, 'pc-two/할일.md'))
+      && exists(path.join(r13, 'pc-two/회의/.gitkeep')) && exists(path.join(r13, 'pc-two/인벤토리.md')), 'join creates one PC folder');
+    ok(fs.readFileSync(path.join(r13, 'CLAUDE.md'), 'utf8') === before13 && join({ root: r13, pc: 'pc-two', kind: 'work' }).created === 0, 'join leaves root files alone and is repeatable');
+    throws(() => join({ root: r1, pc: 'pc-two', kind: 'work' }), 'join refuses a local-mode knowledge base');
+    throws(() => join({ root: r13, pc: 'common', kind: 'work' }), 'join refuses the common folder name');
+    if (exists(dashJs)) {
+      const D = await import(pathToFileURL(dashJs).href);
+      ok(D.loadConfig(r13).mode === 'shared', 'kb-dashboard reads shared mode');
+      const c13 = JSON.parse(D.check({ root: r13 }).text);
+      ok(c13.targets.every(t => t.warningList.length === 0), 'kb-dashboard check clean on a shared knowledge base');
+    }
     return `selftest OK (${n} checks${skipped ? ', dashboard cross-check skipped' : ''})`;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -398,6 +491,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
+    if (k === 'dry') { o.dry = true; continue; }
     if (i + 1 >= argv.length) fail(`missing value for --${k}`);
     o[k] = argv[++i];
   }
@@ -414,7 +508,11 @@ async function main() {
     const answers = readAnswers(o.answers, root);
     return (cmd === 'plan' ? plan : apply)({ root, answers }).text;
   }
-  fail('usage: node kb-init.mjs <plan|apply|selftest> --root <folder> --answers <json file>');
+  if (cmd === 'join') {
+    if (!o.root) fail('--root <folder> is required');
+    return join({ root: path.resolve(o.root), pc: o.pc, kind: o.kind, dry: o.dry }).text;
+  }
+  fail('usage: node kb-init.mjs <plan|apply|selftest> --root <folder> --answers <json file> | join --root <folder> --pc <name> --kind <work|personal> [--dry]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

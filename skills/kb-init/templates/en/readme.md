@@ -54,6 +54,28 @@ Root **files** (`README.md`, `CLAUDE.md`, `.gitignore`) are always checked out, 
 To get everything, run `git sparse-checkout disable`.
 
 <!--endif-->
+<!--if:sync-->
+## Using it on several PCs (shared mode)
+
+Each PC has one folder, and the dashboard (`{{CMD_DASH}}`) gathers every PC's status into one page, `{{SHARE_DIR}}/index.html`, then commits and pushes it.
+
+To add a PC:
+
+1. Clone this repository on that PC — `git clone <remote URL>`.
+2. Run `claude` in the clone and call the knowledge base setup skill (`kb-init`). It asks for the PC name and whether it is a work or personal PC, then creates that PC's folder.
+3. Call `{{CMD_DASH}}`; the dashboard is published with one more tab.
+
+To keep only this PC's folder on it, clone with sparse-checkout. **Never leave out `.claude`, `{{SHARE_DIR}}` or `{{COMMON_DIR}}`.**
+
+```bash
+git clone --filter=blob:none --sparse <remote URL>
+cd <folder>
+git sparse-checkout set .claude {{SHARE_DIR}} {{COMMON_DIR}} <this PC's folder>
+```
+
+`{{SHARE_DIR}}/` holds the other PCs' todo and inventory lines and record **titles** (no note text). That much reaches this PC even if you do not check out their folders.
+
+<!--endif-->
 ## Per-PC settings
 
 Values that differ per PC — paths, accounts, tool names — go in `CLAUDE.local.md`. It is never committed.

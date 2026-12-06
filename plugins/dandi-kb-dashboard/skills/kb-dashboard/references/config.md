@@ -7,7 +7,7 @@
 | 키 | 필수 | 기본값 | 뜻 |
 |---|---|---|---|
 | `lang` | 예 | — | 화면 문구 언어. `ko` 또는 `en` |
-| `targets` | 예 | — | 탭이 되는 폴더(저장소 루트 기준). **실제로 있는 폴더만** 탭이 된다(PC마다 체크아웃이 달라도 같은 설정을 쓴다). 빈 배열이면 저장소 루트 하나가 대상이다 |
+| `targets` | 예 | — | 탭이 되는 폴더(저장소 루트 기준). **실제로 있는 폴더만** 탭이 된다(PC마다 체크아웃이 달라도 같은 설정을 쓴다). 빈 배열이면 저장소 루트 하나가 대상이다. 공유 모드에서는 등록된 PC의 폴더와 `share.common`이 앞에 더해진다 |
 | `types` | 예 | — | 기록 타입 목록. frontmatter `type:` 값이 이 안에 있어야 목록에 오른다. 화면의 「기록」은 이 순서로 묶인다 |
 | `title` | 아니오 | 저장소 폴더명 | 페이지 제목 |
 | `tipType` | 아니오 | 없음 | `types` 중 「팁」 화면으로 따로 모을 타입. 없으면 팁 화면을 만들지 않는다 |
@@ -29,9 +29,13 @@
 | `artifacts.file` | 아니오 | 없음 | 게시 링크를 한 줄씩 적는 파일 이름(대상 폴더 안) |
 | `artifacts.outputsDir` | 아니오 | 없음 | 로컬 산출물 폴더. `.md`는 펼쳐 읽고 `.html`은 파일 링크로 건다. 파일명이 `YYYY-MM-DD-주제`면 날짜를 읽는다 |
 | `exclude` | 아니오 | `[]` | 훑지 않을 폴더·파일 **이름**(경로가 아니다). `.git`·`.claude`·`node_modules`는 늘 뺀다 |
-| `output` | 아니오 | `~/.claude/kb-dashboard/<저장소 폴더명>.html` | 페이지 경로. **저장소 안이면 거부된다** |
+| `output` | 아니오 | `~/.claude/kb-dashboard/<저장소 폴더명>.html` | 페이지 경로. **저장소 안이면 거부된다**. 공유 모드에서는 쓰지 않는다(`build --local`일 때만) |
+| `mode` | 아니오 | `"local"` | `"shared"`면 공유 모드(아래 「공유 모드」). 그 밖의 값은 설정 오류 |
+| `share.dir` | 아니오 | `"dashboard"` | 공유 모드의 결과물 폴더. 저장소 루트 바로 아래의 평범한 폴더 이름 |
+| `share.common` | 아니오 | 없음 | PC와 무관한 탭이 되는 폴더 이름. 없으면 공용 탭이 없다 |
+| `share.redact` | 아니오 | `[]` | 공유본에 싣기 전에 가릴 정규식 문자열(대소문자 무시). 맞은 부분이 `▒▒`가 된다 |
 
-`todo`·`artifacts`·`inventory`·`agents`를 통째로 빼면 그 화면을 만들지 않는다.
+`todo`·`artifacts`·`inventory`·`agents`를 통째로 빼면 그 화면을 만들지 않는다. `mode`가 `"shared"`가 아니면 `share`는 읽지 않는다.
 
 ## 기록 파일이 갖춰야 할 것
 - frontmatter의 `type:`이 `types`에 있어야 한다. `project:`(문자열)·`tags: [a, b]`(한 줄 배열)·`updated: YYYY-MM-DD`는 있으면 쓴다(`updated`가 없으면 파일 수정 시각).
@@ -107,6 +111,138 @@
 - **인벤토리 줄 묶기**: 인벤토리 줄에 `프로젝트:<저장소 폴더명>`이 있으면 그 팀 아래에 그 줄이 함께 보인다(그 탭의 인벤토리 줄만). 자동인지 직접 하는 일인지는 그 줄의 `종류`가 말한다 — 스크립트가 나누지 않는다. 등록은 `add-inventory … --field "프로젝트:<폴더명>"`.
 - 직원도 묶인 줄도 없는 팀은 보이지 않는다. 직원 파일을 만들거나 고치지 않는다.
 
+## 공유 모드
+비공개 git 저장소 하나를 여러 PC가 함께 쓸 때, 모든 PC의 현황을 PC별 탭으로 한 장에 모아 그 저장소에 올린다. 기본은 로컬 모드(설정에 `mode`가 없음)이고, 그때의 동작은 위 그대로다.
+
+```text
+.claude/kb-dashboard.json      mode·share 키 (커밋)
+dashboard/index.html           합본 페이지 — 생성물, 매번 전부 다시 만든다 (커밋)
+dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 올린 데이터 — 그 PC만 쓴다 (커밋)
+<PC 폴더>/                     PC마다 하나. 이름은 PC 이름과 달라도 된다
+<share.common>/                PC와 무관한 것
+```
+
+- 이 PC의 이름은 그 클론의 git 설정에 둔다: `git config --local kb-dashboard.pc <이름>`(`pc-add`가 넣는다). 커밋되지 않고 클론마다 따로다.
+- **탭** = `pcs/*.json`의 PC(등록한 순서 — 아직 올린 적 없는 PC는 뒤) + 공용 폴더. 각 PC 탭은 그 PC가 **마지막으로 올린 시각**의 데이터다(머리에 시각과 지난 일수가 보인다). 판정(기한 경과·멈춤 의심)도 그 시각의 값이다 — 다른 PC의 실물은 여기서 읽을 수 없다. 공용 탭은 지금 이 PC의 체크아웃에서 훑는다.
+- **세션 시작 점검(`watch`)은 동기화하지 않는다.** 올리는 것은 스킬을 부를 때뿐이다.
+
+### PC 데이터 파일 (`dashboard/pcs/<PC 이름>.json`, schema 1)
+
+| 키 | 뜻 |
+| --- | --- |
+| `schema` | `1` |
+| `pc` | PC 이름(파일 이름과 같다). 1~40자, `\ / < > : " \| ? *`·제어 문자 없음, `.`으로 시작하거나 `.`·공백으로 끝나지 않는다 |
+| `host` | 그 PC의 호스트명. 같은 이름을 다른 PC가 쓰지 못하게 하는 열쇠다. 빈 문자열이면 **자리만 잡아 둔 것**이고 처음 올리는 PC가 차지한다 |
+| `dir` | 그 PC가 맡는 폴더. **한 폴더는 한 PC만** 맡는다 |
+| `kind` | `work` 또는 `personal` |
+| `hide` | 이 PC가 공유하지 않는 구획(아래 표). 기본 `["env","startup"]` |
+| `registered` | 등록한 날 |
+| `generatedAt` · `target` · `live` · `teams` | 마지막으로 올린 시각과 데이터. 처음 올리기 전에는 없다 |
+
+### 공유본에 싣는 것 · 빼는 것
+
+| 구획 | 공유본 |
+| --- | --- |
+| 기록 | 경로·타입·제목·프로젝트·태그·수정일만. **본문은 싣지 않는다** — 페이지에서 펼치면 저장소 상대 경로 링크가 나온다 |
+| 산출물 | 제목·날짜·경로만(로컬 `file:///` 링크·본문은 뺀다) |
+| 할일·아티팩트·인벤토리 줄·형식 경고 | 그대로(이미 커밋된 줄이다) |
+| 인벤토리 판정 | 그대로(다른 PC의 멈춘 작업을 보는 것이 이 기능의 목적이다) |
+| 미기록 예약 작업 | 이름·실행 파일 **이름**·마지막/다음 실행. 인수·전체 경로는 싣지 않는다 |
+| 미기록 hook | 식별자·실행 파일 이름(명령 원문은 없다) |
+| 남은 작업 트리 | `<저장소 폴더명>/<작업 트리 폴더명>`·브랜치·마지막 커밋일(절대 경로는 뺀다) |
+| 직원 | 이름·설명(300자)·모델·effort |
+
+`hide`에 넣으면 통째로 빠지는 구획:
+
+| 값 | 빠지는 것 | 기본 |
+| --- | --- | --- |
+| `env` | 사용자 환경변수 이름 | 뺀다 |
+| `startup` | 시작 앱·Run 키 이름 | 뺀다 |
+| `mcp` | MCP 서버 이름 | 싣는다 |
+| `plugins` | 플러그인·마켓·업데이트 채널·플러그인 hook | 싣는다 |
+| `worktrees` | 남은 작업 트리 | 싣는다 |
+| `unrecorded` | 미기록 예약 작업·hook 이름(개수는 남는다) | 싣는다 |
+| `agents` | 직원 화면 전체 | 싣는다 |
+
+- `share.redact`의 정규식을 공유본의 모든 문자열에 적용한다(PC 데이터와 공용 탭 모두).
+- 가린 뒤에도 **비밀 값 꼴**이 남으면 아무것도 쓰지 않고 종료 코드 4로 멈춘다. 꼴: GitHub 토큰(`ghp_`·`gho_`·`ghu_`·`ghs_`·`ghr_`·`github_pat_`) · `sk-` 키 · AWS `AKIA` · Slack `xox?-` · `-----BEGIN … PRIVATE KEY-----` · JWT · `password|passwd|pwd|secret|token|api_key|비밀번호|암호|토큰` 뒤 `:`·`=`와 6자 이상. 출력에는 위치와 꼴 이름만 쓴다.
+- 공유 모드는 **PC 사이 격리(sparse-checkout)를 대시보드 수준에서 푼다** — 다른 PC의 할일·인벤토리 줄과 기록 제목이 `dashboard/`를 받는 모든 PC에 간다.
+
+### 동기화 순서 (`build`)
+
+1. 점검 — git 최상위·`origin`·업스트림·진행 중인 rebase/merge·sparse-checkout에 결과물 폴더 포함. **결과물 두 파일 밖에 커밋 안 된 변경(추적·미추적)이 있으면 올리지 않는다**(`skipped:dirty`). 고쳐져 있던 두 파일은 HEAD로 되돌린다(곧 다시 만든다).
+2. `git pull --rebase` — 충돌 파일이 합본 페이지 **하나뿐**이면 다시 만들어 잇고, 그 밖이면 `rebase --abort` 하고 `failed:conflict`.
+3. 이 PC의 데이터 파일과 합본 페이지를 만든다. 1·2가 실패해도 만든다(로컬 결과물을 남긴다).
+4. 두 파일만 커밋 — `dashboard: update from <PC> (YYYY-MM-DD HH:MM)`.
+5. `git push` — 원격이 앞서 거부되면 2부터 다시(세 번까지).
+
+git은 대화형 입력을 끄고(`GIT_TERMINAL_PROMPT=false`·`GCM_INTERACTIVE=false`) 한 명령 60초 제한으로 부른다. force는 쓰지 않는다. 실패는 메시지로 가른다.
+
+| 종류 | 예 |
+| --- | --- |
+| `network` | 시간 초과 · 호스트 이름 풀이 실패 · 연결 거부 · `RPC failed` |
+| `auth` | 인증 실패 · 사용자 이름을 읽지 못함 · `Permission denied (publickey)` · 403/401 · `Repository not found` |
+| `conflict` | 푸시 거부(`[rejected]`·`fetch first`) · 병합 충돌 |
+| `setup` | `origin`·업스트림 없음 · sparse-checkout 누락 · git 사용자 정보 없음 |
+| `other` | 그 밖 |
+
+출력 첫 줄: `OK <index.html 경로> pcs=<n> records=… … sync=<결과>`(결과 `pushed`·`nochange`·`skipped:dirty`·`skipped:no-sync`·`failed:<종류>`). 실패면 `SYNC <종류> <단계> — <git 마지막 줄>`, dirty면 `DIRTY <경로>`가 이어진다. 종료 코드는 `pushed`·`nochange`·`skipped:no-sync`가 0, 그 밖이 3(페이지는 만들어졌다), 비밀 값이 4(아무것도 쓰지 않았다).
+
+### 명령
+
+| 명령 | 하는 일 |
+| --- | --- |
+| `build --root R [--open] [--no-probe]` | 로컬 모드: 지금 그대로. 공유 모드: 위 순서 |
+| `build … --no-sync` | 공유 모드에서 git을 부르지 않고 만들기만 한다 |
+| `build … --local` | 모드와 무관하게 로컬 페이지(본문 포함, 저장소 밖) |
+| `mode --root R` | `{ mode, share, pc, pcs }` JSON |
+| `mode --root R --set shared [--common <폴더>] [--dir <폴더>]` | 설정에 `mode`·`share`를 쓴다(다른 키는 둔다). git 최상위가 아니면 거부 |
+| `mode --root R --set local` | `mode`만 `"local"`로. `share`·`dashboard/`는 둔다 |
+| `pc-add --root R --name N --dir D --kind work\|personal [--hide a,b] [--placeholder] [--takeover]` | `pcs/N.json`의 머리를 쓰고 이 클론의 `kb-dashboard.pc`를 N으로 둔다. `--placeholder`는 자리만 잡고 git 설정을 건드리지 않는다. 다른 호스트가 가진 이름은 `--takeover`가 있어야 넘겨받는다 |
+| `share-check --root R` | 이 PC가 올릴 데이터를 만들어 보기만 한다. 구획 개수·훑어볼 문자열·비밀 값 위치 JSON |
+
+## PC 폴더와 common
+공유 모드에서 기록을 어디에 둘지의 기준이다.
+
+| 어디에 | 무엇 |
+| --- | --- |
+| 이 PC의 폴더 | 이 PC에서 하는 일(할일), 이 PC에 설치·등록한 것(인벤토리의 `PC:` 줄), 이 PC 환경에서만 맞는 절차·이슈, 이 PC에서 만든 산출물 |
+| 공용 폴더 | PC가 바뀌어도 그대로 쓰는 것 — 프롬프트, 범용 절차·참고·팁, `PC:`가 없는 인벤토리 줄(만료일·계정 단위 항목·클라우드 예약) |
+
+- 판정 질문 하나: **"이 PC가 없어져도 이 항목이 그대로 쓸모 있는가?"** 그렇다면 공용 폴더, 아니면 이 PC의 폴더.
+- 회사 정보는 예외다 — 회사 PC의 폴더에 둔다(공용 폴더는 모든 PC가 받는다).
+- 다른 PC의 폴더에는 쓰지 않는다. 애매하면 묻는다.
+
+### 저장소 CLAUDE.md에 넣을 문단
+**이 블록이 정본이다**(kb-init 템플릿의 같은 문단과 뜻이 같아야 한다). `<공용>`은 `share.common`, `<결과물>`은 `share.dir`로 바꿔 넣는다.
+
+```markdown
+## PC 폴더와 <공용>
+
+이 저장소는 여러 PC가 함께 쓴다(공유 모드). **PC마다 폴더가 하나**다. 이 PC의 이름은 `git config kb-dashboard.pc`로 읽고, 그 PC의 폴더는 `<결과물>/pcs/<PC 이름>.json`의 `dir`이다. 값이 없으면 이 PC는 아직 등록되지 않은 것이다 — 추측해서 다른 PC의 폴더에 쓰지 않는다.
+
+| 어디에 | 무엇 |
+| --- | --- |
+| 이 PC의 폴더 | 이 PC에서 하는 일(할일), 이 PC에 설치·등록한 것(인벤토리의 `PC:` 줄), 이 PC 환경에서만 맞는 절차·이슈, 이 PC에서 만든 산출물 |
+| `<공용>/` | PC가 바뀌어도 그대로 쓰는 것 — 프롬프트, 범용 절차·참고·팁, `PC:`가 없는 인벤토리 줄(만료일·계정 단위 항목·클라우드 예약) |
+
+- 판정 질문 하나: **"이 PC가 없어져도 이 항목이 그대로 쓸모 있는가?"** 그렇다면 `<공용>/`, 아니면 이 PC의 폴더.
+- 회사 정보는 예외다 — 회사 PC의 폴더에 둔다(`<공용>/`은 모든 PC가 받는다).
+- 다른 PC의 폴더에는 쓰지 않는다. 애매하면 묻는다.
+- 대시보드의 `<결과물>/`에는 모든 PC의 할일·인벤토리 줄과 기록 **제목**이 올라간다(본문은 없다).
+```
+
+## 기존 저장소를 공유 모드로 옮기기
+1. **대응 표** — 폴더 이름은 그대로 두고 PC 이름만 붙인다(예: `work` → `회사pc`, `home` → `jbs-pc`). 사용자가 표를 확인한 뒤 적용한다.
+2. 폴더 이름까지 PC 이름으로 바꾸려면 `git mv <옛> <새>` → 기록 속 옛 경로 문자열을 찾아 몇 건인지 보이고 확인받아 고친다 → `pc-add --name <PC> --dir <새> …`.
+3. 한 폴더를 여러 PC가 쓰던 경우: 한 PC만 그 폴더를 맡고, 나머지 PC는 합류 절차(kb-init 「합류」)로 새 폴더를 받는다. 옛 폴더에 남은 그 PC 몫(인벤토리의 `PC:<그 호스트>` 줄, 그 PC에서 진행 중인 할일)을 옮길지 사용자가 정한다 — 옮길 줄을 보이고 확인받는다.
+4. PC마다: sparse-checkout을 쓰면 `git sparse-checkout add dashboard`. 다른 폴더 세션이 이 저장소에 기록하는 전역 규칙이 있으면 대상을 그 PC의 폴더로 맞춘다(폴더 이름을 그대로 두면 고칠 것이 없다).
+
+## 공유 모드 끄기 · 지우기
+- `mode --root <루트> --set local` — 다음 `build`부터 로컬 페이지로 돌아간다.
+- 결과물을 지우려면 `git rm -r dashboard`(사용자 결정) 뒤 설정의 `share` 키를 지운다.
+- 각 클론에서 `git config --local --unset kb-dashboard.pc`.
+
 ## 세션 시작 점검
 `watch` 명령은 상태 파일 `~/.claude/kb-dashboard/watch.json`(`{ "roots": [...], "last": "YYYY-MM-DD" }` — 환경변수 `KB_DASHBOARD_HOME`이 있으면 그 폴더)에 등록한 저장소만, **하루 한 번** 점검한다. 파일이 없거나 오늘 이미 점검했으면 아무것도 출력하지 않는다. 알리는 것: 멈춤 의심(결과 코드·미실행·파일 없음·사용 안 함·실물 없음, 미기록 사용자 작업 포함) · 기한 경과 · 7일 안 만료 · 실물 조회 실패. 미기록·대기는 알리지 않는다. 출력은 `hookSpecificOutput.additionalContext` 한 줄이고, 어떤 오류에도 종료 코드 0이다.
 
@@ -141,6 +277,23 @@
   "agents": { "repos": ["D:/work/app"] },
   "exclude": ["임시보관", "CLAUDE.md", "CLAUDE.local.md"],
   "output": null
+}
+```
+
+공유 모드(PC 폴더 `home`·`work` + 공용 `common`, 등록은 `pc-add`):
+
+```json
+{
+  "title": "notes",
+  "lang": "ko",
+  "mode": "shared",
+  "share": { "dir": "dashboard", "common": "common", "redact": ["internal\\.example\\.com"] },
+  "targets": ["home", "work", "common"],
+  "types": ["회의", "프로젝트", "이슈", "절차", "프롬프트", "성과", "참고", "팁"],
+  "tipType": "팁",
+  "todo": { "file": "할일.md", "states": ["할일", "진행중", "보류", "완료"], "done": "완료", "dueKey": "기한", "archiveDir": "보관" },
+  "artifacts": { "file": "아티팩트.md", "outputsDir": "산출물" },
+  "inventory": { "file": "인벤토리.md" }
 }
 ```
 
