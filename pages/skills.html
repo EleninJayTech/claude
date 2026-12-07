@@ -156,7 +156,13 @@ p.sub{margin-top:14px;color:var(--ink-soft);line-height:1.6;max-width:42em}
 .step p{font-size:14px;color:var(--ink-soft);margin-top:2px}
 
 /* ── 표 ── */
-.tablewrap{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.tablewrap{overflow-x:auto;margin-top:16px;border:1px solid var(--line);border-radius:16px;
+  background:linear-gradient(to right,var(--card) 30%,transparent) left/40px 100% no-repeat local,
+    linear-gradient(to left,var(--card) 30%,transparent) right/40px 100% no-repeat local,
+    linear-gradient(to right,var(--line-strong),transparent) left/12px 100% no-repeat scroll,
+    linear-gradient(to left,var(--line-strong),transparent) right/12px 100% no-repeat scroll,
+    var(--card)}
+.swipehint{display:none}
 table{border-collapse:collapse;width:100%;min-width:540px;font-size:14px}
 th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-family:var(--sans);font-size:12px;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-soft);
@@ -184,6 +190,7 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);
   .toolbar{position:static}
   .skill dl{grid-template-columns:1fr;gap:2px 0}
   .skill dt{padding-top:8px}
+  .swipehint{display:block}
 }
 /* ---------- 요점/상세 ---------- */
 details.more,details.faq,details.sect{margin:10px 0}
@@ -236,7 +243,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 <p class="lead" style="margin-top:16px">One more thing before the list: during install you may have given the skills a name prefix or suffix (an <em>alias</em>, like <code>feature-docs-dandi</code>). If you did, read every <code>/command</code> below with your alias applied.</p>
 
 <h2 style="margin-top:40px">At a glance</h2>
-<p class="lead">For when you already know what a skill does and only need the name and the arguments back. Every row has a full card further down.</p>
+<p class="lead">For when you already know what a skill does and only need the name and the arguments back. Every row has a full card further down. <span class="swipehint">Swipe the table sideways to see the other columns.</span></p>
 <div class="tablewrap">
 <table class="quick">
   <thead>
@@ -1255,7 +1262,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 <p class="lead" style="margin-top:16px">Every one of these has a documented removal path, which is deliberate: an install you cannot reverse was never really a choice. The full procedures &mdash; detect, install, verify, remove &mdash; are in the documents themselves. For what each install question means, see the <a href="options.html">options dictionary</a>; to work through it step by step, take the <a href="learn.html">course</a>. Some install items are missing here on purpose: policy notes (03 §11) and the feature change log (03 §13) add rule files, <code>.claude/rules/policy-recording.md</code> and <code>.claude/rules/feature-log.md</code>, not skills &mdash; there is no command to call, so they have no card. The diff review tools (03 §16) are not skills either: they put three command-line programs on your PC &mdash; lazygit, delta and difftastic &mdash; for reading what Claude changed in the terminal, and you start them yourself with <code>lazygit</code>.</p>
 </details>
 
-<footer>Dandi &middot; Skill catalog &middot; 2026-12-07 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21, §22 and §23. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
+<footer>Dandi &middot; Skill catalog &middot; 2026-12-08 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21, §22 and §23. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
 
 </div>
 <script>
