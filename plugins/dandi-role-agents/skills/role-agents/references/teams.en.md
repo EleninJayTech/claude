@@ -1,7 +1,7 @@
 # Software company team taxonomy
 
 - Source: general overview (2026-11-26). Not the actual org chart of any particular company.
-- This file is the role-definition source of truth for role-agents (English edition — paired with `teams.ko.md`). The generator reads §2 — renaming team headings (`### ID Name`) or field names breaks the generator.
+- This file is the role-definition source of truth for role-agents (English edition — paired with `teams.ko.md`). The generator reads §2 and §7 — renaming team headings (`### ID Name`), field names or the `####` headings in §7 breaks the generator.
 - Use: assign work to teams, separate role boundaries, understand the flow of work.
 - Team ID format: `GROUP-UNIT` (e.g. `DEV-BE`).
 - Team entry order: Purpose / Main work / Inputs / Outputs / Works with / Not responsible for.
@@ -39,6 +39,8 @@
 | | SUP-FIN | Finance/Accounting |
 | | SUP-LEGAL | Legal/Compliance |
 | | SUP-GA | General affairs/IT support |
+| RSC Research | RSC-DEC | Decision research (research, verify and synthesize decision evidence) |
+| PSY Psychology | PSY-INS | Psychological insight (evidence on a target group's motives, attitudes and behavior) |
 
 ## 2. Team details
 
@@ -252,11 +254,29 @@
 - Works with: all teams, DEV-SEC.
 - Not responsible for: service operations infrastructure (handled by DEV-INF).
 
+### RSC-DEC Decision research
+- Purpose: Research and verify only the information a decision can use, so planning and development decide on evidence rather than instinct.
+- Main work: breaking a decision question into researchable sub-questions, ranking research items (impact on the decision × whether data can be obtained), checking data sources, units, update cycles and terms of use, cross-checking sources and figures, writing a report with a recommendation, deciding when to stop researching.
+- Inputs: the decision to make, scope (region, period and so on), deadline and length, a draft list of candidate items.
+- Outputs: a research plan (sub-questions, priorities, assignments), a research report (format in §7).
+- Works with: PLN-STR, MGT-BIZ, DEV-DATA, DEV-AI, GRW-DA, PSY-INS (which hands research to this team), SUP-LEGAL (whether collection is allowed).
+- Not responsible for: user research and usability testing (handled by DSN-UX), business models and strategy (handled by MGT-BIZ), building data pipelines (handled by DEV-DATA), analyzing service metrics (handled by GRW-DA), interpreting a target group's psychology (handled by PSY-INS), final planning decisions (handled by PLN).
+- Note: Not one agent but a team of four roles working together — roles, principles, order and report format are in §7.
+
+### PSY-INS Psychological insight
+- Purpose: Explain with psychology, behavioral science and neuroscience evidence why a target group feels, chooses and changes as it does, so planning and marketing do not decide on a misreading of people.
+- Main work: analyzing the motives and attitudes of a target group (age, type, situation), analyzing what keeps or changes attitudes and support, analyzing crowd and group psychology, analyzing responses to persuasion and ads, grading research evidence (meta-analyses, replication), marking the application risk of each item (recommended, conditional, not recommended, with reasons).
+- Inputs: the question and the target group, related data (surveys, behavior logs, ad performance), existing research.
+- Outputs: a psychological insight report (format in §7), a target-group psychology profile with evidence grades, application risk marks per item.
+- Works with: RSC-DEC (research), DSN-UX (user research), GRW-MKT (ads and campaigns), GRW-DA (behavior data), PLN-STR, SUP-LEGAL (advertising and privacy rules).
+- Not responsible for: running individual user research or usability tests (handled by DSN-UX), running ads (handled by GRW-MKT), producing metrics (handled by GRW-DA), diagnosing or counseling individuals, the final decision on whether to apply something (handled by PLN and the requester).
+- Note: A team of four roles working together — analysis fields, application risk marking, roles, principles and report format are in §7.
+
 ## 3. Typical workflows
 
 ### 3.1 New feature development
 1. MGT-BIZ / MGT-EXEC: set business goals and direction
-2. PLN-STR: define requirements, write the PRD
+2. PLN-STR: define requirements, write the PRD (decisions that need evidence go to RSC-DEC for research)
 3. PLN-PM: confirm priority and schedule
 4. DSN-UX → DSN-UI: flow design → screen design
 5. DEV-BE / DEV-FE / DEV-MOB: implementation (DEV-AI, DEV-DATA join when needed)
@@ -302,6 +322,9 @@
 | Service incident response | DEV-INF | DEV-BE, OPS |
 | Logs and data pipelines | DEV-DATA | DEV-BE |
 | Metric analysis and dashboards | GRW-DA | DEV-DATA |
+| Decision evidence research (data sources and availability) | RSC-DEC | PLN-STR, DEV-DATA |
+| Target-group psychology and ad response analysis | PSY-INS | GRW-MKT, GRW-DA, DSN-UX |
+| Application risk marking for persuasion and marketing techniques | PSY-INS | SUP-LEGAL, GRW-MKT |
 | AI feature development | DEV-AI | DEV-DATA, DEV-BE |
 | Vulnerability checks | DEV-SEC | all of DEV |
 | Functional testing | QA-FUNC | DEV |
@@ -330,6 +353,11 @@
 | PRD | product requirements document, planning document |
 | Regression test | a test that rechecks existing features still work after a change |
 | Hotfix | an emergency fix deployed to a live service |
+| Research team | desk research. Here it means RSC-DEC. User research (UX research) is DSN-UX, which is different |
+| Psychology team | consumer psychology, behavioral science, behavioral economics, insight team. Here it means PSY-INS |
+| Crowd psychology | group psychology, conformity, social proof, group polarization |
+| Agitation | persuasion that stirs emotion or group identity to bypass judgment. PSY-INS does not drop it from analysis; it marks the application risk (§7) |
+| Dark pattern | a screen design that tricks or pressures users into a choice they did not want |
 
 ## 6. Merging by company size
 
@@ -338,3 +366,111 @@
 | Small (10 people or fewer) | Planning = one PM, one designer (UX+UI), development mostly full-stack, QA shared by planners and developers, infrastructure shared by backend |
 | Medium (30–100 people) | Most units in section 1 exist as separate teams or owners |
 | Large | Mission-based teams (squads/cells) per service domain, each with planning, design, development and QA. Infrastructure, security, data and the design system are handled by shared platform teams |
+| (Research, psychology) | RSC-DEC and PSY-INS split their roles at every size. Small merges only the lead and the synthesizer into one agent; the verifier is never merged at any size (§7) |
+
+## 7. Teams that work together — internal roles
+
+- Teams whose single unit is not one agent but several roles working in order are written here. The generator reads `#### Roles`, `#### Working principles`, `#### Order of work` and `#### Report format` (required) and `#### Analysis fields` and `#### Application risk marking` (when present) under `### ID` and puts them into the role agents. The wording frame of the agents is `templates/<lang>/team-<id>.md`. `#### Example` and `#### Things to check when building` are reference for people and other skills.
+- Each role's model, effort and tools are defined in the "Team internal roles" table of `roles.md`.
+
+### RSC-DEC Decision research
+
+- Premise: every added research item adds cost and noise. Deciding what to look at first and what to drop is part of this team's job.
+
+#### Roles
+
+| Key | Role | Work | Receives | Produces |
+| --- | --- | --- | --- | --- |
+| lead | Research lead | Breaks the decision question into researchable sub-questions · ranks each item by "impact on the decision" and "whether data can be obtained" · assigns fields to researchers · decides when research stops | The requester's input (order of work 1) | A research plan — confirmed by the requester before research starts |
+| researcher | Researcher | For each item in its field, checks what data exists, who provides it, how fine-grained it is, how often it is updated, and whether it is free and under what terms. Looks at public data and primary sources before blogs and summaries | Its own field of the research plan | Findings for the field (claims and sources table) |
+| verifier | Verifier | Without seeing the research process, takes only the results and checks whether sources exist, whether figures and dates match the sources, and whether sources conflict. Kept separate because grading your own work misses errors | Findings files | Verification results |
+| synthesizer | Synthesizer | Writes the report only from what passed verification and recommends "so what should we do". Does not stop at a list of items | Research plan · findings · verification results | Research report |
+
+#### Working principles
+1. Mark confirmed facts and estimates separately. Write "not confirmed" for anything whose source could not be checked. Inventing a source does far more harm than leaving a gap.
+2. Do not force numbers onto items that data cannot check. Classify them as "cannot be verified" and give an opinion on keeping them as reference or dropping them.
+3. Separate correlation from causation. Note limits such as survivorship bias, where only the cases that survived are visible.
+4. Stop an item when more research is unlikely to change the conclusion.
+5. Do not research personal data or data whose terms of use forbid collection, and report that it was left out.
+
+#### Order of work
+1. The requester provides: what is being built · the decision this research feeds · scope · deadline and length · a draft list of candidate items.
+2. The research lead shows a research plan (sub-questions, priorities, assignment by field, stop conditions). The candidate list is not final — add what is missing and propose dropping low-value items with reasons.
+3. Research starts only after the requester confirms the plan.
+4. Researchers work in parallel by field → the verifier reviews the results independently → the synthesizer writes the report.
+
+#### Report format
+1. Summary — key findings and the recommendation, five lines or fewer
+2. Item table — item / priority (high, medium, low) / data source / unit and update cycle / cost and terms of use / confidence / notes
+3. Items dropped or added, and why
+4. What could not be confirmed, and conditions that could overturn the conclusion
+5. What to research next
+
+#### Example
+- For an app that recommends shop locations, the decision is "which data the location score should use", and researchers split into fields such as foot traffic, transport and nearby facilities. A criterion data cannot check (for example feng shui) is classified as "cannot be verified" under working principle 2.
+
+#### Things to check when building
+- The caller (the main session or a running skill) drives the order. Subagents can spawn their own subagents (default depth 3 in the official docs, checked 2026-12-07), but the lead is not given that job — only the main session can ask the user to confirm the plan, and the caller must control what the verifier receives.
+- How the verifier is kept from seeing the research process: spawn it fresh every time (never continue a researcher) · researchers write only a claims and sources table to their findings file, and put process notes such as search terms and dead ends only in their final message to the caller · the caller gives the verifier only the decision question, the sub-questions and the findings file paths, never the researchers' reports. It cannot stop file reads, so this is a guarantee kept by instruction.
+- Tools: researchers and the verifier need web search and page fetching. The synthesizer gets no web tools — that closes the path for unverified information into the report.
+- Match the number of parallel researchers to the PC's concurrent agent limit (the number agent-guard announces at session start, otherwise 2) and run them in waves. The verifier and synthesizer run after research, so they do not add to the concurrent count.
+- Keep verdict values and the verification steps on the same axis as the verification prompt of evidence-research (03 §23, `templates/verify.md` — match, mismatch, failed to open, missing evidence and so on). That skill judges candidates with filters over several stages; this team picks the data for one decision question, so the order of work differs.
+- The verifier's model is not lowered even on the saver profile (`roles.md`).
+- Even when built together with the psychology team (PSY-INS), each team keeps its own verifier — this team checks data sources and figures while the psychology team checks whether studies exist, replicated, their effect sizes and samples, so the checks differ, and each team must stand on its own when built alone. When the psychology team hands a research-heavy question to this team, the caller makes that link.
+
+### PSY-INS Psychological insight
+
+- Premise: psychology is the field where plausible explanations are easiest to invent. This team's worth is not plausibility but explanations that state their evidence grade.
+
+#### Analysis fields
+
+| Field | Example questions | Main evidence |
+| --- | --- | --- |
+| Target-group psychology | What do people of this type (hobby, job, situation) want, and what do they avoid | survey and interview studies, behavior data, personality and motivation theory |
+| Attitude and support change | Why do supporters of a political force or brand stay, and what makes them change their mind | political psychology, attitude change and persuasion research, panel surveys |
+| Crowd and group psychology | conformity, social proof, group polarization, trends and spread | social psychology, network and diffusion research |
+| Persuasion and ad response | Which age group responds to which ads in which games, and why | ad performance data, consumer psychology, behavioral economics |
+| Neuroscience evidence | neural mechanisms of reward, habit, attention and emotion | neuroscience research (meta-analyses first) |
+
+#### Application risk marking
+- Nothing is filtered at the analysis stage. Agitation, dark patterns and techniques aimed at vulnerable groups go into the results when there is evidence they work. Filtering is done by the requester when applying the results.
+- No role quietly drops an item that works on its own judgment. To push back on an item, mark it not recommended and write the reason.
+- Every item gets one of three marks: recommended (evidence it works and low application risk) · conditional (state the condition — for example, show "limited stock" only when the stock really is limited) · not recommended (it works but is not advised — state the reason; for example, a fake countdown timer).
+- Reasons for not recommended are chosen from: legal risk · platform policy violation · damage to trust or reputation · evidence of backfire · impact on vulnerable groups (minors, people at risk of addiction).
+- Inferring or targeting sensitive data such as political views at the individual level is marked as legal risk. Items whose regulations could not be confirmed are marked "SUP-LEGAL check needed".
+
+#### Roles
+
+| Key | Role | Work | Receives | Produces |
+| --- | --- | --- | --- | --- |
+| lead | Psychology lead | Breaks the question into sub-questions by analysis field · assigns fields to analysts · marks sub-questions heavy enough on research to hand to the research team (RSC-DEC) · decides when analysis stops | The requester's input (order of work 1) | An analysis plan — confirmed by the requester before analysis starts |
+| analyst | Field analyst | Gathers and interprets the research and data for its field. Looks at peer-reviewed papers and meta-analyses before popular books and blogs | Its own field of the analysis plan | Analysis for the field (insights and evidence table) |
+| verifier | Evidence verifier | Without seeing the analysis process, takes only the results and checks whether cited studies exist, whether they replicated, how large the effects are, and whether the samples (country, age) match the target group. Kept separate to stop self-grading | Analysis files | Verification results |
+| synthesizer | Synthesizer | Writes the report from what passed verification and recommends "so what should we do". Marks the application risk of every item and keeps not-recommended items in, with reasons | Analysis plan · analysis · verification results | Psychological insight report |
+
+#### Working principles
+1. Grade the evidence: meta-analyses and replicated studies > single experiments > correlational studies > expert opinion > popular books and folk explanations. Anything unchecked is "not confirmed".
+2. For effects known to have failed replication, say so.
+3. Do not overread neuroscience. Folk explanations like "it's the dopamine", or concluding behavior from a single brain-imaging study, are not evidence.
+4. Do not apply a group tendency to individuals. "People in their twenties are ..." describes a distribution, not every person in their twenties.
+5. State cultural differences in samples. Do not carry studies on Western university students straight over to a target group in another country.
+6. Separate correlation from causation.
+
+#### Order of work
+1. The requester provides: the question · the target group (age, type, situation, country) · where the results will be used (planning, ads, policy and so on) · data at hand (surveys, behavior logs, ad performance) · deadline and length.
+2. The psychology lead shows an analysis plan (sub-questions by field, assignments, stop conditions, research to hand to the research team).
+3. Analysis starts only after the requester confirms the plan.
+4. Field analysts work in parallel → the evidence verifier reviews the results independently → the synthesizer writes the report with application risk marks.
+
+#### Report format
+1. Summary — key insights and the recommendation, five lines or fewer
+2. Insight table — insight / target group / evidence (studies, data) / evidence grade / fit to the target group / application risk (recommended, conditional, not recommended) / reason or condition
+3. Not-recommended items — what works but why it is not advised
+4. What could not be confirmed, and conditions that could overturn the conclusion
+5. What to research or test (A/B tests and so on) next
+
+#### Things to check when building
+- Driving the order, isolating the verifier and the parallel count are the same as RSC-DEC's "Things to check when building" (the caller drives, the verifier is spawned fresh and given only result file paths, waves follow the agent-guard limit).
+- Paper search: the generator adds only web search and page fetching. To use a paper search MCP (for example Semantic Scholar), add that PC's MCP tool names to the analysts' and the verifier's `tools` — installed names differ by PC, so they are not in the defaults. Web fetching alone can still open public paper indexes and APIs.
+- Application risk marking goes into the body of all four roles — so that no role quietly drops an item that works.
+- No individual psychological diagnosis or counseling. The subject of analysis is a group.
