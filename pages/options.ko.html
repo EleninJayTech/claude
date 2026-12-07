@@ -1191,7 +1191,6 @@ details.sect>summary h2{margin:0}
       <dt>언제 쓰나</dt><dd>기획·QA·운영처럼 개발 밖의 역할도 에이전트로 나눠 맡기고 싶은데, 역할마다 무엇을 하고 무엇을 넘겨야 하는지를 직접 쓰기 어려울 때</dd>
       <dt>고르는 것</dt><dd><b>팀</b>(그 팀에 속한 역할을 한 번에) 또는 <b>팀원</b>(필요한 역할만 하나씩) · 만들 곳(이 프로젝트 <code class="i">.claude/agents/</code> — 추천, 커밋하면 팀원도 같은 에이전트를 씀 / 내 PC의 <code class="i">~/.claude/agents/</code> — 모든 프로젝트에서 씀) · 프로젝트 규모(<b>소규모</b>면 기획·디자인·개발·QA 안에서 겹치는 역할을 한 에이전트로 합칩니다)</dd>
       <dt>만들어지는 것</dt><dd>역할마다 에이전트 파일 하나와 <b>기록</b> <code class="i">docs/역할-에이전트.md</code>(<code class="i">언어=en</code>이면 <code class="i">docs/role-agents.md</code>, 내 PC에 만들었으면 <code class="i">~/.claude/role-agents/record.md</code>). 모델과 추론 강도는 역할 성격에 따른 기본값이 들어갑니다 — 판단하는 역할은 높게, 실행·문서 역할은 중간으로. 운용 프로필(2-4)이 절약이면 <b>모델만</b> 낮춥니다</dd>
-      <dt>운영기획의 자율 점검</dt><dd>운영기획 역할(PLN-OPS)에는 <b>자율 점검</b> 모드가 함께 들어갑니다 — 자율 점검을 시키면 사용자 의견(VOC) 없이도 <b>직접 써 보며</b> 불편·오류를 찾고, 불편을 찾은 기능만 다른 서비스와 견줍니다<details class="more"><summary>지키는 것</summary>항목마다 근거가 직접 사용인지, 다른 서비스 비교인지, 사용자 의견인지를 구분해 적어 개발하는 쪽이 근거를 보고 판단하게 합니다 · 등록 상한을 넘는 후보는 보고에만 남깁니다 · 다른 서비스를 볼 때 가입·로그인·결제·앱 설치를 하지 않고, 그 서비스의 이름·색·문구를 가져오지 않습니다 · 프로젝트에 점검 계약 파일(<code class="i">docs/team/pln-ops/00_cycle.md</code>)이 있으면 그 범위와 상한을 따릅니다</details></dd>
       <dt>쓰는 법</dt><dd><code>/role-agents</code>(질문 → 미리 보기 → 승인한 것만 생성) · <code>/role-agents 점검</code>(기록과 실제 파일을 대조만 함 — 아무것도 쓰지 않음) · <code>/role-agents 제거</code>(만든 에이전트를 지우고, 덮어썼던 파일은 백업에서 되돌림)</dd>
       <dt>안 하는 것</dt><dd>이미 있는 에이전트를 묻지 않고 덮어쓰지 않습니다(덮을 때는 백업부터 만듭니다). 커밋하지 않습니다. 02의 개발 분담 로스터와는 <b>따로</b> 삽니다 — 이름이 겹치지 않고, 역할이 겹치는 쌍은 미리 보기에서 알려 줍니다. 이미 있는 에이전트의 모델·강도를 다시 맞추는 일은 agent-tune(§20) 몫입니다. 여러 세션이 팀처럼 일하는 실험 기능(agent teams)은 쓰지 않습니다</dd>
       <dt>필요한 것</dt><dd><b>Node.js 18 이상</b>. 없어도 설치는 되지만, 스킬을 부르면 실행하지 못하고 멈춥니다(설치 화면에서 알려 줍니다)</dd>
@@ -1555,7 +1554,7 @@ details.sect>summary h2{margin:0}
 <a class="totop" href="#toc">↑ 목차</a>
 
 <footer>
-  단디 · 설치 옵션 사전 · 00_통합-설치.md 기준 · 2026-12-06<br>
+  단디 · 설치 옵션 사전 · 00_통합-설치.md 기준 · 2026-12-07<br>
   각 항목의 정본은 해당 하위 문서(01~06)입니다. 이 페이지는 사람이 읽고 판단하기 위한 안내이며, 설치 절차 자체를 바꾸지 않습니다.<br>
   저장소: github.com/EleninJayTech/claude ·
   <a href="../index.ko.html">사용법</a> · <a href="intro.ko.html">소개 영상</a> · <a href="demo.ko.html">설치 시연</a> · <a href="learn.ko.html">학습 코스</a> · <a href="skills.ko.html">스킬 카탈로그</a> · <a href="terminal.ko.html">터미널 소개</a><br>
