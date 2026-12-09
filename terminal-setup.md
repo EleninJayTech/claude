@@ -939,6 +939,7 @@ set -as terminal-features 'xterm*:extkeys'
 | 워크트리 번호 규칙(단디 §F-1) | agent view·`--spawn worktree`가 붙이는 자동 이름은 번호가 없다 | `/resume NNN`으로 못 찾는다고 안내(S11·S13) |
 | 단디 PreCompact 훅(PowerShell) | `$PROFILE`을 불러오는지 미확인 | 프로필 맨 위 `if ($env:CLAUDECODE) { return }`(S8) |
 | 세션 유지 수단 | 단디 01 §D는 멀티플렉서보다 agent view를 먼저 권한 | psmux는 그 위에 얹는 선택으로 둔다. S5 실패 시 경로 C |
+| herdr(다른 멀티플렉서) | prefix가 psmux와 같은 `Ctrl+b`다 | 겹쳐 쓰지 않는다. herdr는 별도 문서 `herdr-setup.md`가 맡는 선택지다 |
 | 통합 설치(00·`/dropin-apply`) | 이 문서는 기록(`dropin-applied`)을 남기지 않는다 | 독립 문서다. 적용 여부는 사용자가 이 요청으로 판단한다 |
 
 ## 6. 막혔을 때

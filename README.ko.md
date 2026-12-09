@@ -80,6 +80,7 @@
 | [`05_출력스타일.md`](05_출력스타일.md) | **말투·역할 바꾸기.** 답변 방식을 원하는 대로 — 설명 위주, 다이어그램 먼저, 학습 모드 등. 나만의 스타일을 만들 때는 Claude Code의 내장 코딩 지침을 유지할지도 묻습니다 — 그 스타일로 코딩도 시킬 거라면 유지하세요. 만든 스타일을 지금 켤지도 함께 묻습니다 |
 | [`06_루틴-자동화.md`](06_루틴-자동화.md) | **자동 실행 예약.** 내 컴퓨터가 꺼져 있어도 클라우드에서 정해진 시간에 AI가 알아서 작업(야간 코드 검토·주간 문서 점검 등) — Pro 요금제 이상·GitHub 저장소 필요, 회사에서는 승인 후 |
 | [`terminal-setup.md`](terminal-setup.md) | **설치 항목이 아닌 독립 문서.** Claude Code가 읽고 Windows PC를 읽기 전용으로 진단한 뒤, 터미널 구성(psmux·yazi·zoxide·eza·lazygit·Windows Terminal)을 항목마다 승인받아 설치한다. 소개: [터미널 페이지](pages/terminal.ko.html) |
+| [`herdr-setup.md`](herdr-setup.md) | **설치 항목이 아닌 독립 문서이자, 권장 구성이 아닌 선택지.** Claude Code가 읽고 Windows PC를 읽기 전용으로 진단한 뒤, herdr(어느 Claude 세션이 일하는 중인지·내 응답을 기다리는지·끝났는지 사이드바에 보여 주는 터미널 멀티플렉서)를 항목마다 승인받아 설치한다 — 무서명 실행 파일 고지, 선택 사항인 Claude Code 연동, 제거 절차 포함. 소개: [터미널 페이지](pages/terminal.ko.html#alt-herdr) |
 | [`index.html`](index.html) | **사람용 안내 페이지**(GitHub Pages 랜딩) — [웹에서 보기](https://eleninjaytech.github.io/claude/) |
 | [`pages/`](pages/) | 나머지 사람용 페이지 — [소개 영상](pages/intro.html) · [설치 시연](pages/demo.html) · [설치 옵션 사전](pages/options.html) · [설치 옵션 학습 코스](pages/learn.html) · [스킬 카탈로그](pages/skills.html) · [터미널 소개](pages/terminal.html) |
 | [`skills/`](skills/) | 03 문서가 설치하는 스킬 실물(기능 문서·refactor·kr-ui-guide 등) — 설치할 때 Claude가 여기서 알아서 복사 |
