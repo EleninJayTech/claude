@@ -222,7 +222,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 </header>
 
 <h2 style="margin-top:44px">스킬이 대체 뭔가</h2>
-<p class="lead">한 번도 안 써 봤다면 이렇게 생각하면 된다. 스킬은 실행하는 프로그램도 아니고 import 하는 라이브러리도 아니다. <code>SKILL.md</code> 하나가 든 폴더이고, Claude는 필요할 때만 그 파일을 읽는다. 그래서 전부 깔아 둬도 부르기 전까지는 아무 비용이 없다. 예외는 <code>session-board</code>와 <code>agent-guard</code>다 &mdash; 부르지 않아도 훅이 모든 세션에서 돈다.</p>
+<p class="lead">한 번도 안 써 봤다면 이렇게 생각하면 된다. 스킬은 실행하는 프로그램도 아니고 import 하는 라이브러리도 아니다. <code>SKILL.md</code> 하나가 든 폴더이고, Claude는 필요할 때만 그 파일을 읽는다. 그래서 전부 깔아 둬도 부르기 전까지는 아무 비용이 없다. 예외는 훅을 거는 스킬이다 &mdash; <code>session-board</code>와 <code>agent-guard</code>는 부르지 않아도 모든 세션에서 훅이 돌고, <code>kb-dashboard</code>는 플러그인으로 깔면 세션 시작 점검 훅이 실리지만 저장소를 직접 등록하기 전까지는 아무 일도 하지 않는다.</p>
 <div class="basics">
   <div class="basic">
     <span class="n">01</span>
@@ -1262,7 +1262,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 <p class="lead" style="margin-top:16px">전부 제거 절차가 문서에 적혀 있는데, 이건 의도한 것이다. 되돌릴 수 없는 설치는 애초에 선택지를 준 게 아니기 때문이다. 감지·설치·검증·제거 4단 전체는 각 문서에 있다. 설치할 때 나오는 질문의 뜻은 <a href="options.ko.html">옵션 사전</a>에, 처음부터 차근히 밟아 보려면 <a href="learn.ko.html">학습 코스</a>에 있다. 설치 항목 몇 개는 일부러 여기 없다: 정책 기록(03 §11)과 기능 변경 기록(03 §13)은 스킬이 아니라 규칙 파일(<code>.claude/rules/policy-recording.md</code>, <code>.claude/rules/feature-log.md</code>)을 더하는 항목이라, 부를 명령이 없어 카드도 없다. diff 검수 도구(03 §16)도 스킬이 아니다 — Claude가 고친 내용을 터미널에서 읽는 명령줄 프로그램 셋(lazygit·delta·difftastic)을 PC에 까는 항목이라, 직접 <code>lazygit</code>으로 연다.</p>
 </details>
 
-<footer>단디(Dandi) &middot; 스킬 카탈로그 &middot; 2026-12-08 &middot; 01 §D-4 · 02 STEP 3 ⓔ · 03 §2 · §3 · §5 · §7 · §8 · §9 · §10 · §12 · §14 · §15 · §17 · §18 · §19 · §20 · §21 · §22 · §23이 설치하는 스킬들. 명령은 별칭 없이 적었으니, 설치할 때 별칭을 골랐다면 그것을 얹어 읽으면 된다. &middot; 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
+<footer>단디(Dandi) &middot; 스킬 카탈로그 &middot; 2026-12-09 &middot; 01 §D-4 · 02 STEP 3 ⓔ · 03 §2 · §3 · §5 · §7 · §8 · §9 · §10 · §12 · §14 · §15 · §17 · §18 · §19 · §20 · §21 · §22 · §23이 설치하는 스킬들. 명령은 별칭 없이 적었으니, 설치할 때 별칭을 골랐다면 그것을 얹어 읽으면 된다. &middot; 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
 
 </div>
 <script>

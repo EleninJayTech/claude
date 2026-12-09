@@ -222,7 +222,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 </header>
 
 <h2 style="margin-top:44px">First, what is a skill?</h2>
-<p class="lead">If you have never used one: a skill is not a plugin you launch and not a library you import. It is a folder with a <code>SKILL.md</code> inside, and Claude reads it only when it is needed &mdash; so having them all installed costs you nothing until you call one. The exceptions are <code>session-board</code> and <code>agent-guard</code>: their hooks run in every session whether you call them or not.</p>
+<p class="lead">If you have never used one: a skill is not a plugin you launch and not a library you import. It is a folder with a <code>SKILL.md</code> inside, and Claude reads it only when it is needed &mdash; so having them all installed costs you nothing until you call one. The exceptions are the skills that install hooks: <code>session-board</code> and <code>agent-guard</code> run a hook in every session whether you call them or not, and <code>kb-dashboard</code>, installed as a plugin, carries a session-start hook that does nothing until you register a repository.</p>
 <div class="basics">
   <div class="basic">
     <span class="n">01</span>
@@ -1262,7 +1262,7 @@ details.sect>table{display:block;overflow-x:auto;min-width:0}
 <p class="lead" style="margin-top:16px">Every one of these has a documented removal path, which is deliberate: an install you cannot reverse was never really a choice. The full procedures &mdash; detect, install, verify, remove &mdash; are in the documents themselves. For what each install question means, see the <a href="options.html">options dictionary</a>; to work through it step by step, take the <a href="learn.html">course</a>. Some install items are missing here on purpose: policy notes (03 §11) and the feature change log (03 §13) add rule files, <code>.claude/rules/policy-recording.md</code> and <code>.claude/rules/feature-log.md</code>, not skills &mdash; there is no command to call, so they have no card. The diff review tools (03 §16) are not skills either: they put three command-line programs on your PC &mdash; lazygit, delta and difftastic &mdash; for reading what Claude changed in the terminal, and you start them yourself with <code>lazygit</code>.</p>
 </details>
 
-<footer>Dandi &middot; Skill catalog &middot; 2026-12-08 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21, §22 and §23. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
+<footer>Dandi &middot; Skill catalog &middot; 2026-12-09 &middot; Skills installed by documents 01 §D-4, 02 STEP 3 ⓔ, 03 §2, §3, §5, §7, §8, §9, §10, §12, §14, §15, §17, §18, §19, §20, §21, §22 and §23. Commands are shown without an alias; apply yours if you chose one at install time. &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
 
 </div>
 <script>
