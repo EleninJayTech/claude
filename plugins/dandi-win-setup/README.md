@@ -1,6 +1,6 @@
 # dandi-win-setup
 
-A diagnose-then-fix routine that gets a Windows PC ready for Claude Code CLI work. One read-only script checks PowerShell 7, the Windows Terminal settings (broken profile GUIDs, the default profile), the user `Path`, developer mode, long paths, `sudo`, Claude Code's `defaultShell`, `jq`/`fd`/`gh` and free disk space. Claude reports one table and changes **only the items you approve**, backing up first.
+A diagnose-then-fix routine that gets a Windows PC ready for Claude Code CLI work. One read-only script checks PowerShell 7, the Windows Terminal settings (broken profile GUIDs, the default profile), the user `Path`, developer mode, long paths, `sudo`, Claude Code's `defaultShell`, `jq`/`fd`/`gh` and free disk space. Claude reports one table and changes **only the items you approve**, backing up first. It can also recommend Microsoft PowerToys (optional): it installs it with winget and switches on or off only the utilities you pick.
 
 ## Install
 

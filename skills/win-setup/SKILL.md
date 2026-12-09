@@ -1,13 +1,13 @@
 ---
 name: win-setup
-description: Windows PC를 Claude Code CLI 개발용으로 진단·정비한다(수동 호출 전용) — Windows Terminal 기본 프로필을 PowerShell 7로, 사용자 PATH 정리, 개발자 모드·긴 경로·sudo, defaultShell, jq·fd·gh 설치. 진단은 읽기 전용이고 정비는 항목별 승인 후에만 한다.
+description: Windows PC를 Claude Code CLI 개발용으로 진단·정비한다(수동 호출 전용) — Windows Terminal 기본 프로필을 PowerShell 7로, 사용자 PATH 정리, 개발자 모드·긴 경로·sudo, defaultShell, jq·fd·gh 설치, PowerToys 추천·구성(선택). 진단은 읽기 전용이고 정비는 항목별 승인 후에만 한다.
 argument-hint: "[없음 | 진단만(diagnose) | 검증(verify)]"
 disable-model-invocation: true
 ---
 
 # /win-setup — Windows에서 Claude Code CLI 개발 환경 진단·정비
 
-검증 환경: Windows 11 Pro 25H2 · Windows Terminal 1.25 · PowerShell 7.7(MSIX) · Claude Code 2.1.325. 이와 다른 PC에서는 아래 「전제와 다르면 멈춘다」 규칙이 더 자주 걸린다.
+검증 환경: Windows 11 Pro 25H2 · Windows Terminal 1.25 · PowerShell 7.7(MSIX) · Claude Code 2.1.325 · PowerToys 0.102.3101(2-10만). 이와 다른 PC에서는 아래 「전제와 다르면 멈춘다」 규칙이 더 자주 걸린다.
 스킬 폴더는 `${CLAUDE_SKILL_DIR}`이다. `references/fix.md`의 `<SKILL_DIR>`는 이 경로로 바꿔 읽는다.
 
 ## 실행 규칙
@@ -60,6 +60,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}\scripts\diagn
 | 디스크 | `volume=C … freeGB` `vhdx=` | C: 여유 30GB 미만 + vhdx 있음 + 다른 드라이브 여유 | 2-8 (사용자가 직접) |
 | claude 중복 설치 | `claudePath=` | 2줄 이상 | 어느 쪽을 남길지 사용자에게 묻는다 |
 | 관리자 기본 프로필 (선택) | `defaultProfile` `ConsentPromptBehaviorAdmin` | 문제 아님. **사용자가 요청할 때만** 제안한다 | 2-9 |
+| PowerToys (추천 · 선택) | `powerToys` `powerToysModules` `powerToysPolicy` | 문제 아님. `NOT FOUND`면 **추천**으로 제시하고, 설치돼 있으면 `fix.md` 2-10 추천 유틸리티 중 꺼진 것만 알린다. `powerToysPolicy`에 `True`가 있으면 제안하지 않고 보고만 한다 | 2-10 |
 
 고치지 않는 것(정상 동작):
 
@@ -81,9 +82,11 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}\scripts\diagn
 
 2-9는 사용자가 "관리자로 뜨게", "이 PC처럼 관리자 프로필로" 같이 요청했을 때만 목록에 넣는다. 넣을 때는 `fix.md` 2-9의 「감수할 점」을 먼저 보여 주고, UAC 무확인(`-ConsentNoPrompt`)은 프로필과 **따로** 묻는다.
 
+2-10(PowerToys)은 문제 항목과 구분해 목록 끝에 **추천(선택)**으로 넣는다. 고르지 않아도 정비는 끝난 것이다. 넣을 때는 `fix.md` 2-10의 추천 유틸리티 표를 함께 보여 준다.
+
 ## 4. 정비
 
-`${CLAUDE_SKILL_DIR}/references/fix.md`를 읽고 승인된 절만 2-0 → 2-1 → 2-2 → 2-3 → 2-4 → 2-5 → 2-6 → 2-9 순서로 실행한다. 각 절의 검증까지 마친 뒤 다음 절로 간다. 2-7·2-8은 실행하지 않고 안내만 한다. 예상과 다른 결과가 나오면 `fix.md` 「5. 알려진 함정」을 먼저 본다.
+`${CLAUDE_SKILL_DIR}/references/fix.md`를 읽고 승인된 절만 2-0 → 2-1 → 2-2 → 2-3 → 2-4 → 2-5 → 2-6 → 2-9 → 2-10 순서로 실행한다. 각 절의 검증까지 마친 뒤 다음 절로 간다. 2-7·2-8은 실행하지 않고 안내만 한다. 예상과 다른 결과가 나오면 `fix.md` 「5. 알려진 함정」을 먼저 본다.
 
 ## 5. 보고
 
@@ -98,3 +101,4 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_SKILL_DIR}\scripts\diagn
 - PowerShell 프로필(`$PROFILE`) 작성, 시작 프로그램 조정, `.wslconfig` 메모리 제한, 메이저 버전 업그레이드.
 - 샌드박스: 네이티브 Windows는 미지원이다. 필요하면 WSL2에서 Claude Code를 실행한다.
 - gsudo 같은 대체 도구를 임의로 설치하지 않는다.
+- PowerToys의 세부 설정(FancyZones 구역 배치, Keyboard Manager 키 바꾸기, Advanced Paste의 온라인 AI 모델 연결)과 Command Not Found(`$PROFILE`을 고친다), 항상 관리자 권한으로 실행.

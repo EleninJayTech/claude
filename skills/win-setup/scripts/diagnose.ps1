@@ -86,6 +86,21 @@ if (Test-Path $sf) {
 Sec '1-7 tools'
 foreach ($t in 'git', 'gh', 'node', 'npm', 'python', 'winget', 'jq', 'fd') { Ver $t }
 "gitBash=$(Test-Path 'C:\Program Files\Git\bin\bash.exe')"
+$ptExe = $null
+foreach ($d in @((Join-Path $env:LOCALAPPDATA 'PowerToys'), (Join-Path $env:ProgramFiles 'PowerToys'))) {
+  $x = Join-Path $d 'PowerToys.exe'
+  if (-not $ptExe -and (Test-Path -LiteralPath $x)) { $ptExe = $x }
+}
+if ($ptExe) {
+  $ptDir = Split-Path $ptExe
+  "powerToys={0} {1}" -f (Get-Item -LiteralPath $ptExe).VersionInfo.ProductVersion, $ptExe
+  "powerToysRunning=$(@(Get-Process -Name PowerToys).Count -gt 0)"
+  "powerToysDsc=$(Test-Path -LiteralPath (Join-Path $ptDir 'PowerToys.DSC.exe'))"
+  $ptCli = Join-Path $ptDir 'bin\PowerToys.Settings.CLI.exe'
+  "powerToysCli=$(Test-Path -LiteralPath $ptCli)"
+  if (Test-Path -LiteralPath $ptCli) { "powerToysModules=$(((& $ptCli list --json 2>&1 | Out-String).Trim()) -replace '\s+', ' ')" }
+} else { 'powerToys=NOT FOUND' }
+"powerToysPolicy=HKLM:$(Test-Path 'HKLM:\SOFTWARE\Policies\PowerToys') HKCU:$(Test-Path 'HKCU:\SOFTWARE\Policies\PowerToys')"
 winget upgrade --disable-interactivity | Select-String 'Git\.Git|GitHub\.cli|OpenJS|Microsoft\.PowerShell|WindowsTerminal' | ForEach-Object { "upgradable=$($_.Line.Trim())" }
 
 Sec '1-8 disk'
