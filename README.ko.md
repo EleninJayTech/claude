@@ -81,6 +81,7 @@
 | [`06_루틴-자동화.md`](06_루틴-자동화.md) | **자동 실행 예약.** 내 컴퓨터가 꺼져 있어도 클라우드에서 정해진 시간에 AI가 알아서 작업(야간 코드 검토·주간 문서 점검 등) — Pro 요금제 이상·GitHub 저장소 필요, 회사에서는 승인 후 |
 | [`terminal-setup.md`](terminal-setup.md) | **설치 항목이 아닌 독립 문서.** Claude Code가 읽고 Windows PC를 읽기 전용으로 진단한 뒤, 터미널 구성(psmux·yazi·zoxide·eza·lazygit·Windows Terminal)을 항목마다 승인받아 설치한다. 소개: [터미널 페이지](pages/terminal.ko.html) |
 | [`herdr-setup.md`](herdr-setup.md) | **설치 항목이 아닌 독립 문서이자, 권장 구성이 아닌 선택지.** Claude Code가 읽고 Windows PC를 읽기 전용으로 진단한 뒤, herdr(어느 Claude 세션이 일하는 중인지·내 응답을 기다리는지·끝났는지 사이드바에 보여 주는 터미널 멀티플렉서)를 항목마다 승인받아 설치한다 — 무서명 실행 파일 고지, 선택 사항인 Claude Code 연동, 제거 절차 포함. 소개: [터미널 페이지](pages/terminal.ko.html#alt-herdr) |
+| [`herdr-korean.md`](herdr-korean.md) | **설치 항목이 아닌 사람용 참고 문서.** herdr를 한국어 입력기로 쓸 때의 화면·키 추천 구성(테마·사이드바 폭·칸 경계·바로 이동 키·prefix 영문 전환)과 알려진 문제·글꼴 안내. 적용은 `herdr-setup.md`의 선택 단계 H8이 한다 |
 | [`index.html`](index.html) | **사람용 안내 페이지**(GitHub Pages 랜딩) — [웹에서 보기](https://eleninjaytech.github.io/claude/) |
 | [`pages/`](pages/) | 나머지 사람용 페이지 — [소개 영상](pages/intro.html) · [설치 시연](pages/demo.html) · [설치 옵션 사전](pages/options.html) · [설치 옵션 학습 코스](pages/learn.html) · [스킬 카탈로그](pages/skills.html) · [터미널 소개](pages/terminal.html) |
 | [`skills/`](skills/) | 03 문서가 설치하는 스킬 실물(기능 문서·refactor·kr-ui-guide 등) — 설치할 때 Claude가 여기서 알아서 복사 |

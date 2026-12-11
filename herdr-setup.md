@@ -1,7 +1,7 @@
 # herdr 설치 — Claude Code가 읽고 진행하는 문서
 
-> 기준일 **2026-12-09** · herdr TUI **v0.9.5**(안정판) · Windows 11 + Windows Terminal + PowerShell 7 · PC 1대에서 설치·연동·복구·제거를 실측했다(Claude Code 2.1.337).
-> **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다. 권장 구성이 아니라 선택지다** — 단디는 세션 유지에 agent view를 먼저 권하고(01 §D), 멀티플렉서의 기본은 psmux(`terminal-setup.md`)다. herdr는 여러 Claude 세션 중 누가 응답을 기다리는지 한눈에 봐야 할 때 psmux 자리에 대신 쓴다. 소개는 사람용 페이지 `pages/terminal.html#alt-herdr`(한국어 `pages/terminal.ko.html#alt-herdr`), 사용법 해설은 [herdr Windows 가이드](https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g)(사람용 보조 문서 — 열리지 않으면 이 문서와 공식 문서를 따른다).
+> 기준일 **2026-12-09** · herdr TUI **v0.9.5**(안정판) · Windows 11 + Windows Terminal + PowerShell 7 · PC 1대에서 설치·연동·복구·제거를 실측했다(Claude Code 2.1.337). H8(한국어 화면 구성)은 2026-12-11 공식 설정 문서(0.9.5)와 대조만 했다(실기 미확인).
+> **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다. 권장 구성이 아니라 선택지다** — 단디는 세션 유지에 agent view를 먼저 권하고(01 §D), 멀티플렉서의 기본은 psmux(`terminal-setup.md`)다. herdr는 여러 Claude 세션 중 누가 응답을 기다리는지 한눈에 봐야 할 때 psmux 자리에 대신 쓴다. 소개는 사람용 페이지 `pages/terminal.html#alt-herdr`(한국어 `pages/terminal.ko.html#alt-herdr`), 사용법 해설은 [herdr Windows 가이드](https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g)(사람용 보조 문서 — 열리지 않으면 이 문서와 공식 문서를 따른다). 한국어 입력기 사용자를 위한 화면·키 추천 구성과 알려진 문제는 사람용 안내서 [herdr 한국어 환경 안내](https://github.com/EleninJayTech/claude/blob/main/herdr-korean.md)(raw `https://raw.githubusercontent.com/EleninJayTech/claude/main/herdr-korean.md`)가 설명하고, 적용은 H8이 한다.
 > 호출: `https://raw.githubusercontent.com/EleninJayTech/claude/main/herdr-setup.md` 를 읽고 "이 PC에 herdr를 설치해 줘"라고 요청한다. 본문은 **프로젝트 밖 임시 폴더에 바이트 그대로** 받는다(`curl`/`Invoke-WebRequest` — WebFetch는 요약 도구라 쓰지 않는다).
 > 대상은 herdr TUI(`herdr` 명령)다. Herdr Desktop App(`herdr-core`·`hc` 명령)은 별개 프로그램이고 이 문서가 다루지 않는다.
 
@@ -9,7 +9,7 @@
 
 1. **순서**: 진단(읽기 전용) → 판정표 보고 → 항목별 승인 → 적용 → 검증 → 보고. 판정표 보고 전에 아무것도 바꾸지 않는다.
 2. **읽기 전용 점검 명령만 승인 없이 실행한다.** 설치·설정 변경·파일 수정은 항목마다 사용자에게 한 번 묻고 승인된 것만 한다. 일괄 승인("다 해줘")이 와도 아래 **승인 게이트**(§2)는 항목마다 따로 묻는다.
-3. **파일 전체를 덮어쓰지 않는다.** `~/.claude/settings.json`과 `%APPDATA%\herdr\config.toml`은 **고치기 전에 백업**(접미사 `.bak-herdr`)하고, 필요한 키만 합친다.
+3. **파일 전체를 덮어쓰지 않는다.** `~/.claude/settings.json`과 `%APPDATA%\herdr\config.toml`은 **고치기 전에 백업**(접미사 `.bak-herdr` — H8만 `.bak-herdr-ko`)하고, 필요한 키만 합친다.
 4. 설치·설정 명령은 **원문 그대로** 쓴다. 문서에 없는 명령으로 바꾸지 않는다. 막히면 §6으로 가고, 거기에도 없으면 멈추고 사용자에게 알린다.
 5. 각 단계의 **완료 조건**을 실행해 출력을 증거로 보고한다. 기대 출력이 아니면 다음 단계로 가지 않는다.
 6. **시크릿은 읽지 않는다**(`.env`·키·인증서). 이 문서의 어떤 단계도 필요로 하지 않는다.
@@ -48,8 +48,9 @@ Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-appli
 | psmux | 없음 / 있음 — 있으면 §5 「psmux」 행을 사용자에게 먼저 알린다 |
 | 스마트 앱 컨트롤 | 값 `1`(켜짐)이면 **설치하지 않고 멈춘다**(서명 없는 `herdr.exe`가 막힌다). `0`(꺼짐)·`2`(평가 모드)·값 없음이면 진행 |
 | 기존 `config.toml` | 있음 / 없음 |
+| 한국어 입력기 | 사용 / 안 씀 — 사용자에게 묻는다. 「사용」이면 H8을 제시한다 |
 
-판정표를 보고하고, 진행할 단계를 **사용자가 고르게** 한다(H1~H7 중 기본은 H1~H4·H7, H5·H6은 선택).
+판정표를 보고하고, 진행할 단계를 **사용자가 고르게** 한다(H1~H8 중 기본은 H1~H4·H7, H5·H6·H8은 선택. 판정표에 「한국어 입력기 사용」이 보이면 H8을 안내서 링크와 함께 제시한다).
 
 ## 2. 승인 게이트 — 항목마다 따로 묻는다
 
@@ -199,6 +200,51 @@ foreach ($ev in @($a.hooks.PSObject.Properties.Name) + @($b.hooks.PSObject.Prope
 
 - 완료 조건: 세 키 모두 `True`. H5를 하지 않았으면 `hooks` 변화 0, 했으면 `hooks.SessionStart changed` 한 줄뿐.
 
+### H8. (선택) 한국어 화면 구성 — 테마·사이드바·칸 경계·바로 이동 키
+
+- 조건: 사용자가 고른 경우 · H4 완료(`config.toml` 있음). 고르기 전에 사람용 안내서 링크(헤더)를 보인다 — 무엇이 왜 바뀌는지는 그 안내서가 설명한다. H4에 이미 있는 `switch_ascii_input_source_in_prefix`·`host_cursor`·`status_indicators`는 여기서 다시 넣지 않는다.
+- 명령 ① 키 대조(읽기 전용):
+
+```powershell
+herdr --version
+$d = herdr --default-config
+foreach ($k in 'sidebar_width','pane_borders','focus_pane_left','focus_pane_down','focus_pane_up','focus_pane_right','sidebar_bg','active_row_bg','selection_bg') { "$k " + [bool]($d | Select-String -SimpleMatch $k) }
+```
+
+  - `herdr 0.9.5`가 아니거나 `False`가 나온 키는 **넣지 않고** 사용자에게 보고한다(2026-12-11 공식 레퍼런스 0.9.5에는 모두 있다 — 사용자가 그래도 원하면 그 키만 넣는다). 키를 추측해 만들지 않는다.
+- 명령 ② 백업(게이트 아님 — H4와 같은 파일):
+
+```powershell
+if (-not (Test-Path "$env:APPDATA\herdr\config.toml.bak-herdr-ko")) { Copy-Item "$env:APPDATA\herdr\config.toml" "$env:APPDATA\herdr\config.toml.bak-herdr-ko" }
+```
+
+  넣을 값(**이 블록이 정본이다**):
+
+```toml
+[theme]
+name = "tokyo-night"
+
+[theme.custom]
+sidebar_bg = "#16161e"
+active_row_bg = "#24283b"
+selection_bg = "#364a82"
+
+[ui]
+sidebar_width = 28
+pane_borders = "always"
+
+[keys]
+focus_pane_left = ["prefix+h", "ctrl+alt+h"]
+focus_pane_down = ["prefix+j", "ctrl+alt+j"]
+focus_pane_up = ["prefix+k", "ctrl+alt+k"]
+focus_pane_right = ["prefix+l", "ctrl+alt+l"]
+```
+
+  - 병합 규칙은 H4와 같다(같은 절의 주석 줄 아래 · 같은 절·키 두 번 금지 · `[keys]`·`[ui]`는 H4가 넣은 절에 합친다). **사용자가 이미 다른 값을 넣어 둔 키는 바꾸지 않고 차이만 보고한다.**
+  - 각 줄의 뜻: 테마(취향 — 사용자가 바꿔도 된다) · 색 세 줄(사이드바 바탕·활성 행·Navigate 커서 행 — 취향) · 사이드바 폭 26→28(한글 2칸 폭) · 칸 경계 `always`(기본 `auto`는 나눈 칸에서만 — 원격 데스크톱) · 이동 키(원래 `prefix` 키 유지 + `ctrl+alt` 직접 키).
+- 완료 조건: `herdr server reload-config` 출력 오류 없음. 이어서 사용자에게 안내서 「적용한 뒤 확인할 것」 네 항목(한글 상태 prefix 이동 · `Ctrl+Alt+h/j/k/l` · 한글 이름 사이드바 · 원격 데스크톱 경계)을 해 보게 하고 결과를 그대로 보고한다 — **실기 미확인**(§8).
+- 되돌리기: `Copy-Item "$env:APPDATA\herdr\config.toml.bak-herdr-ko" "$env:APPDATA\herdr\config.toml" -Force` 뒤 `herdr server reload-config`. `Ctrl+Alt` 키만 문제면 각 배열에서 `"ctrl+alt+…"`만 지운다.
+
 ## 4. 설치 뒤
 
 쓰는 법은 사람용 페이지와 보조 문서가 맡는다: `https://eleninjaytech.github.io/claude/pages/terminal.ko.html#alt-herdr`(영어 `terminal.html#alt-herdr`) · [herdr Windows 가이드](https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g)(단축키 치트시트·설정·레시피·제거). 첫 시도는 프로젝트 폴더에서 `herdr` → 칸에서 `claude`.
@@ -268,6 +314,12 @@ herdr pane wait-output $p2 --regex "passed|failed" --timeout 120000
 | 래퍼로 띄운 Claude가 감지 안 됨 | 프로세스 이름이 다름 | 래퍼 실행 시 `HERDR_AGENT=claude` |
 | `claude` 시작이 매번 10초 | SessionStart 훅 timeout(이슈 #3111) | 실측(PC 1대)에선 약 5초. 재발하면 H5를 되돌리고 보고 |
 | 새 환경 변수·CLI가 칸에서 안 보임 | 칸은 서버가 시작될 때의 환경을 물려받는다(2차 자료) | 서버 재시작(§2 게이트) |
+| 한글 조합 중 다른 칸을 클릭하면 글자가 그 칸에 들어감 | 알려진 문제 #5917(2026-12-11 미해결) | 조합을 끝낸 뒤(스페이스·Enter) 칸을 옮긴다 |
+| `Ctrl+Alt+h/j/k/l`이 안 먹음(H8) | Windows Terminal·OS가 그 조합을 먼저 가져감 | Windows Terminal 쪽 키를 풀거나 H8 배열에서 `"ctrl+alt+…"`를 지우고 prefix 키를 쓴다 |
+| 한글 이름이 사이드바에서 잘림·밀림 | 한글은 2칸 폭 | `ui.sidebar_width`를 올린다(상한 `ui.sidebar_max_width`, 기본 36) |
+| 관리자가 아닌 계정에서 서버가 안 뜸 | 알려진 문제 #6087(미해결) | 멈추고 보고한다. 관리자 실행 같은 우회를 권하지 않는다 |
+| Claude 칸에서 이미지 `Ctrl+V`가 안 됨 | 알려진 문제 #5975(미해결) | 이미지를 파일로 저장해 경로를 붙인다 |
+| herdr를 닫은 뒤 PowerShell 프롬프트에 마우스 입력이 글자로 찍힘 | 알려진 문제 #6330(미해결) | 그 탭을 닫고 새 탭을 연다 |
 | 원인 불명 | — | `HERDR_LOG=herdr=debug`로 실행 뒤 `%APPDATA%\herdr\herdr-server.log`·`herdr-client.log`(위치 실측) |
 
 ## 7. 되돌리기
@@ -294,7 +346,7 @@ $k.SetValue('Path', (($raw.Split(';') | Where-Object { $_ -and $_ -notlike '*\.h
 - `%APPDATA%\herdr`에는 세션 기록(`session.json`·`session-snapshots\`)과 로그가 있다. 남길 것이 있으면 4) 전에 옮긴다.
 - **설정**(H4): 이 문서로 처음 만든 `config.toml`은 4)에서 함께 지워진다. 원래 있던 파일이면 `.bak-herdr`로 되돌린다.
 - **스킬**(H6): `Remove-Item $HOME\.claude\skills\herdr -Recurse`.
-- **백업**: 확인이 끝나면 `settings.json.bak-herdr`·`config.toml.bak-herdr`를 사용자 승인 뒤 지운다. 임시 폴더 `$env:TEMP\herdr-install`도 지운다.
+- **백업**: 확인이 끝나면 `settings.json.bak-herdr`·`config.toml.bak-herdr`·`config.toml.bak-herdr-ko`를 사용자 승인 뒤 지운다. 임시 폴더 `$env:TEMP\herdr-install`도 지운다.
 - **Claude Code·Windows Terminal·psmux**: 이 문서는 지우지 않는다.
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
@@ -310,10 +362,13 @@ $k.SetValue('Path', (($raw.Split(';') | Where-Object { $_ -and $_ -notlike '*\.h
 - 에이전트 목록 priority 정렬의 TOML 키 이름
 - herdr 플러그인의 Windows 동작
 - 0.9.5 이후 릴리스의 변경 사항(2026-12-05 프리뷰 빌드는 있음, 안정판은 2026-10-14 이후 없음)
+- H8 한국어 화면 구성 전체 — 2026-12-11 공식 설정 레퍼런스(0.9.5)와 대조만 했다. 색·`Ctrl+Alt` 전달·한글 사이드바 폭·원격 데스크톱 경계는 실기 미확인
+- §6의 알려진 문제(#5917·#6087·#5975·#6330) 상태 — 2026-12-11 기준. 보고 전에 `gh issue view <번호> --repo herdrdev/herdr`로 다시 본다
 
 ## 9. 근거
 
 - herdr 공식 문서(0.9.3판): [Install](https://herdr.dev/tui/docs/0.9.3/install/) · [Windows support](https://herdr.dev/tui/docs/0.9.3/windows-beta/) · [Agents](https://herdr.dev/tui/docs/0.9.3/agents/) · [Session state](https://herdr.dev/tui/docs/0.9.3/session-state/) · [Configuration](https://herdr.dev/tui/docs/0.9.3/configuration/) · [Config reference](https://herdr.dev/tui/docs/0.9.3/config-reference/) · [CLI reference](https://herdr.dev/tui/docs/0.9.3/cli-reference/) · [Integrations](https://herdr.dev/tui/docs/0.9.3/integrations/) · [Troubleshooting](https://herdr.dev/tui/docs/0.9.3/troubleshooting/)
+- herdr 공식 문서(0.9.5, H8 대조 2026-12-11): [Configuration](https://herdr.dev/tui/docs/configuration/) · [Config reference](https://herdr.dev/tui/docs/config-reference/) · 이슈 [#5917](https://github.com/herdrdev/herdr/issues/5917) · [#6087](https://github.com/herdrdev/herdr/issues/6087) · [#5975](https://github.com/herdrdev/herdr/issues/5975) · [#6330](https://github.com/herdrdev/herdr/issues/6330) · 사람용 안내서 `herdr-korean.md`
 - herdr 저장소: [GitHub](https://github.com/herdrdev/herdr) · [CHANGELOG](https://github.com/herdrdev/herdr/blob/master/CHANGELOG.md) · [이슈 #5253](https://github.com/herdrdev/herdr/issues/5253) · [이슈 #3111](https://github.com/herdrdev/herdr/issues/3111) · [토론 #3228](https://github.com/herdrdev/herdr/discussions/3228) · [토론 #862](https://github.com/herdrdev/herdr/discussions/862) · 매니페스트 `https://herdr.dev/latest.json` · 설치 스크립트 `https://herdr.dev/install.ps1`
 - Claude Code 공식 문서: [Interactive mode](https://code.claude.com/docs/en/interactive-mode) · [Hooks](https://code.claude.com/docs/en/hooks) · [Agent view](https://code.claude.com/docs/en/agent-view)
 - 이 PC 1대 실측: 2026-12-09, herdr 0.9.5, Claude Code 2.1.337, Windows 11 · Windows Terminal · PowerShell 7.6 — 사전 검증·설치·상태 표시·창 닫기 유지·메모리(서버+화면 약 43MB)·session-board/agent-guard·연동·서버 재시작 복구·연동 제거(바이트 원복)·본체 제거
