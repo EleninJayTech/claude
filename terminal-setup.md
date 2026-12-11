@@ -8,7 +8,7 @@
 
 1. **순서**: 진단(읽기 전용) → 판정표 보고 → 항목별 승인 → 적용 → 검증 → 보고. 판정표 보고 전에 아무것도 바꾸지 않는다.
 2. **읽기 전용 점검 명령만 승인 없이 실행한다.** 설치·설정 변경·파일 수정은 항목마다 사용자에게 한 번 묻고 승인된 것만 한다. 일괄 승인("다 해줘")이 와도 아래 **승인 게이트**(§2)는 항목마다 따로 묻는다.
-3. **파일 전체를 덮어쓰지 않는다.** `settings.json`(Claude Code·Windows Terminal 둘 다)과 `$PROFILE`·`~/.tmux.conf`는 **고치기 전에 백업**하고, 기존 내용이 있으면 **필요한 키·블록만 합친다.** JSON은 엄격해서 주석과 끝 쉼표가 있으면 오류가 난다.
+3. **파일 전체를 덮어쓰지 않는다.** `settings.json`(Claude Code·Windows Terminal 둘 다)과 `$PROFILE`·`~/.tmux.conf`는 **고치기 전에 백업**하고, 기존 내용이 있으면 **필요한 키·블록만 합친다.** JSON은 엄격해서 주석과 끝 쉼표가 있으면 오류가 난다. `.bak-ccguide` 백업이 이미 있으면 **덮어쓰지 않는다**(처음 상태를 지킨다). 있으면 그대로 두고 보고에 적는다.
 4. 설치·설정 명령과 설정 조각은 **원문 그대로** 쓴다. 문서에 없는 명령으로 바꾸지 않는다. 막히면 §6으로 가고, 거기에도 없으면 멈추고 사용자에게 알린다.
 5. 각 단계의 **완료 조건**을 실행해 출력을 증거로 보고한다. 기대 출력이 아니면 다음 단계로 가지 않는다.
 6. **시크릿은 읽지 않는다**(`.env`·키·인증서). 이 문서의 어떤 단계도 필요로 하지 않는다.
@@ -101,10 +101,11 @@ Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-appli
 ### S1. 단디 상태 확인과 settings 백업 (단디 적용 PC)
 
 ```powershell
-Copy-Item $HOME\.claude\settings.json $HOME\.claude\settings.json.bak-ccguide
+if (-not (Test-Path $HOME\.claude\settings.json.bak-ccguide)) { Copy-Item $HOME\.claude\settings.json $HOME\.claude\settings.json.bak-ccguide }
 ```
 
 - 완료 조건: `Test-Path $HOME\.claude\settings.json.bak-ccguide` 가 `True`.
+- 백업이 이미 있었으면 `(Get-Item $HOME\.claude\settings.json.bak-ccguide).LastWriteTime`이 이번 작업 이전인지 사용자에게 알린다.
 - 세션 안에서 `/dropin-check`(읽기 전용)로 최신 상태를 본다. 차이가 나오면 이 문서를 진행하기 전에 `/dropin-apply`를 먼저 권한다.
 - 백업은 S14의 대조와 되돌리기에 쓴다. 단디 PC가 아니어도 `settings.json`을 고칠 예정이면 같은 백업을 만든다(파일이 없으면 건너뛴다).
 
@@ -264,7 +265,7 @@ psmux kill-session -t smoke
 
 ### S6. `~/.tmux.conf` 만들기
 
-psmux는 `~/.psmux.conf`, `~/.psmuxrc`, `~/.tmux.conf`, `~/.config/psmux/psmux.conf` 순으로 처음 찾은 파일 하나를 읽는다. macOS와 같은 파일을 쓰려고 `~/.tmux.conf`에 둔다. 파일이 이미 있으면 백업(`Copy-Item $HOME\.tmux.conf $HOME\.tmux.conf.bak-ccguide`) 후 **아래 줄만 합친다.** 없으면 이 내용으로 만든다.
+psmux는 `~/.psmux.conf`, `~/.psmuxrc`, `~/.tmux.conf`, `~/.config/psmux/psmux.conf` 순으로 처음 찾은 파일 하나를 읽는다. macOS와 같은 파일을 쓰려고 `~/.tmux.conf`에 둔다. 파일이 이미 있으면 백업(`if (-not (Test-Path $HOME\.tmux.conf.bak-ccguide)) { Copy-Item $HOME\.tmux.conf $HOME\.tmux.conf.bak-ccguide }`) 후 **아래 줄만 합친다.** 없으면 이 내용으로 만든다.
 
 ```
 # prefix는 기본값 Ctrl+b 유지 (macOS와 동일)
@@ -312,7 +313,7 @@ win-setup(03 §17)이 깔려 있으면 Claude 세션에서 `/win-setup 진단만
 
 ```powershell
 if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Force $PROFILE | Out-Null }
-else { Copy-Item $PROFILE "$PROFILE.bak-ccguide" }
+else { if (-not (Test-Path "$PROFILE.bak-ccguide")) { Copy-Item $PROFILE "$PROFILE.bak-ccguide" } }
 notepad $PROFILE
 ```
 
@@ -394,7 +395,7 @@ $dst = "$env:LOCALAPPDATA\Programs\cli"
 
 ```powershell
 $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
-Copy-Item "$wt\settings.json" "$wt\settings.json.bak-ccguide"
+if (-not (Test-Path "$wt\settings.json.bak-ccguide")) { Copy-Item "$wt\settings.json" "$wt\settings.json.bak-ccguide" }
 ```
 
 ```json
@@ -985,7 +986,10 @@ $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalS
 Copy-Item "$wt\settings.json.bak-ccguide" "$wt\settings.json" -Force
 
 # PowerShell 프로필과 psmux 설정 (이 문서로 처음 만든 경우만 — 백업이 있으면 백업을 되돌린다)
-Remove-Item $PROFILE, "$HOME\.tmux.conf"
+foreach ($f in $PROFILE, "$HOME\.tmux.conf") {
+  if (Test-Path "$f.bak-ccguide") { Copy-Item "$f.bak-ccguide" $f -Force }
+  elseif (Test-Path $f) { Remove-Item $f }   # 이 문서로 처음 만든 파일만
+}
 
 # winget으로 설치한 도구
 winget uninstall --id marlocarlo.psmux -e
