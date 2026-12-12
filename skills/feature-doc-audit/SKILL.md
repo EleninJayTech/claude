@@ -28,6 +28,7 @@ allowed-tools: Bash(python *) Bash(python3 *) Bash(git rev-parse *) Bash(git rev
 | 인벤토리 불일치 | 00_inventory.md 에 있는데 파일이 없음 / 파일이 있는데 인벤토리에 없음 |
 | 깨진 코드 참조 | "코드 참조" 절의 `경로:라인` 중 파일이 없는 것 |
 | 테스트 인덱스 누락 | 문서의 TC-id 가 03_test_index.md 에 없거나 그 반대 |
+| 부분 인덱스(`tc_index_partial`) | 인덱스에 TC 가 없거나 문서 TC 의 절반 미만이면 true — 실행 순서표 같은 부분 목록으로 보고 누락은 경고가 아닌 정보로 낮춘다(`tc_not_in_index` 비움, 개수는 `tc_not_in_index_count`) |
 | 앱 버전 불일치 | 문서 `app_version` 이 VERSION.md 의 app_version 과 다름 |
 
 ## 보고 형식

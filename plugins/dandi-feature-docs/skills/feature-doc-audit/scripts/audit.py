@@ -31,6 +31,57 @@ def section(body, title):
     m = re.search(r"^## " + re.escape(title) + r"\s*$(.*?)(?=^## |\Z)", body, re.S | re.M)
     return m.group(1) if m else ""
 
+def norm_version(v):
+    """`1.1.36 (132)`·`1.1.26+104`·산문 속 첫 버전 → (`X.Y.Z`, 빌드 또는 None). 못 찾으면 None."""
+    m = re.search(r"(\d+\.\d+\.\d+)\s*(?:\+|\()\s*(\d+)", v)
+    if m:
+        return m.group(1), m.group(2)
+    m = re.search(r"\d+\.\d+\.\d+", v)
+    return (m.group(0), None) if m else None
+
+def version_differs(doc, cur):
+    a, b = norm_version(doc), norm_version(cur)
+    if not a or not b:
+        return False  # 정규화 실패면 판정하지 않는다
+    if a[1] is None or b[1] is None:
+        return a[0] != b[0]  # 한쪽에 빌드 번호가 없으면 X.Y.Z만 비교
+    return a != b
+
+SRC_EXT = {"dart", "py", "js", "ts", "kt", "java", "swift", "cs", "cpp", "h", "md", "json",
+           "yaml", "yml", "arb", "xml", "html", "css"}
+SKIP_DIRS = {".git", "build", "node_modules", ".dart_tool"}
+
+def ref_kind(r):
+    """코드 참조 토큰 분류 — path(경로로 확인) · bare(파일 이름만) · skip(라우트·약식·심볼)."""
+    if r.startswith("/") or any(t in r for t in ("{", "*", "...", "…")):
+        return "skip"
+    if "/" in r or "\\" in r:
+        return "path"
+    ext = r.rsplit(".", 1)[-1].lower() if "." in r else ""
+    if ext in SRC_EXT:
+        return "bare"
+    if r[:1].isupper() or r.startswith("_"):
+        return "skip"  # `Name.member` 꼴 심볼
+    return "path"
+
+_names = None
+def repo_file_names():
+    global _names
+    if _names is None:
+        _names = set()
+        for root, dirs, files in os.walk("."):
+            dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+            _names.update(files)
+    return _names
+
+def ref_missing(r):
+    kind = ref_kind(r)
+    if kind == "skip":
+        return False
+    if kind == "bare":
+        return r not in repo_file_names()
+    return not os.path.exists(r)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--threshold", type=int, default=5)
@@ -68,7 +119,7 @@ def main():
         behind, changed_refs = None, []
         refs = re.findall(r"`([^`:\s]+(?:\.[A-Za-z0-9]+)?)(?::\d+)?`", section(body, "코드 참조"))
         refs = [r for r in refs if "/" in r or "\\" in r or "." in r]
-        missing = [r for r in refs if not os.path.exists(r)]
+        missing = [r for r in refs if ref_missing(r)]
         if vc and head:
             cnt = git("rev-list", "--count", f"{vc}..HEAD")
             behind = int(cnt) if cnt.isdigit() else None
@@ -89,9 +140,12 @@ def main():
         for tc in tcs - idx_tcs:
             tc_missing_in_index.append(tc)
         av = ver.get("app_version", "")
-        if av and rec["app_version"] and rec["app_version"] not in av:
+        if av and rec["app_version"] and version_differs(rec["app_version"], av):
             appver_mismatch.append({"id": fid, "doc": rec["app_version"], "set": av})
 
+    # 인덱스에 TC가 없거나 문서 TC의 절반 미만이면 전수 목록이 아니라 부분 목록(실행 순서표 등)으로 본다
+    tc_index_partial = not idx_tcs or len(idx_tcs) < len(doc_tcs) / 2
+    tc_not_in_index = sorted(set(tc_missing_in_index))
     out = {
         "head": head, "docs_version": ver.get("docs_version", ""), "set_repo_commit": ver.get("repo_commit", ""),
         "threshold": args.threshold, "total": len(docs),
@@ -100,7 +154,10 @@ def main():
         "pending": pending, "broken_refs": broken,
         "inventory_without_file": sorted(inv_ids - file_ids),
         "file_without_inventory": sorted(file_ids - inv_ids),
-        "tc_not_in_index": sorted(set(tc_missing_in_index)),
+        "tc_index_partial": tc_index_partial,
+        # 부분 인덱스면 누락은 경고가 아니라 정보 — 개수만 싣는다
+        "tc_not_in_index": [] if tc_index_partial else tc_not_in_index,
+        "tc_not_in_index_count": len(tc_not_in_index),
         "index_tc_without_doc": sorted(idx_tcs - doc_tcs),
         "app_version_mismatch": appver_mismatch,
     }
