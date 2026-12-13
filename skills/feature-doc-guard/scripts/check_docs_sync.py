@@ -74,7 +74,7 @@ def main():
     affected, unmapped = {}, []
     for p in src:
         hits = [fid for fid, paths in mapping.items()
-                if any(p == q or p.startswith(q.rstrip("/") + "/") or q.endswith(p) for q in paths)]
+                if any(p == q or p.startswith(q.rstrip("/") + "/") or q.endswith("/" + p) for q in paths)]
         if hits:
             for fid in hits:
                 affected.setdefault(fid, []).append(p)
