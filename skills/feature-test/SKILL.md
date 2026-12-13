@@ -10,6 +10,8 @@ allowed-tools: Bash(git status *) Bash(git log *) Bash(git diff *) Bash(git rev-
 `docs/features/03_test_index.md` 가 없으면 "먼저 `/feature-docs init` 을 실행하라" 고
 안내하고 중단한다. 프로젝트 정보(URL, 실행 명령, 계정 위치, 기기, 테스트 스크립트 경로)는
 `docs/features/PROJECT.md` 에서 읽는다. 없는 항목만 사용자에게 묻는다.
+계정 값은 `.env` 등 시크릿 파일에서 읽지 않는다. 로그인이 필요하면 사용자에게 로그인해 달라고
+요청하거나(browser-check의 storage state) 환경변수로 받는다.
 
 ## 실행 전 확인
 

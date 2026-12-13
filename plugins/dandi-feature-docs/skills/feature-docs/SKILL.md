@@ -41,12 +41,14 @@ CLAUDE.md 규칙을 추가할 때는 `${CLAUDE_SKILL_DIR}/references/template.md
    build.gradle(.kts)(versionName/versionCode), Info.plist·project.pbxproj
    (MARKETING_VERSION/CURRENT_PROJECT_VERSION), pubspec.yaml, pom.xml, Cargo.toml,
    pyproject.toml, setup.py, VERSION, CHANGELOG.md 최상단. 없으면 git tag 를 앱 버전으로 쓴다.
-5. **실행·접속** — 웹 URL 은 .env*, application*.yml/properties, vite/webpack/next 설정,
+5. **실행·접속** — 웹 URL 은 .env.example, application*.yml/properties, vite/webpack/next 설정,
    docker-compose, README 에서 찾고 로컬 실행 스크립트(dev/start/serve)도 기록한다.
+   실제 `.env*`·키·인증서 파일은 읽지 않는다. 찾지 못한 값은 마지막에 한 번 묻는다.
    앱은 `adb devices`, `emulator -list-avds`, macOS `xcrun simctl list devices`,
    `flutter devices` 로 기기를 확인하고, 없으면 켜 달라고 요청한다.
 6. **테스트 계정** — .env.example, README, seed/fixture SQL, 테스트 코드에서 찾는다.
    비밀번호는 PROJECT.md 에 저장하지 않고 위치만 적는다 (예: ".env 의 TEST_USER_PW").
+   (값은 읽지 않고 사용자가 로그인 상태로 준비하거나 환경변수로 넘기게 한다)
 7. **도구** — 세션에 브라우저 도구(Playwright CLI·Desktop 내장 브라우저·Claude in Chrome)가 있는지 확인한다. 없으면 웹 화면 확인을
    [화면 미확인] 으로 진행하고 사용자에게 알린다. 앱은 화면 캡처와 UI 트리 덤프 수단을
    확인한다 (adb exec-out screencap / uiautomator dump, xcrun simctl io screenshot, Flutter 디버그 실행이면 세션에 연결된 Marionette 등).
