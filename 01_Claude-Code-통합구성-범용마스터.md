@@ -1,6 +1,6 @@
 # Claude Code 통합 구성 — 범용 마스터 (드롭인 적용)
 
-> **문서 버전: v1.128** · 최종 갱신: **2026-11-29** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
+> **문서 버전: v1.129** · 최종 갱신: **2026-12-14** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
 >
 > | 버전 | 날짜 | 변경 내용 |
 > | --- | --- | --- |
@@ -22,6 +22,7 @@
 > | v1.126 | 2026-11-23 | **최적화**: R20 적용 — v1.99~v1.111을 기존 병합 행에 흡수(축 요약·버전 행 15개, 규칙 불변) · §D-6·§D-7 본문 경위 정리 |
 > | v1.127 | 2026-11-29 | **공식 best-practices 대조(영상 검증)** — §E 서두 CLAUDE.md 내용 기준을 "코드로 알 수 없는 것만"으로 정정(아키텍처 서술 제외) · §D-2 팁에 강조 표현 과적용·강제는 hooks/deny · §D-6 재촉 문구와 effort·`be ambitious`(범위) · §G에 `Esc`·`/rewind`(Bash 변경 미복원)·인터뷰→SPEC→새 세션. 목표(R43): 1·5·4·8 |
 > | v1.128 | 2026-11-29 | **§D-2 `## 10.`에 보안검사 요청 시 조합 추천 한 문장**(ⓖ 산출물 — 배포 전 보안 점검을 요청받으면 결정적 검사는 차단, AI 리뷰는 권고 층으로 프로젝트에 맞는 조합을 추천한다. 기준은 04 푸터, 설치 항목·화면 선택지는 그대로) · R64. **목표(R43)**: 1 — 실행마다 결과가 다른 AI 리뷰를 차단 판정에 쓰지 않는다 · 8 — 보안 도구를 모르는 사람이 요청 한 번으로 구성 방향을 안내받는다 |
+> | v1.129 | 2026-12-14 | **§J 입력 단계(프롬프트에 붙여넣은 키) 한 줄** — deny·샌드박스·CI가 보지 않는 사람의 입력을 `UserPromptSubmit` 훅으로 처리 전 거부할 수 있다는 것과 그 한계(전사·`history.jsonl` 잔존·30초 타임아웃 통과→`onFailure: "block"`·자동 턴에도 실행), 붙여넣은 뒤 할 일(키 폐기·`claude purge`·`cleanupPeriodDays`) · §L 재검증 줄. 형식은 공식 hooks 문서로 위임(스크립트·패턴 목록 없음 — 훅 배포는 STR-005 재판단 조건). 목표 8: 사람이 붙여넣은 키는 deny·샌드박스·CI 어디에도 걸리지 않고 훅으로 막아도 로컬 기록엔 남는다는 것과 그 뒤 할 일을 셋업 시점에 알린다 |
 > ※ 갱신 시: 이 표에 한 줄 추가 + 하단 "문서 정보" 날짜 수정 + §L 재검증 체크리스트 수행.
 
 > **사용법**: 이 파일을 아무 프로젝트 루트(또는 `docs/`)에 넣고 Claude에게
@@ -581,6 +582,7 @@ CLAUDE.local.md
 - **파라미터 매칭**: deny/ask 규칙은 `Tool(param:value)` 형식으로 도구의 최상위 입력 파라미터도 매칭 가능(예: `Agent(model:opus)`, 샌드박스 우회 재시도에 프롬프트를 강제하는 `Bash(dangerouslyDisableSandbox:true)` ask). 최상위 스칼라 값만(중첩 불가)·규칙당 파라미터 1개이고, MCP 도구는 settings 규칙이 아니라 `--disallowedTools`로만 된다.
 - **최선**: 진짜 비밀번호·API 키·인증서를 **작업 레포에 두지 않기**(별도 vault·환경변수·`_secure_config` 등).
 - **차선**: 불가피하면 `.env` + deny + (macOS·Linux·WSL2면) 샌드박스 + `sandbox.credentials`. 단 완전 차단 아님을 인지(샌드박스 프록시는 기본적으로 TLS 내용을 검사하지 않음 — 넓은 도메인 allow는 유출 경로가 될 수 있음).
+- **입력 단계(프롬프트에 붙여넣은 키)**: deny·샌드박스는 파일·명령만 본다. 붙여넣은 키는 `UserPromptSubmit` 훅이 exit 2 또는 `decision: "block"`으로 처리 전에 거부할 수 있다(`suppressOriginalPrompt`로 차단 메시지에서 원문 제외 — 형식은 공식 hooks 문서 UserPromptSubmit 절). 단 **전사·`history.jsonl`엔 남고**(공식: 디스크에서 지키는 수단이 아니다), 기본 30초 타임아웃이면 통과하며(`onFailure: "block"`으로 바꾼다), 백그라운드 서브에이전트 보고·예약 작업(`/loop`) 턴에도 돈다. 붙여넣었으면 **키를 폐기·재발급**하고, 로컬 기록은 `claude purge`(프로젝트 단위)·`cleanupPeriodDays`(기본 30일)로 줄인다.
 - 글로벌 `CLAUDE.md #8`이 "cat .env 금지"를 행동 규칙으로 보완.
 - **웹 노출 — 운영 서버에 Claude 파일이 올라가는 경우** 🔴: 저장소 폴더가 **그대로** 운영(외부 공개) 서버의 웹 루트가 되면(폴더째 FTP·압축 업로드, 서버에서 `git pull`) 커밋한 `CLAUDE.md`·`AGENTS.md`·`.claude/`·`.mcp.json`·`docs/`(PROGRESS·DECISIONS·plans, 03 §15 ops-kit의 `docs/status/`)·드롭인 문서 사본이 URL로 읽힌다(대소문자를 가리지 않는 서버면 `/claude.md`로도). 검수·테스트 서버는 대상이 아니다 — 문제는 외부에 열린 운영 서버다. **신호(이 줄이 정본)**: Claude 파일이 놓이는 폴더(보통 저장소 루트)에 웹 진입 파일(`index.php`·`index.html`·`index.jsp`·`default.aspx` 등)이나 웹 서버 설정(`.htaccess`·`web.config`)이 있다 — 빌드 산출물(`dist/`·`build/`)이나 하위 공개 폴더(`public/`·`webroot/`)만 서빙하는 구조면 신호가 아니다. **대응은 셋 중 하나**(설정 변경은 사용자·배포 담당자 결정 — 이 문서는 서버 설정을 만들지 않는다): ⓐ 운영 배포에서 제외(업로드 목록·배포 스크립트의 제외 목록, `git archive`로 묶으면 `.gitattributes`의 `export-ignore`) ⓑ 운영 웹 서버에서 그 경로 접근 차단(방법은 그 서버의 공식 문서) ⓒ 커밋하지 않고 로컬 전용(`.git/info/exclude` — 팀 공유를 포기한다). **확인**: 운영 배포 뒤 `curl -s -o /dev/null -w "%{http_code}" https://<운영 도메인>/CLAUDE.md`(Windows PowerShell은 `curl.exe`)가 `404`·`403`이면 통과 — `200`이면 받은 내용이 그 파일인지 본다(없는 경로에도 첫 화면을 돌려주는 사이트가 있다). `/claude.md`·`/.claude/settings.json`·`/docs/PROGRESS.md`도 같은 방법으로 본다. 이미 열려 있었으면 그 파일에 적힌 내부 정보(경로·계정 이름·결정 기록)를 점검하고 시크릿이 있었으면 교체한다.
 
@@ -646,6 +648,7 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 - **§G 세션 분리 축** — `claude -c`(그 폴더의 가장 최근 대화)·`-n`/`/rename`(세션 이름)·`--resume <이름>`·`--worktree`(worktree 위치·분기·정리) 동작 · `--worktree`의 브랜치 이름(`worktree-<이름>`)·이름 재사용·`EnterWorktree` `path`의 `.claude/worktrees/` 밖 승인(§F-1 고유번호 규칙의 전제)(공식 sessions·worktrees, 2026-09-13 확인 · 고유번호 전제는 2026-10-26 확인). 같은 폴더 동시 세션에 대한 **공식 경고는 없다**(같은 날 확인) — 생기면 §G 줄의 근거를 그쪽으로 바꾼다.
 - **§K 크레딧 잔액 오류 행** — Max·Ultra·Team API 크레딧의 대상(Claude Code 제외)·`Credit balance too low` 문구·인증 우선순위(`-p`는 `ANTHROPIC_API_KEY`를 항상 쓰고 대화형은 1회 승인)가 유지되는지(platform `api-credits-for-subscribers`·code.claude.com `authentication`, 2026-10-18 확인).
 - ✅(2026-11-22 종결) `~/.claude/`는 `blockReadsOutsideWorkingDirectories`의 통째 예외가 아니다 — 스킬·플러그인·rules·에이전트·커맨드·`CLAUDE.md`만 읽힌다(settings-reference). 글로벌 기록(`~/.claude/CLAUDE.md`) 읽기는 유지되고 `projects/` 열거는 막힌다(§J-1 반영). 🟡 `.claude/worktrees/` 안 세션이 본체 `CLAUDE.md`를 함께 로드하는지 — 일반 규칙(작업 디렉터리와 그 위 전부)으로는 로드되나 CLI 세션에 대한 명문은 없다(예외 명시는 서브에이전트 워크트리·데스크톱뿐).
+- **§J 입력 단계** — `UserPromptSubmit` 차단 방식(exit 2·`decision: "block"`)·`suppressOriginalPrompt`·디스크 잔존 문구("isn't a way to keep a secret off disk")·기본 타임아웃(30초)과 통과 동작·자동 턴 실행 목록·`claude purge` 범위·`cleanupPeriodDays` 기본값이 유지되는지, 입력 단계 시크릿 감지가 내장되거나 공식 예시가 생겼는지(공식 hooks·claude-directory, 2026-12-14 확인).
 - **§J 웹 노출의 Claude 파일 목록** — Claude Code가 프로젝트에 두는 파일(`CLAUDE.md`·`CLAUDE.local.md`·`.claude/`·`.mcp.json`·`AGENTS.md`)이 공식 memory·settings 문서와 맞는지(새 프로젝트 파일이 생기면 §J 목록에 더한다).
 - 🟡(2026-11-22 인계) §D-6 `ultrathink` 승격 대상에 Fable 5.2가 드는지.
 - **best-practices 습관 축**(2026-11-29 확인) — "What you can stop doing" 표(강조·재촉 문구·아키텍처 서술)·`be ambitious`·인터뷰 예시·`Esc` 두 번(빈 입력창 조건)·checkpointing의 Bash 미추적이 유지되는지(공식 best-practices·checkpointing·interactive-mode).
@@ -657,5 +660,5 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 ## 핵심 출처 🟢
 IDE 통합·`--add-dir`(ide-integrations·large-codebases) / permissions·deny 한계 / hooks / skills / memory·auto-memory — 모두 `code.claude.com/docs` 및 `docs.anthropic.com`.
 
-**문서 정보** — 통합 마스터(범용) **v1.128**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
-최종 갱신: 2026-11-29 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
+**문서 정보** — 통합 마스터(범용) **v1.129**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
+최종 갱신: 2026-12-14 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
