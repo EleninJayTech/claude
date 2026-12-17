@@ -1407,6 +1407,11 @@ details.sect>summary h2{margin:0}
   <div class="opt">
     <div class="opt-head"><span class="id">&sect;4</span><span class="name">Definition record: <code>docs/ROUTINES.md</code></span><span class="badge b-on">pre-checked when you create a routine</span></div>
     <p class="lead">A routine&rsquo;s configuration <b>lives only in your claude.ai account, never in the repository</b>. Move accounts, or have a teammate recreate it, and there is nothing to reproduce it from. So each one gets written down in the repository &mdash; including the connectors you kept and the network trust level, so a re-creation does not quietly fall back to the defaults.</p>
+    <details class="more"><summary>Details</summary>
+<dl>
+      <dt>Another file it changes</dt><dd>If it is not there yet, it adds one line, <code class="i">docs/ROUTINES.md merge=union</code>, to <code class="i">.gitattributes</code> &mdash; the record is only ever appended to, so when two PCs or teammates add to it at the same time git keeps both sides without a conflict. At the end you are told to commit <code class="i">.gitattributes</code> along with <code class="i">docs/ROUTINES.md</code></dd>
+    </dl>
+</details>
   </div>
 
   <div class="note tip">
@@ -1559,7 +1564,7 @@ details.sect>summary h2{margin:0}
 <a class="totop" href="#toc">&uarr; Contents</a>
 
 <footer>
-  Dandi &middot; Install options dictionary &middot; based on 00_통합-설치.md &middot; 2026-12-12<br>
+  Dandi &middot; Install options dictionary &middot; based on 00_통합-설치.md &middot; 2026-12-17<br>
   The source of truth for each item is its own document (01&ndash;06). This page exists so people can read and judge; it does not change the install procedure itself.<br>
   Repository: github.com/EleninJayTech/claude &middot;
   <a href="../index.html">Guide</a> &middot; <a href="intro.html">Intro</a> &middot; <a href="demo.html">Walkthrough</a> &middot; <a href="learn.html">Course</a> &middot; <a href="skills.html">Skill catalog</a> &middot; <a href="terminal.html">Terminal intro</a><br>
