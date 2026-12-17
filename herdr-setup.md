@@ -296,6 +296,7 @@ herdr pane wait-output $p2 --regex "passed|failed" --timeout 120000
 | 워크트리 번호 규칙(단디 §F-1) | `herdr worktree create`는 `NNN-` 번호를 붙이지 않는다(기본 위치 `~/.herdr/worktrees`) | 단디 저장소에서는 단디 방식으로 워크트리를 만들고 herdr에서는 그 폴더를 워크스페이스로 연다(`herdr workspace create --cwd <워크트리>`) |
 | win-setup(03 §17) | 겹침 없음 — herdr는 Windows Terminal·PATH 설정을 바꾸지 않는다(PATH에 항목 하나 추가만) | 처리 없음 |
 | herdr 플러그인 | 사용자 권한으로 임의 명령을 실행한다 · Windows는 미리보기 | 이 문서는 다루지 않는다 |
+| 서브 AI CLI(`agy`·`codex`) 통합 | herdr는 다른 에이전트 CLI도 사이드바에 보인다 | 이 문서는 Claude 통합(H5)만 한다. 서브 AI 통합은 `multi-ai-setup.md` M12가 맡는다 |
 | 통합 설치(00·`/dropin-apply`) | 이 문서는 기록(`dropin-applied`)을 남기지 않는다 | 독립 문서다 |
 
 ## 6. 막혔을 때
