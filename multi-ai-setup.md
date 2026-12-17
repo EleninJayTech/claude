@@ -1,7 +1,7 @@
 # 멀티 AI 워크플로 구성 — Claude Code가 읽고 진행하는 문서
 
-> 기준일 **2026-12-17** · 메인은 **Claude Code**, 서브는 다른 회사 AI의 터미널 CLI(Antigravity CLI `agy` · Codex CLI `codex` · 직접 지정) · PowerShell 7(`pwsh`) 스크립트 한 벌.
-> **실측 범위**: 원본 구성(서브 AI `agy`, 이 문서의 M2~M12에 해당)을 Windows 11 + PowerShell 7 PC에서 구성했고, 교차 리뷰는 `NO_DIFF`까지만 확인했다. 이 문서의 `sub-run.ps1`(제공자 분기·격리 작업 폴더)·`cross-review.ps1`은 로컬 에코 명령으로 배관을 확인했다. 실제 서브 AI 호출은 2026-12-17 `agy` 1.5.32로 공개 문서만 보내 `sub-run.ps1`의 24000자 초과 입력 읽기와 M18 `sub-explore.ps1`의 사본 탐색까지 확인했다. 교차 리뷰·설계 비평·테스트 분리·`sub-draft`의 실제 호출, `codex` 경로, macOS·Linux, M13~M15는 **실행 검증 전**이다(§8).
+> 기준일 **2026-12-18** · 메인은 **Claude Code**, 서브는 다른 회사 AI의 터미널 CLI(Antigravity CLI `agy` · Codex CLI `codex` · 직접 지정) · PowerShell 7(`pwsh`) 스크립트 한 벌.
+> **실측 범위**: 원본 구성(서브 AI `agy`, 이 문서의 M2~M12에 해당)을 Windows 11 + PowerShell 7 PC에서 구성했고, 교차 리뷰는 `NO_DIFF`까지만 확인했다. 이 문서의 `sub-run.ps1`(제공자 분기·격리 작업 폴더)·`cross-review.ps1`은 로컬 에코 명령으로 배관을 확인했다. 실제 서브 AI 호출은 2026-12-17 `agy` 1.5.32로 공개 문서만 보내 `sub-run.ps1`의 24000자 초과 입력 읽기와 M18 `sub-explore.ps1`의 사본 탐색까지 확인했고, 2026-12-18에는 같은 PC에서 예전 이름 구성의 M0 교체와 교차 리뷰(공개 문서 diff)·설계 비평·테스트 분리·대량 읽기·`sub-draft`의 실제 호출을 확인했다. `codex` 경로, macOS·Linux, M13~M15는 **실행 검증 전**이다(§8).
 > **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다.** 기록(`dropin-applied`)을 남기지 않고, 구성 상태는 `~/.claude/multi-ai/installed.json`이 갖는다.
 > 호출: `https://raw.githubusercontent.com/EleninJayTech/claude/main/multi-ai-setup.md` 를 읽고 "이 PC에 멀티 AI 구성을 진행해 줘"라고 요청한다. 본문은 **프로젝트 밖 임시 폴더에 바이트 그대로** 받는다(`curl`/`Invoke-WebRequest` — WebFetch는 요약 도구라 쓰지 않는다). 추가·재구성·제거도 같은 문서로 요청한다("멀티 AI 구성 추가해 줘" / "제거해 줘").
 
@@ -193,7 +193,8 @@ $runRoot = (New-Item -ItemType Directory -Force (Join-Path $root "run")).FullNam
 if ($WorkDir) {
   # 끝날 때 작업 폴더를 통째로 지우므로 run/ 아래가 아니면 받지 않는다
   if (-not (Test-Path $WorkDir -PathType Container)) { Fail "작업 폴더 없음: $WorkDir" 2 }
-  $work = (Resolve-Path $WorkDir).Path
+  # 끝의 구분자를 떼야 run/ 자체가 아래 검사를 통과하지 못한다
+  $work = (Resolve-Path $WorkDir).Path.TrimEnd('\', '/')
   if (-not $work.StartsWith($runRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { Fail "WorkDir 는 $runRoot 아래여야 한다: $work" 2 }
 } else {
   $work = Join-Path $runRoot ("{0}-{1}" -f (Get-Date -Format yyyyMMdd-HHmmss), $PID)
@@ -259,7 +260,8 @@ try {
 }
 if ($exit -eq 0) {
   if ($OutFile) {
-    Set-Content -Path $OutFile -Value $resp -Encoding utf8
+    New-Item -ItemType Directory -Force (Split-Path $OutFile) | Out-Null
+    Set-Content -LiteralPath $OutFile -Value $resp -Encoding utf8
     Write-Output ("SAVED {0} {1}" -f $OutFile, $resp.Length)
   } else { Write-Output $resp }
 }
@@ -325,18 +327,19 @@ $dir = Join-Path $top ".ai-review"
 New-Item -ItemType Directory -Force $dir | Out-Null
 $patch = Join-Path $dir "diff.patch"
 
-# 비밀정보가 들어가기 쉬운 파일은 diff 에서 뺀다
-$exclude = @(':(exclude)*.env', ':(exclude).env*', ':(exclude)*/.env*', ':(exclude)*.pem', ':(exclude)*.key',
-             ':(exclude)*.p12', ':(exclude)*.jks', ':(exclude)*.pfx', ':(exclude)*credentials*',
-             ':(exclude)*secret*', ':(exclude)*application-prod*')
+# 비밀정보가 들어가기 쉬운 파일은 diff 에서 뺀다(icase: Credentials.json 같은 대소문자 변형도)
+$exclude = @(':(exclude,icase)*.env', ':(exclude,icase).env*', ':(exclude,icase)*/.env*', ':(exclude,icase)*.pem', ':(exclude,icase)*.key',
+             ':(exclude,icase)*.p12', ':(exclude,icase)*.jks', ':(exclude,icase)*.pfx', ':(exclude,icase)*credentials*',
+             ':(exclude,icase)*secret*', ':(exclude,icase)*application-prod*')
 $diff = git diff "$Base...HEAD" -- . @exclude | Out-String
 if (-not $diff.Trim()) { Write-Output "NO_DIFF"; exit 0 }
 Set-Content -Path $patch -Value $diff -Encoding utf8
 
-$before = git status --porcelain --untracked-files=all | Out-String
+# 이미 수정된 파일의 내용이 또 바뀌는 것도 잡도록 git diff 를 함께 비교한다
+$before = $(git status --porcelain --untracked-files=all; git diff) | Out-String
 & (Join-Path $root "sub-run.ps1") -InstructionFile (Join-Path $root "prompts/review.md") -InputFile $patch
 $code = $LASTEXITCODE
-$after = git status --porcelain --untracked-files=all | Out-String
+$after = $(git status --porcelain --untracked-files=all; git diff) | Out-String
 if ($before -ne $after) { Write-Output "WARN_WORKTREE_CHANGED: 서브 AI 실행 중 작업 트리가 바뀌었다. git status 로 확인할 것." }
 exit $code
 ```
@@ -809,52 +812,57 @@ $cfgPath = Join-Path $root "config.json"
 if (Test-Path $cfgPath) { $v = (Get-Content -Raw -Encoding utf8 $cfgPath | ConvertFrom-Json).snapshotMaxMB; if ($v) { $maxMB = [double]$v } }
 
 # git 이 추적하는 파일만 담는다(추적되지 않는 파일은 비밀정보일 수 있다). 제외 목록은 cross-review.ps1 과 같다
-$exclude = @(':(exclude)*.env', ':(exclude).env*', ':(exclude)*/.env*', ':(exclude)*.pem', ':(exclude)*.key',
-             ':(exclude)*.p12', ':(exclude)*.jks', ':(exclude)*.pfx', ':(exclude)*credentials*',
-             ':(exclude)*secret*', ':(exclude)*application-prod*')
+$exclude = @(':(exclude,icase)*.env', ':(exclude,icase).env*', ':(exclude,icase)*/.env*', ':(exclude,icase)*.pem', ':(exclude,icase)*.key',
+             ':(exclude,icase)*.p12', ':(exclude,icase)*.jks', ':(exclude,icase)*.pfx', ':(exclude,icase)*credentials*',
+             ':(exclude,icase)*secret*', ':(exclude,icase)*application-prod*')
 $total = @(git -c core.quotepath=off ls-files -- @Paths).Count
 $files = @(git -c core.quotepath=off ls-files -- @Paths @exclude)
 
 $snap = Join-Path $root ("run/{0}-{1}-snap" -f (Get-Date -Format yyyyMMdd-HHmmss), $PID)
-New-Item -ItemType Directory -Force $snap | Out-Null
-$bytes = 0; $n = 0; $copied = @()
-foreach ($f in $files) {
-  $src = Join-Path $top $f
-  if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }   # 지워진 추적 파일, 서브모듈
-  $len = (Get-Item -LiteralPath $src).Length
-  if ($len -gt 1MB) { continue }                                         # 큰 파일(바이너리, 생성물)은 뺀다
-  $bytes += $len
-  if ($bytes -gt $maxMB * 1MB) {
-    Remove-Item $snap -Recurse -Force
-    Write-Output ("TOO_LARGE: 사본이 {0}MB 를 넘는다. -Paths 로 범위를 좁힐 것." -f $maxMB); exit 0
-  }
-  $dst = Join-Path $snap $f
-  New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-  Copy-Item -LiteralPath $src -Destination $dst
-  $n++; $copied += $f
-}
-if ($n -eq 0) { Remove-Item $snap -Recurse -Force; Write-Output "NO_INPUT"; exit 0 }
-Write-Output ("SNAPSHOT {0} files {1:N0}KB (제외 {2})" -f $n, ($bytes / 1KB), ($total - $n))
-# 비대화 실행에는 목록·검색 도구가 없을 수 있어(agy 실측) 파일 목록을 사본에 함께 넣는다
-Set-Content -Path (Join-Path $snap "_ai_files.txt") -Value $copied -Encoding utf8
-
 $inst = "$snap-q.md"
-$head = Get-Content -Raw -Encoding utf8 (Join-Path $root "prompts/$Prompt.md")
-Set-Content -Path $inst -Encoding utf8 -Value "$head`n`n--- 요청 ---`n$question"
+New-Item -ItemType Directory -Force $snap | Out-Null
+# 도중에 오류가 나거나 일찍 끝나도 사본과 요청 파일을 남기지 않는다(finally 는 exit 에서도 돈다)
+try {
+  $bytes = 0; $n = 0; $copied = @()
+  foreach ($f in $files) {
+    $src = Join-Path $top $f
+    if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }   # 지워진 추적 파일, 서브모듈
+    $item = Get-Item -LiteralPath $src -Force                              # -Force: 숨김 파일도 읽는다
+    if ($item.LinkType) { continue }                                       # 링크는 저장소 밖·비밀정보 파일을 가리킬 수 있어 뺀다
+    if ($item.Length -gt 1MB) { continue }                                 # 큰 파일(바이너리, 생성물)은 뺀다
+    $bytes += $item.Length
+    if ($bytes -gt $maxMB * 1MB) {
+      Write-Output ("TOO_LARGE: 사본이 {0}MB 를 넘는다. -Paths 로 범위를 좁힐 것." -f $maxMB); exit 0
+    }
+    $dst = Join-Path $snap $f
+    New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+    Copy-Item -LiteralPath $src -Destination $dst -Force
+    $n++; $copied += $f
+  }
+  if ($n -eq 0) { Write-Output "NO_INPUT"; exit 0 }
+  Write-Output ("SNAPSHOT {0} files {1:N0}KB (제외 {2})" -f $n, ($bytes / 1KB), ($total - $n))
+  # 비대화 실행에는 목록·검색 도구가 없을 수 있어(agy 실측) 파일 목록을 사본에 함께 넣는다
+  Set-Content -Path (Join-Path $snap "_ai_files.txt") -Value $copied -Encoding utf8
 
-$before = git status --porcelain --untracked-files=all | Out-String
-$a = @{ InstructionFile = $inst; WorkDir = $snap }
-if ($OutFile) { $a.OutFile = $OutFile }
-& (Join-Path $root "sub-run.ps1") @a
-$code = $LASTEXITCODE
-Remove-Item $inst -ErrorAction SilentlyContinue
-Remove-Item $snap -Recurse -Force -ErrorAction SilentlyContinue
-$after = git status --porcelain --untracked-files=all | Out-String
+  $head = Get-Content -Raw -Encoding utf8 (Join-Path $root "prompts/$Prompt.md")
+  Set-Content -LiteralPath $inst -Encoding utf8 -Value "$head`n`n--- 요청 ---`n$question"
+
+  # 이미 수정된 파일의 내용이 또 바뀌는 것도 잡도록 git diff 를 함께 비교한다
+  $before = $(git status --porcelain --untracked-files=all; git diff) | Out-String
+  $a = @{ InstructionFile = $inst; WorkDir = $snap }
+  if ($OutFile) { $a.OutFile = $OutFile }
+  & (Join-Path $root "sub-run.ps1") @a
+  $code = $LASTEXITCODE
+} finally {
+  Remove-Item -LiteralPath $inst -ErrorAction SilentlyContinue
+  Remove-Item -LiteralPath $snap -Recurse -Force -ErrorAction SilentlyContinue
+}
+$after = $(git status --porcelain --untracked-files=all; git diff) | Out-String
 if ($before -ne $after) { Write-Output "WARN_WORKTREE_CHANGED: 서브 AI 실행 중 작업 트리가 바뀌었다. git status 로 확인할 것." }
 exit $code
 ```
 
-  - 사본에는 **추적 파일의 현재 작업 트리 내용**이 들어간다(커밋 전 수정 포함). 추적되지 않는 새 파일·1MB 넘는 파일·비밀정보 이름의 파일은 빠진다. `-OutFile`을 저장소 안에 두려면 `.ai-review/` 아래에 둔다(무시되는 폴더가 아니면 `WARN_WORKTREE_CHANGED`가 뜬다).
+  - 사본에는 **추적 파일의 현재 작업 트리 내용**이 들어간다(커밋 전 수정 포함). 추적되지 않는 새 파일·1MB 넘는 파일·비밀정보 이름의 파일(대소문자 무시)·심볼릭 링크는 빠진다. `-OutFile`을 저장소 안에 두려면 `.ai-review/` 아래에 둔다(무시되는 폴더가 아니면 `WARN_WORKTREE_CHANGED`가 뜬다).
 - ② `~/.claude/multi-ai/prompts/explore.md`
 
 ```text
@@ -891,7 +899,7 @@ description: 사용자가 "서브 AI 로 찾아줘", "서브 AI 로 탐색", "�
 3. 시스템 임시 폴더에 question.md 를 만들어 질문을 적는다.
 4. 실행:
    pwsh -NoProfile -File "$HOME/.claude/multi-ai/sub-explore.ps1" -QuestionFile <question.md 경로> -Paths <경로들>
-5. 사본에는 git 이 추적하는 파일만 들어간다. 추적되지 않는 새 파일, 1MB 넘는 파일, 비밀정보 이름의 파일은 빠진다. 그런 파일이 답에 필요하면 직접 읽는다.
+5. 사본에는 git 이 추적하는 파일만 들어간다. 추적되지 않는 새 파일, 1MB 넘는 파일, 비밀정보 이름의 파일, 심볼릭 링크는 빠진다. 그런 파일이 답에 필요하면 직접 읽는다.
 6. 답은 제안이다. 결정에 쓰는 근거는 "파일:줄"을 직접 열어 그 주변만 확인한다. 근거 위치가 없는 항목은 쓰지 않는다.
 7. TOO_LARGE 면 -Paths 를 좁혀 1회만 다시 실행한다. NOT_GIT, NO_INPUT, 오류는 그대로 알리고 직접 찾는다.
 8. WARN_WORKTREE_CHANGED 가 나오면 먼저 사용자에게 알리고 git status 로 바뀐 내용을 보인다.
@@ -1051,7 +1059,7 @@ if (Test-Path $log) {
 | 예약 작업만 실패 | 작업 스케줄러의 PATH·로그인 | M13 ③의 절대 경로 메모 |
 | 스킬이 목록에 없음 | 새 세션이 아님 · 위치 오타 | 새 세션을 연다 · `<skill 위치>/<이름>/SKILL.md` 경로를 확인한다 |
 | `TOO_LARGE` | 저장소 사본이 `snapshotMaxMB`를 넘는다 | `-Paths`로 범위를 좁히거나 `config.json`의 `snapshotMaxMB`를 올린다 |
-| 서브 AI가 "찾지 못함"만 답함 | 필요한 파일이 사본에 없다(추적되지 않는 파일 · 1MB 초과 · 비밀정보 이름) | 그 파일은 Claude가 직접 읽는다 |
+| 서브 AI가 "찾지 못함"만 답함 | 필요한 파일이 사본에 없다(추적되지 않는 파일 · 1MB 초과 · 비밀정보 이름 · 심볼릭 링크) | 그 파일은 Claude가 직접 읽는다 |
 | 절약 모드를 켰는데 맡기지 않음 | 새 세션이 아님 · `.gitignore`에 `.ai-review/`가 없음 · 꺼져 있음 | 새 세션을 연다 · `saver.ps1 status`가 `SAVER ON`인지 본다 |
 
 ## 7. 되돌리기
@@ -1081,8 +1089,9 @@ Remove-Item $HOME/.claude/multi-ai -Recurse -Force
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
 
-- `sub-run.ps1`·`sub-explore.ps1` — 실제 서브 AI는 2026-12-17 `agy` 1.5.32로만, 공개 문서만 보내 두 경로를 확인했다: ① `sub-run.ps1`에 약 17만 자 문서를 넘겨 `input.txt`를 승인 없이 읽고 줄 번호가 맞는 답을 받았다(76초) ② `sub-explore.ps1`로 15개 파일 사본을 넘겨 `파일:줄` 근거가 원문과 맞는 답을 받았고 저장소 작업 트리는 그대로였다(50초). 그 과정에서 **`agy` 비대화 실행에는 목록·검색 도구가 없다**는 것을 확인했다 — 경로를 지정하는 `read_file`과 셸뿐이라, 명령 실행을 막은 지시문으로는 파일을 찾지 못하고 폴더를 `read_file`로 읽다 거부됐다(`denied_actions`, 표준오류 알림 없음, 답은 중간 메시지 한 줄). 사본에 `_ai_files.txt`(파일 목록)를 넣고 `WARN_DENIED`를 드러내게 고친 뒤 통과했다. `cross-review.ps1`과 `sub-draft`·`design-critique`·`spec-tests`의 실제 호출은 하지 않았다. 배관은 다음을 확인했다: 2026-12-17 Windows PC 1대에서 `custom` 제공자에 표준입력을 그대로 돌려주는 로컬 명령을 넣어 지시문만·짧은 입력·빈 입력(`NO_INPUT`)·24000자 초과(`input.txt`)·파일 없음(종료 2)·잘못된 provider(종료 1)·격리 폴더 정리, 그리고 임시 저장소에서 `NO_DIFF`·`NOT_GIT`·`.env` 제외·`WARN_WORKTREE_CHANGED`를 확인했다. `weekly-check.ps1`은 실행하지 않았다. 원본(분기 없음, 저장소에서 직접 실행)은 Windows PC 1대에서 구성했고 교차 리뷰는 `NO_DIFF`까지만 확인했다
-- 변경이 있는 브랜치에서 실제 교차 리뷰 1회 — 어느 제공자로도 아직 하지 않았다
+- `sub-run.ps1`·`sub-explore.ps1` — 실제 서브 AI는 2026-12-17 `agy` 1.5.32로만, 공개 문서만 보내 두 경로를 확인했다: ① `sub-run.ps1`에 약 17만 자 문서를 넘겨 `input.txt`를 승인 없이 읽고 줄 번호가 맞는 답을 받았다(76초) ② `sub-explore.ps1`로 15개 파일 사본을 넘겨 `파일:줄` 근거가 원문과 맞는 답을 받았고 저장소 작업 트리는 그대로였다(50초). 그 과정에서 **`agy` 비대화 실행에는 목록·검색 도구가 없다**는 것을 확인했다 — 경로를 지정하는 `read_file`과 셸뿐이라, 명령 실행을 막은 지시문으로는 파일을 찾지 못하고 폴더를 `read_file`로 읽다 거부됐다(`denied_actions`, 표준오류 알림 없음, 답은 중간 메시지 한 줄). 사본에 `_ai_files.txt`(파일 목록)를 넣고 `WARN_DENIED`를 드러내게 고친 뒤 통과했다. 2026-12-18에는 `agy` 1.5.32로 M4 한 줄 질문·M7(코드 아닌 세 줄 설계)·M8(세 줄 명세 → pytest 코드)·M9(공개 문서)·`sub-draft`(공개 문서 1개 사본 → 47줄 초안, 107초, 제목 대조 일치)를 실제로 불러 확인했다. 배관은 다음을 확인했다: 2026-12-17 Windows PC 1대에서 `custom` 제공자에 표준입력을 그대로 돌려주는 로컬 명령을 넣어 지시문만·짧은 입력·빈 입력(`NO_INPUT`)·24000자 초과(`input.txt`)·파일 없음(종료 2)·잘못된 provider(종료 1)·격리 폴더 정리, 그리고 임시 저장소에서 `NO_DIFF`·`NOT_GIT`·`.env` 제외·`WARN_WORKTREE_CHANGED`를 확인했다. `weekly-check.ps1`은 실행하지 않았다. 원본(분기 없음, 저장소에서 직접 실행)은 Windows PC 1대에서 구성했고 교차 리뷰는 `NO_DIFF`까지만 확인했다
+- 실제 교차 리뷰 — 2026-12-18 `agy` 1.5.32로 1회만 했다(공개 문서 diff 약 300줄, 248초). 지적 8건 중 7건이 타당해 반영했다: `-OutFile` 상위 폴더 생성 · 비밀정보 제외의 대소문자 무시(`icase`) · `-WorkDir` 끝 구분자 · 숨김 파일(`-Force`) · 심볼릭 링크 제외 · 작업 트리 대조에 `git diff` 추가 · 사본 정리 `try/finally`. 반영 뒤 검증은 `custom` 로컬 에코로만 했다. `codex`로는 하지 않았다
+- 작업 트리 대조(`WARN_WORKTREE_CHANGED`)는 추적 파일만 내용까지 본다 — 추적되지 않는 파일의 내용이 바뀌는 것은 잡지 못한다
 - `agy` — 비대화 실행의 **읽기 전용 모드는 문서에 없다**(auto 모드가 작업 폴더 수정을 자동 승인). 격리 폴더 + `--sandbox` + 작업 트리 대조로 줄였을 뿐 막은 것은 아니다 · `--sandbox`의 Windows 동작 · 공식 제거 절차 · `denied_actions`가 생기는 조건(폴더 읽기 외) · 쿼터 실제 수치
 - `codex` — 전 항목 실측 없음(2026-12-17 공식 문서 대조만): 표준입력 프롬프트(`exec -`)·`--sandbox read-only`·`--skip-git-repo-check`·`-C`의 조합, Windows 네이티브 샌드박스, 타임아웃 플래그 부재(무한 대기 가능), ChatGPT 요금제별 한도
 - 직접 지정(`custom`) — 읽기 전용 보장은 그 CLI의 설정에 달려 있다
