@@ -1,11 +1,11 @@
 # 멀티 AI 워크플로 구성 — Claude Code가 읽고 진행하는 문서
 
 > 기준일 **2026-12-17** · 메인은 **Claude Code**, 서브는 다른 회사 AI의 터미널 CLI(Antigravity CLI `agy` · Codex CLI `codex` · 직접 지정) · PowerShell 7(`pwsh`) 스크립트 한 벌.
-> **실측 범위**: 원본 구성(서브 AI `agy`, 이 문서의 M2~M12에 해당)을 Windows 11 + PowerShell 7 PC에서 구성했고, 교차 리뷰는 `NO_DIFF`까지만 확인했다. 이 문서의 `sub-run.ps1`(제공자 분기·격리 작업 폴더)·`cross-review.ps1`은 로컬 에코 명령으로 배관만 확인했고, 실제 서브 AI 호출·`codex` 경로·macOS·Linux·M13~M15는 **실행 검증 전**이다(§8).
+> **실측 범위**: 원본 구성(서브 AI `agy`, 이 문서의 M2~M12에 해당)을 Windows 11 + PowerShell 7 PC에서 구성했고, 교차 리뷰는 `NO_DIFF`까지만 확인했다. 이 문서의 `sub-run.ps1`(제공자 분기·격리 작업 폴더)·`cross-review.ps1`은 로컬 에코 명령으로 배관을 확인했다. 실제 서브 AI 호출은 2026-12-17 `agy` 1.5.32로 공개 문서만 보내 `sub-run.ps1`의 24000자 초과 입력 읽기와 M18 `sub-explore.ps1`의 사본 탐색까지 확인했다. 교차 리뷰·설계 비평·테스트 분리·`sub-draft`의 실제 호출, `codex` 경로, macOS·Linux, M13~M15는 **실행 검증 전**이다(§8).
 > **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다.** 기록(`dropin-applied`)을 남기지 않고, 구성 상태는 `~/.claude/multi-ai/installed.json`이 갖는다.
 > 호출: `https://raw.githubusercontent.com/EleninJayTech/claude/main/multi-ai-setup.md` 를 읽고 "이 PC에 멀티 AI 구성을 진행해 줘"라고 요청한다. 본문은 **프로젝트 밖 임시 폴더에 바이트 그대로** 받는다(`curl`/`Invoke-WebRequest` — WebFetch는 요약 도구라 쓰지 않는다). 추가·재구성·제거도 같은 문서로 요청한다("멀티 AI 구성 추가해 줘" / "제거해 줘").
 
-**무엇을 하는 구성인가** — Claude Code가 구현하고, 다른 회사 모델이 그 결과를 **읽기만 하며** 독립적으로 검토·비평하고, Claude가 지적을 하나씩 검증해 반영 여부를 사람에게 묻는다. 같은 모델이 자기 결과를 다시 보는 것보다 맹점이 덜 겹친다는 실험 근거가 있다(§9). 서브 AI는 사용자가 이미 쓰는 구독의 쿼터를 쓰므로 Claude 한도를 아낀다. 서브 AI가 없어도 쓸 수 있는 모듈(M6)이 하나 있다.
+**무엇을 하는 구성인가** — Claude Code가 구현하고, 다른 회사 모델이 그 결과를 **읽기만 하며** 독립적으로 검토·비평하고, Claude가 지적을 하나씩 검증해 반영 여부를 사람에게 묻는다. 같은 모델이 자기 결과를 다시 보는 것보다 맹점이 덜 겹친다는 실험 근거가 있다(§9). 서브 AI는 사용자가 이미 쓰는 구독의 쿼터를 쓰므로 Claude 한도를 아낀다. 서브 AI가 없어도 쓸 수 있는 모듈(M6)이 하나 있다. 서브 AI에 읽기·탐색·초안까지 먼저 맡겨 Claude 토큰을 덜 쓰는 **클로드 토큰 절약 모드**는 선택 단계다(M18).
 
 ## 0. 규칙 (먼저 읽는다)
 
@@ -25,12 +25,13 @@
 
 | 용도 | 경로 |
 | --- | --- |
-| 공용 스크립트·상태·사용법 문서 | `~/.claude/multi-ai/` (`config.json` · `installed.json` · `setup-log.md` · `multi-ai-usage.md`·`.html`) |
-| 서브 AI 격리 작업 폴더(실행마다 만들고 지운다) | `~/.claude/multi-ai/run/<시각>-<PID>/` |
+| 공용 스크립트·상태·사용법 문서 | `~/.claude/multi-ai/` (`config.json` · `installed.json` · `setup-log.md` · `multi-ai-usage.md`·`.html` · `usage-log.csv` · `saver.ps1` · `saver-rule.md`) |
+| 서브 AI 격리 작업 폴더(실행마다 만들고 지운다) | `~/.claude/multi-ai/run/<시각>-<PID>/` (M18의 저장소 사본은 `…-snap/`) |
 | 전역 스킬 | `~/.claude/skills/<이름>/` |
 | 프로젝트 스킬 | `<저장소>/.claude/skills/<이름>/` |
 | 리뷰 임시 파일 | `<저장소>/.ai-review/` (`.gitignore`에 넣는다 — 이 줄이 「대상 저장소」 표식이다) |
 | 유도 규칙 | `~/.claude/rules/multi-ai.md` |
+| 절약 모드 규칙(켜져 있을 때만 있다) | `~/.claude/rules/multi-ai-saver.md` |
 
 ## 1. 진단 (읽기 전용 — 승인 불필요)
 
@@ -42,8 +43,8 @@ git --version; claude --version
 foreach ($c in 'agy','codex','herdr','gh') { '{0}: {1}' -f $c, ((Get-Command $c -ErrorAction SilentlyContinue).Source ?? '없음') }
 Test-Path $HOME/.claude/multi-ai/installed.json
 if (Test-Path $HOME/.claude/multi-ai/installed.json) { Get-Content -Raw $HOME/.claude/multi-ai/installed.json }
-Get-ChildItem $HOME/.claude/skills -Directory -ErrorAction SilentlyContinue | Where-Object Name -in 'cross-review','fresh-review','design-critique','spec-tests','sub-digest','gemini-review','agy-digest' | Select-Object -ExpandProperty Name
-Test-Path $HOME/.claude/multi-ai/agy-run.ps1, $HOME/.claude/rules/multi-ai.md
+Get-ChildItem $HOME/.claude/skills -Directory -ErrorAction SilentlyContinue | Where-Object Name -in 'cross-review','fresh-review','design-critique','spec-tests','sub-digest','sub-explore','sub-draft','gemini-review','agy-digest' | Select-Object -ExpandProperty Name
+Test-Path $HOME/.claude/multi-ai/agy-run.ps1, $HOME/.claude/rules/multi-ai.md, $HOME/.claude/rules/multi-ai-saver.md
 git rev-parse --show-toplevel 2>$null
 ```
 
@@ -71,19 +72,20 @@ Select-String -Path ./CLAUDE.md, $HOME/.claude/CLAUDE.md -Pattern '^dropin-appli
 | 기존 구성 | 없음 / 이 문서 구성(`installed.json`의 `version`이 `dandi-1`) → §4 추가·재구성·제거를 묻는다 / **예전 이름 구성**(`gemini-review`·`agy-digest`·`agy-run.ps1` 또는 `version` `1.0`) → `유지`(이 문서로 손대지 않고 끝낸다) / `새 이름으로 교체`(M0)를 묻는다 |
 | herdr | 있음 → M12 제시 / 없음 → M12를 빼고, 원하면 `herdr-setup.md`를 안내만 한다 |
 | 현재 폴더 | git 저장소 / 아님 — 아니면 저장소 단위 단계(M5의 `.gitignore`·M10)는 「저장소에서 다시 실행」으로 미룬다 |
+| 절약 모드 | 구성 안 됨 · 꺼짐 · 켜짐(`~/.claude/rules/multi-ai-saver.md`가 있으면 켜짐) — 개인 PC이고 서브 AI가 있으면 M18을 제시한다 |
 
-판정표를 보고하고 **단계를 사용자가 고르게** 한다. 기본 추천은 M2~M5·M11(유도)·M16·M17이고, 나머지는 선택이다. M5·M7·M8·M9·M13 중 하나라도 고르면 M2~M4를 함께 포함한다. 고른 뒤 **구성 계획 표**(단계 · 만들 파일 · 고칠 파일 · 사용자가 직접 할 일)를 보여 주고 진행 승인을 받는다.
+판정표를 보고하고 **단계를 사용자가 고르게** 한다. 기본 추천은 M2~M5·M11(유도)·M16·M17이고, 나머지는 선택이다. M5·M7·M8·M9·M13 중 하나라도 고르면 M2~M4를 함께 포함한다. M18을 고르면 M2~M4·M9·M11을 함께 포함한다. 고른 뒤 **구성 계획 표**(단계 · 만들 파일 · 고칠 파일 · 사용자가 직접 할 일)를 보여 주고 진행 승인을 받는다.
 
 ## 2. 승인 게이트 — 항목마다 따로 묻는다
 
 | 게이트 | 이유 |
 | --- | --- |
-| **회사 PC: 사내 정책 확인** | 같은 코드가 Anthropic과 서브 AI 회사 **두 곳**으로 나간다. 사내 정책(외부 AI 사용·소스 반출)을 확인했는지 묻는다. 확인하지 않았으면 서브 AI 단계(M2~M5·M7~M9·M13)를 진행하지 않는다 |
+| **회사 PC: 사내 정책 확인** | 같은 코드가 Anthropic과 서브 AI 회사 **두 곳**으로 나간다. 사내 정책(외부 AI 사용·소스 반출)을 확인했는지 묻는다. 확인하지 않았으면 서브 AI 단계(M2~M5·M7~M9·M13·M18)를 진행하지 않는다 |
 | **데이터가 두 회사로 나간다는 고지**(M4 전) | 서브 AI 제공자의 데이터 수집·학습 설정은 제공자마다 다르다(M3). 사용자가 읽고 동의한 뒤에만 서브 AI를 부른다 |
 | 인터넷 스크립트 실행(M2) | 공식 설치 스크립트를 **파일로 받아 읽고** 요약한 뒤 실행한다. 보안 프로그램이 막으면 우회하지 말고 멈춘다 |
 | 설정 파일 수정(M5·M10·M12) | `.gitignore`·`AGENTS.md`·herdr 통합이 바꾸는 `~/.claude/settings.json`과 서브 AI 설정 폴더 |
 | 예약 작업 등록(M13) | PC에 무인 실행이 생긴다 |
-| **자동 실행 규칙**(M11 자동 블록) | 묻지 않고 서브 AI로 코드를 보내게 된다. 회사 PC면 제시하지 않는다 |
+| **자동 실행 규칙**(M11 자동 블록 · M18) | 묻지 않고 서브 AI로 코드를 보내게 된다. M18은 저장소의 추적 파일 사본까지 보낸다. 회사 PC면 제시하지 않는다 |
 
 ## 3. 단계
 
@@ -147,7 +149,7 @@ agy models
 
   - `agy`는 `status`가 `SUCCESS`여야 한다. `agy models`에서 모델 slug 하나를 사용자가 고르게 한다(모르면 비운다 — 기본 모델). **교차 검토가 목적이므로 Claude 계열 slug는 고르지 않는다**(Antigravity 안에도 Claude 모델이 있다).
   - `codex`는 답이 나오고 종료 코드가 0이어야 한다. 모델은 비워 둔다(기본 모델). 바꾸려면 사용자가 공식 문서의 모델 이름을 준다.
-- ② `~/.claude/multi-ai/config.json` — `provider`는 `agy` | `codex` | `custom`. `command`는 `custom`일 때만 쓴다(첫 요소가 실행 파일, 나머지가 인수 — **프롬프트를 표준입력으로 받아 최종 답만 표준출력에 쓰고, 파일을 고치지 않는 읽기 전용 실행**이어야 한다. 그 CLI의 공식 문서로 사용자와 함께 확인해 채우고, 읽기 전용 보장은 그 CLI의 설정에 달려 있다고 알린다):
+- ② `~/.claude/multi-ai/config.json` — `provider`는 `agy` | `codex` | `custom`. `command`는 `custom`일 때만 쓴다(첫 요소가 실행 파일, 나머지가 인수 — **프롬프트를 표준입력으로 받아 최종 답만 표준출력에 쓰고, 파일을 고치지 않는 읽기 전용 실행**이어야 한다. 그 CLI의 공식 문서로 사용자와 함께 확인해 채우고, 읽기 전용 보장은 그 CLI의 설정에 달려 있다고 알린다). `snapshotMaxMB`는 M18의 저장소 사본 상한(MB)이다 — M18을 쓰지 않으면 지워도 된다:
 
 ```json
 {
@@ -155,6 +157,7 @@ agy models
   "model": "",
   "baseBranch": "main",
   "timeout": "10m",
+  "snapshotMaxMB": 50,
   "command": []
 }
 ```
@@ -164,7 +167,9 @@ agy models
 ```powershell
 param(
   [Parameter(Mandatory)][string]$InstructionFile,   # 지시문이 담긴 텍스트 파일
-  [string]$InputFile = ""                           # 함께 넘길 텍스트 파일(선택)
+  [string]$InputFile = "",                          # 함께 넘길 텍스트 파일(선택)
+  [string]$OutFile = "",                            # 응답을 이 파일에 쓰고 표준출력에는 한 줄만 낸다(선택)
+  [string]$WorkDir = ""                             # 미리 채운 격리 작업 폴더(선택 — run/ 아래만 받는다)
 )
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
@@ -181,18 +186,28 @@ $timeout  = if ($cfg.timeout) { "$($cfg.timeout)" } else { "10m" }
 
 if (-not (Test-Path $InstructionFile)) { Fail "지시문 파일 없음: $InstructionFile" 2 }
 $instruction = Get-Content -Raw -Encoding utf8 $InstructionFile
+if ($OutFile) { $OutFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile) }
 
 # 서브 AI 는 저장소가 아니라 이 격리 폴더를 작업 폴더로 삼는다(저장소 파일을 고칠 여지를 줄인다)
-$work = Join-Path $root ("run/{0}-{1}" -f (Get-Date -Format yyyyMMdd-HHmmss), $PID)
-New-Item -ItemType Directory -Force $work | Out-Null
+$runRoot = (New-Item -ItemType Directory -Force (Join-Path $root "run")).FullName
+if ($WorkDir) {
+  # 끝날 때 작업 폴더를 통째로 지우므로 run/ 아래가 아니면 받지 않는다
+  if (-not (Test-Path $WorkDir -PathType Container)) { Fail "작업 폴더 없음: $WorkDir" 2 }
+  $work = (Resolve-Path $WorkDir).Path
+  if (-not $work.StartsWith($runRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { Fail "WorkDir 는 $runRoot 아래여야 한다: $work" 2 }
+} else {
+  $work = Join-Path $runRoot ("{0}-{1}" -f (Get-Date -Format yyyyMMdd-HHmmss), $PID)
+  New-Item -ItemType Directory -Force $work | Out-Null
+}
 $agents = Join-Path (Get-Location) "AGENTS.md"
-if (Test-Path $agents) { Copy-Item $agents $work }
+if (Test-Path $agents) { Copy-Item $agents $work -Force }
 
-$prompt = $instruction
+$prompt = $instruction; $inChars = 0
 if ($InputFile) {
   if (-not (Test-Path $InputFile)) { Remove-Item $work -Recurse -Force; Fail "입력 파일 없음: $InputFile" 2 }
   $body = Get-Content -Raw -Encoding utf8 $InputFile
   if (-not $body -or -not $body.Trim()) { Remove-Item $work -Recurse -Force; Write-Output "NO_INPUT"; exit 0 }
+  $inChars = $body.Length
   if ($body.Length -lt 24000) {
     $prompt = "$instruction`n`n--- INPUT ---`n$body"
   } else {
@@ -202,10 +217,10 @@ if ($InputFile) {
   }
 }
 
-$exit = 0
+$exit = 0; $resp = ""
 Push-Location $work
 try {
-  switch ($provider) {
+  $resp = switch ($provider) {
     "agy" {
       $a = @("-p", $prompt, "--output-format", "json", "--print-timeout", $timeout, "--sandbox")
       if ($model) { $a += @("--model", $model) }
@@ -213,6 +228,8 @@ try {
       try { $r = $raw | ConvertFrom-Json } catch { throw "agy 출력을 해석하지 못함: $raw" }
       # agy -p 는 승인이 필요한 동작을 건너뛰고도 0 으로 끝날 수 있어 status 로 판정한다
       if ($r.status -ne "SUCCESS") { throw "agy 실패: $($r.status) $($r.error)" }
+      # 승인을 못 받아 건너뛴 동작(soft-deny)은 0 으로 끝나도 답이 비어 있을 수 있어 드러낸다
+      if ($r.denied_actions) { [Console]::Error.WriteLine("WARN_DENIED: " + ($r.denied_actions | ConvertTo-Json -Compress -Depth 5)) }
       $r.response
     }
     "codex" {
@@ -233,17 +250,31 @@ try {
     }
     default { throw "알 수 없는 provider: '$provider' (agy | codex | custom)" }
   }
+  $resp = ($resp | Out-String).TrimEnd()
 } catch {
   [Console]::Error.WriteLine($_.Exception.Message); $exit = 1
 } finally {
   Pop-Location
   Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
+if ($exit -eq 0) {
+  if ($OutFile) {
+    Set-Content -Path $OutFile -Value $resp -Encoding utf8
+    Write-Output ("SAVED {0} {1}" -f $OutFile, $resp.Length)
+  } else { Write-Output $resp }
+}
+# 호출 기록: 시각, 지시문 파일 이름(사본 실행은 +snap), 넘긴 입력 글자 수, 받은 글자 수, 종료 코드
+try {
+  $tag = ((Split-Path $InstructionFile -Leaf) -replace ',', '_') + $(if ($WorkDir) { "+snap" } else { "" })
+  Add-Content -Path (Join-Path $root "usage-log.csv") -Encoding utf8 -Value ("{0},{1},{2},{3},{4}" -f (Get-Date -Format s), $tag, $inChars, $resp.Length, $exit)
+} catch { }
 exit $exit
 ```
 
   - 왜 격리 폴더인가: `agy -p`는 v1.5.7부터 기본이 auto 모드이고, auto 모드는 **작업 폴더 파일 수정을 자동 승인**한다(공식 headless 문서). 읽기 전용 모드는 문서에 없다. 그래서 저장소가 아니라 빈 격리 폴더에서 실행하고 `--sandbox`(터미널 명령을 OS 샌드박스에 가둔다)를 붙인다. auto 모드는 다른 git 저장소 안의 "안전한" 수정도 자동 승인할 수 있으므로, M5는 실행 앞뒤로 작업 트리를 대조한다. `codex exec`는 `--sandbox read-only`를 명시한다(공식 문서상 `exec` 기본도 read-only지만 설정으로 바뀔 수 있다).
-  - 대가: 서브 AI는 저장소의 다른 파일을 보지 않고 넘겨받은 입력과 `AGENTS.md`만 본다.
+  - 대가: 서브 AI는 저장소의 다른 파일을 보지 않고 넘겨받은 입력과 `AGENTS.md`만 본다. 단 이것은 지시와 작업 폴더로 좁힌 것이지 막은 것이 아니다 — `agy` auto 모드는 v1.5.14부터 **작업 폴더 밖 파일 읽기도 자동 승인**한다(공식 headless 문서, §8).
+  - `-OutFile`을 주면 응답이 그 파일에 저장되고 표준출력에는 `SAVED <경로> <글자 수>` 한 줄만 나온다 — 긴 응답이 Claude의 컨텍스트를 지나지 않는다(M18).
+  - 호출마다 `~/.claude/multi-ai/usage-log.csv`에 한 줄이 쌓인다(시각·지시문 이름·넘긴 글자 수·받은 글자 수·종료 코드). 내용은 기록하지 않는다.
 - 완료 조건: 두 파일 존재 · 아래 구문 검사가 `0` · 한 줄 질문만 적은 텍스트 파일로 한 번 실행해 답이 온다(`pwsh -NoProfile -File $HOME/.claude/multi-ai/sub-run.ps1 -InstructionFile <그 파일>`). 이후 단계의 `.ps1`도 같은 검사를 한다.
 
 ```powershell
@@ -295,7 +326,7 @@ New-Item -ItemType Directory -Force $dir | Out-Null
 $patch = Join-Path $dir "diff.patch"
 
 # 비밀정보가 들어가기 쉬운 파일은 diff 에서 뺀다
-$exclude = @(':(exclude)*.env', ':(exclude).env*', ':(exclude)*.pem', ':(exclude)*.key',
+$exclude = @(':(exclude)*.env', ':(exclude).env*', ':(exclude)*/.env*', ':(exclude)*.pem', ':(exclude)*.key',
              ':(exclude)*.p12', ':(exclude)*.jks', ':(exclude)*.pfx', ':(exclude)*credentials*',
              ':(exclude)*secret*', ':(exclude)*application-prod*')
 $diff = git diff "$Base...HEAD" -- . @exclude | Out-String
@@ -477,7 +508,7 @@ description: 사용자가 큰 로그, 덤프, 긴 문서에 대해 "서브 AI �
 
 `~/.claude/rules/*.md`는 Claude Code가 글로벌 지침으로 자동 로드한다. 「대상 저장소」에서만 동작한다.
 
-- 조건: 구성한 모듈이 하나 이상. 구성하지 않은 모듈의 줄은 지운다(M5가 없으면 자동 블록의 PR 줄, M9가 없으면 대용량 로그 줄, M6·M7·M8·M10 중 없는 것은 유도 표의 해당 줄).
+- 조건: 구성한 모듈이 하나 이상. 구성하지 않은 모듈의 줄은 지운다(M5가 없으면 자동 블록의 PR 줄, M9가 없으면 대용량 로그 줄, M6·M7·M8·M10 중 없는 것은 유도 표의 해당 줄, M18이 없으면 「클로드 토큰 절약 모드」 절 — M18 ⑧).
 - ① 기본 — 아래 전문으로 만든다:
 
 ```markdown
@@ -729,7 +760,7 @@ document.querySelectorAll('pre').forEach(function(pre){
 ```
 
 - ④ 두 문서에 공통으로 넣는 내용:
-  - **한도와 비용** — 서브 AI는 사용자의 구독 쿼터를 쓴다(`agy`: 5시간마다 채워지고 주간 상한, 수치 비공개 · `codex`: ChatGPT 요금제의 Codex 한도). 쿼터를 다 쓴 뒤 유료로 넘어가는 스위치(`agy` `/config`의 "Use AI Credits")는 꺼 둔다. API 키 로그인은 구독과 별도 과금이다. M14·M15·`claude -p`는 Claude 구독 한도에서 차감된다. 리뷰는 PR 단위로 묶는다.
+  - **한도와 비용** — 서브 AI는 사용자의 구독 쿼터를 쓴다(`agy`: 5시간마다 채워지고 주간 상한, 수치 비공개 · `codex`: ChatGPT 요금제의 Codex 한도). 쿼터를 다 쓴 뒤 유료로 넘어가는 스위치(`agy` `/config`의 "Use AI Credits")는 꺼 둔다. API 키 로그인은 구독과 별도 과금이다. M14·M15·`claude -p`는 Claude 구독 한도에서 차감된다. 리뷰는 PR 단위로 묶는다. 절약 모드(M18)를 켜면 서브 AI 쿼터를 더 빨리 쓴다 — 쿼터가 떨어지면 Claude가 직접 한다.
   - **보안 수칙** — 같은 코드가 Anthropic과 서브 AI 회사 두 곳으로 나간다 · 회사 코드는 사내 정책 확인 뒤 · 데이터 수집 설정(M3) · `.env`·키·인증서·운영 설정은 넘기지 않는다(`cross-review.ps1`이 diff에서 뺀다) · 서브 AI 출력은 제안이다 · `WARN_WORKTREE_CHANGED`가 나오면 먼저 확인한다.
   - **제거 방법** — 구성한 것만 §7에서 옮긴다.
 - ⑤ 열기: Windows `Start-Process "$HOME/.claude/multi-ai/multi-ai-usage.html"` · macOS `open` · Linux `xdg-open`.
@@ -740,6 +771,232 @@ document.querySelectorAll('pre').forEach(function(pre){
 - 조건: 판정표의 단디가 「적용됨」.
 - 명령: `(Get-FileHash $HOME/.claude/settings.json).Hash`를 M1 값과 대조한다.
 - 완료 조건: 같다. M12(herdr 통합)를 했다면 다를 수 있다 — 그때는 M1 백업과 비교해(`git diff --no-index <백업> $HOME/.claude/settings.json`) 단디 관리 키(`permissions`·`hooks`·`attribution`·`autoMemoryEnabled`) 중 바뀐 것이 `hooks`의 herdr 항목뿐인지 보인다. 그 밖이 바뀌었으면 멈추고 보고한다.
+
+### M18. 클로드 토큰 절약 모드 (선택 · 게이트 · 개인 PC만)
+
+번호는 뒤에 붙였지만 **M11 뒤 · M16 앞에서 실행한다**(단계 번호가 `installed.json`의 키라 재배치하지 않는다).
+
+켜 두면 Claude가 직접 하지 않아도 되는 일 — 고치지 않을 큰 파일 읽기, 여러 파일 읽기와 저장소 탐색, 새 파일 초안, 추가 리뷰 — 을 **묻지 않고 서브 AI에 먼저 맡기고** 한 줄로 알린다. Claude는 답과 근거 위치만 받아 결정에 쓰는 줄만 직접 확인한다.
+
+- **단디 운용 프로필 `절약`과 다르다.** 프로필은 Claude의 모델·effort·컨텍스트를 낮추고, 이 모드는 일을 서브 AI 구독 쿼터로 옮긴다. 프로필이 표준·여유여도 켤 수 있고 둘을 함께 써도 된다.
+- **켜기 전에 알린다**: ① 대상 저장소의 추적 파일과 읽을 파일이 물을 때마다 서브 AI 회사로 나간다 ② 서브 AI가 놓친 것은 Claude도 모른 채 지나갈 수 있다 — 결정에 쓰는 부분의 원문 확인이 그 방어다 ③ 서브 AI 쿼터를 더 빨리 쓴다 ④ 얼마나 아끼는지는 잰 적이 없다(§8).
+- 조건: M4·M9·M11 완료 · §2 「자동 실행 규칙」 게이트 통과 · 개인 PC. 회사 PC와 서브 AI 「없음」에는 제시하지 않는다. M5가 없으면 ⑥ 규칙 표의 리뷰 줄을, M8이 없으면 `spec-tests` 언급을 지운다.
+- ① `~/.claude/multi-ai/sub-explore.ps1` — 저장소의 읽기 전용 사본을 만들어 질문(또는 초안 요청)과 함께 `sub-run.ps1`에 넘긴다:
+
+```powershell
+param(
+  [Parameter(Mandatory)][string]$QuestionFile,                    # 질문(또는 초안 요청)이 담긴 텍스트 파일
+  [string[]]$Paths = @("."),                                      # 사본에 담을 경로(저장소 루트 기준). 좁힐수록 빠르다
+  [ValidateSet("explore", "draft")][string]$Prompt = "explore",   # prompts/<이름>.md
+  [string]$OutFile = ""
+)
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new()
+$root = Join-Path $HOME ".claude/multi-ai"
+if (-not (Test-Path $QuestionFile)) { [Console]::Error.WriteLine("질문 파일 없음: $QuestionFile"); exit 2 }
+$question = Get-Content -Raw -Encoding utf8 $QuestionFile
+if ($OutFile) { $OutFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile) }
+# pwsh -File 은 "a,b" 를 한 문자열로 넘기므로 쉼표로 나눈다
+$Paths = @($Paths | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($Paths.Count -eq 0) { $Paths = @(".") }
+
+$top = git rev-parse --show-toplevel 2>$null
+if (-not $top) { Write-Output "NOT_GIT"; exit 0 }
+Set-Location $top
+
+$maxMB = 50
+$cfgPath = Join-Path $root "config.json"
+if (Test-Path $cfgPath) { $v = (Get-Content -Raw -Encoding utf8 $cfgPath | ConvertFrom-Json).snapshotMaxMB; if ($v) { $maxMB = [double]$v } }
+
+# git 이 추적하는 파일만 담는다(추적되지 않는 파일은 비밀정보일 수 있다). 제외 목록은 cross-review.ps1 과 같다
+$exclude = @(':(exclude)*.env', ':(exclude).env*', ':(exclude)*/.env*', ':(exclude)*.pem', ':(exclude)*.key',
+             ':(exclude)*.p12', ':(exclude)*.jks', ':(exclude)*.pfx', ':(exclude)*credentials*',
+             ':(exclude)*secret*', ':(exclude)*application-prod*')
+$total = @(git -c core.quotepath=off ls-files -- @Paths).Count
+$files = @(git -c core.quotepath=off ls-files -- @Paths @exclude)
+
+$snap = Join-Path $root ("run/{0}-{1}-snap" -f (Get-Date -Format yyyyMMdd-HHmmss), $PID)
+New-Item -ItemType Directory -Force $snap | Out-Null
+$bytes = 0; $n = 0; $copied = @()
+foreach ($f in $files) {
+  $src = Join-Path $top $f
+  if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { continue }   # 지워진 추적 파일, 서브모듈
+  $len = (Get-Item -LiteralPath $src).Length
+  if ($len -gt 1MB) { continue }                                         # 큰 파일(바이너리, 생성물)은 뺀다
+  $bytes += $len
+  if ($bytes -gt $maxMB * 1MB) {
+    Remove-Item $snap -Recurse -Force
+    Write-Output ("TOO_LARGE: 사본이 {0}MB 를 넘는다. -Paths 로 범위를 좁힐 것." -f $maxMB); exit 0
+  }
+  $dst = Join-Path $snap $f
+  New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+  Copy-Item -LiteralPath $src -Destination $dst
+  $n++; $copied += $f
+}
+if ($n -eq 0) { Remove-Item $snap -Recurse -Force; Write-Output "NO_INPUT"; exit 0 }
+Write-Output ("SNAPSHOT {0} files {1:N0}KB (제외 {2})" -f $n, ($bytes / 1KB), ($total - $n))
+# 비대화 실행에는 목록·검색 도구가 없을 수 있어(agy 실측) 파일 목록을 사본에 함께 넣는다
+Set-Content -Path (Join-Path $snap "_ai_files.txt") -Value $copied -Encoding utf8
+
+$inst = "$snap-q.md"
+$head = Get-Content -Raw -Encoding utf8 (Join-Path $root "prompts/$Prompt.md")
+Set-Content -Path $inst -Encoding utf8 -Value "$head`n`n--- 요청 ---`n$question"
+
+$before = git status --porcelain --untracked-files=all | Out-String
+$a = @{ InstructionFile = $inst; WorkDir = $snap }
+if ($OutFile) { $a.OutFile = $OutFile }
+& (Join-Path $root "sub-run.ps1") @a
+$code = $LASTEXITCODE
+Remove-Item $inst -ErrorAction SilentlyContinue
+Remove-Item $snap -Recurse -Force -ErrorAction SilentlyContinue
+$after = git status --porcelain --untracked-files=all | Out-String
+if ($before -ne $after) { Write-Output "WARN_WORKTREE_CHANGED: 서브 AI 실행 중 작업 트리가 바뀌었다. git status 로 확인할 것." }
+exit $code
+```
+
+  - 사본에는 **추적 파일의 현재 작업 트리 내용**이 들어간다(커밋 전 수정 포함). 추적되지 않는 새 파일·1MB 넘는 파일·비밀정보 이름의 파일은 빠진다. `-OutFile`을 저장소 안에 두려면 `.ai-review/` 아래에 둔다(무시되는 폴더가 아니면 `WARN_WORKTREE_CHANGED`가 뜬다).
+- ② `~/.claude/multi-ai/prompts/explore.md`
+
+```text
+작업 폴더는 저장소의 읽기 전용 사본입니다. 파일을 읽고 아래 요청에 답하세요.
+작업 폴더의 _ai_files.txt 에 사본에 든 파일 경로 목록이 있습니다. 목록·검색 도구가 없을 수 있으니 먼저 그 파일을 읽고, 필요한 파일을 경로로 지정해 읽으세요.
+작업 폴더에 AGENTS.md 가 있으면 먼저 읽으세요.
+답마다 근거가 된 "파일 경로:줄 번호"를 적으세요. 찾지 못한 것은 추측하지 말고 "찾지 못함"이라고 쓰세요.
+답은 요점만 60줄 이내로 쓰세요. 파일 내용을 길게 옮겨 적지 마세요.
+파일을 수정하거나 만들지 말고 명령을 실행하지 마세요.
+```
+
+- ③ `~/.claude/multi-ai/prompts/draft.md`
+
+```text
+아래 요청대로 파일 하나의 내용을 작성하세요.
+작업 폴더에 다른 파일이 있으면 읽기 전용 참고 자료입니다. 작업 폴더에 _ai_files.txt 가 있으면 그 파일 경로 목록을 먼저 읽고 필요한 파일을 경로로 지정해 읽으세요. AGENTS.md 가 있으면 그 규칙을 따르고, 기존 파일의 문체, 이름 규칙, 구조를 따르세요.
+출력은 그 파일의 내용만 쓰세요. 설명, 머리말, 코드 펜스(백틱 세 개)를 붙이지 마세요.
+요청에 없는 사실을 지어내지 마세요. 확인하지 못한 곳은 "TODO(확인 필요): 무엇" 한 줄로 남기세요.
+파일을 수정하거나 만들지 말고 명령을 실행하지 마세요.
+```
+
+- ④ `<skill 위치>/sub-explore/SKILL.md`
+
+```markdown
+---
+name: sub-explore
+description: 사용자가 "서브 AI 로 찾아줘", "서브 AI 로 탐색", "여러 파일 대신 읽어줘"를 요청하면 저장소의 읽기 전용 사본을 서브 AI CLI 에 넘겨 탐색과 읽기를 맡기고 답과 근거 위치만 받는다.
+---
+
+# 탐색·여러 파일 읽기 위임
+
+1. 알고 싶은 것을 질문으로 적는다. 한 번에 한 주제로, 답의 형식(예: "파일:줄 목록")을 함께 적는다.
+2. 범위를 좁힌다. 관련 폴더나 파일을 알면 -Paths 로 준다(저장소 루트 기준, 쉼표로 여러 개). 모르면 생략한다(저장소 전체).
+3. 시스템 임시 폴더에 question.md 를 만들어 질문을 적는다.
+4. 실행:
+   pwsh -NoProfile -File "$HOME/.claude/multi-ai/sub-explore.ps1" -QuestionFile <question.md 경로> -Paths <경로들>
+5. 사본에는 git 이 추적하는 파일만 들어간다. 추적되지 않는 새 파일, 1MB 넘는 파일, 비밀정보 이름의 파일은 빠진다. 그런 파일이 답에 필요하면 직접 읽는다.
+6. 답은 제안이다. 결정에 쓰는 근거는 "파일:줄"을 직접 열어 그 주변만 확인한다. 근거 위치가 없는 항목은 쓰지 않는다.
+7. TOO_LARGE 면 -Paths 를 좁혀 1회만 다시 실행한다. NOT_GIT, NO_INPUT, 오류는 그대로 알리고 직접 찾는다.
+8. WARN_WORKTREE_CHANGED 가 나오면 먼저 사용자에게 알리고 git status 로 바뀐 내용을 보인다.
+9. 끝나면 question.md 를 지운다.
+```
+
+- ⑤ `<skill 위치>/sub-draft/SKILL.md`
+
+```markdown
+---
+name: sub-draft
+description: 사용자가 "서브 AI 로 초안", "초안 맡겨줘"를 요청하면 새 파일 하나의 초안(테스트, 문서, 번역, 예시 데이터)을 서브 AI CLI 에 맡겨 파일로 받고, Claude 가 검수해 고칠 곳만 고친다.
+---
+
+# 초안 작성 위임
+
+1. 맡길 수 있는지 본다. 맡기는 것: 새 파일로 나오는 테스트, 문서, 번역, 예시·픽스처 데이터, 반복 구조의 코드. 맡기지 않는 것: 기존 파일 수정, 핵심 로직, 보안·인증·결제·데이터 삭제 코드, 약 30줄보다 짧은 산출물. 명세가 있는 테스트는 spec-tests 가 있으면 그것을 쓴다.
+2. 시스템 임시 폴더에 brief.md 를 만든다: 만들 파일의 경로와 종류 / 요구사항 / 따라야 할 형식, 언어, 도구 / 넣지 말 것. 서브 AI 는 이 대화를 모른다. 필요한 사실은 brief 에 적는다.
+3. 초안을 받을 경로를 정한다. .gitignore 에 .ai-review/ 가 있으면 .ai-review/draft/<파일명>, 없으면 시스템 임시 폴더.
+4. 실행. 문체나 구조를 맞출 기존 파일이 있으면 사본과 함께 넘긴다:
+   pwsh -NoProfile -File "$HOME/.claude/multi-ai/sub-explore.ps1" -Prompt draft -QuestionFile <brief.md> -Paths <참고 경로들> -OutFile <초안 경로>
+   참고 파일이 없으면 brief.md 맨 위에 ~/.claude/multi-ai/prompts/draft.md 내용을 붙이고(원문 하나를 넘길 때만 -InputFile):
+   pwsh -NoProfile -File "$HOME/.claude/multi-ai/sub-run.ps1" -InstructionFile <brief.md> -InputFile <원문 경로> -OutFile <초안 경로>
+5. 표준출력에는 "SAVED <경로> <글자 수>" 한 줄만 온다. 초안 파일을 읽어 검수한다: 요구사항 충족, 지어낸 사실, "TODO(확인 필요)" 줄, 코드면 실행과 테스트.
+6. 쓸 만하면 초안 파일을 제자리로 옮기고(Copy-Item 또는 Move-Item) 고칠 곳만 고친다. 전체를 다시 써서 저장하지 않는다. 절반 넘게 고쳐야 하면 버리고 직접 쓴다.
+7. 어느 파일이 서브 AI 초안에서 시작했는지 사용자에게 알린다.
+8. 끝나면 brief.md 를 지운다. 오류나 빈 응답은 1회만 다시 시도하고, 안 되면 직접 쓴다.
+```
+
+- ⑥ `~/.claude/multi-ai/saver-rule.md` — 규칙 원본. 켜면 `~/.claude/rules/multi-ai-saver.md`로 복사된다(그 파일이 있으면 켜짐):
+
+```markdown
+# 클로드 토큰 절약 모드 (멀티 AI · 이 PC)
+
+켜져 있다. 대상 저장소(`.gitignore` 에 `.ai-review/` 줄이 있는 git 저장소)에서 아래 일은 Claude 가 직접 하기 전에 서브 AI(~/.claude/multi-ai/config.json 의 provider)에 먼저 맡긴다. 묻지 않고 맡기고 `멀티 AI(절약): <맡긴 일> — <결과 한 줄>`로 알린다. 운용 프로필(절약·표준·여유)과는 별개다. 프로필은 Claude 의 모델과 effort 를 정하고, 이 모드는 일을 서브 AI 쿼터로 옮긴다.
+
+| 상황 | 맡기는 방법 |
+| --- | --- |
+| 고치지 않을 파일 하나를 통째로 읽어야 하는데 약 500줄 또는 50KB 를 넘는다(로그, 덤프, 긴 문서, 생성물) | `sub-digest` |
+| 답하려면 파일 여러 개(약 5개 이상이거나 합쳐 50KB 이상)를 읽어야 하거나, 저장소에서 어디에 무엇이 있는지 찾아야 한다. 탐색용 서브에이전트를 띄우려던 일도 여기 든다 | `sub-explore` |
+| 새 파일로 나오는 약 30줄 이상의 초안(테스트, 문서, 번역, 예시 데이터, 반복 구조) | `sub-draft` (명세가 있는 테스트는 `spec-tests`) |
+| 내장 `/code-review` 밖의 추가 리뷰가 필요하다 | `fresh-review` 대신 `cross-review` 를 먼저 쓴다 |
+
+위 기준은 `multi-ai.md` 의 「자동」 표보다 우선한다.
+
+## 맡기지 않는 것
+
+- 이번 작업에서 고칠 파일(정확한 내용이 필요하다)과 기준보다 작은 읽기.
+- 요구 확정, 설계 결정, 핵심 로직과 보안·인증·결제·데이터 삭제 코드, 기존 파일 수정, 최종 검증.
+- `.env`·키·인증서·운영 설정·고객 데이터가 든 파일, git 이 추적하지 않는 파일.
+- 사용자가 직접 하라고 한 일.
+
+## 받은 뒤
+
+- 서브 AI 의 출력은 제안이다. 결정에 쓰는 부분은 원문의 그 줄 주변만 직접 읽어 확인한다. 파일을 통째로 다시 읽지 않는다.
+- 초안은 파일로 받아 옮기고 고칠 곳만 고친다. 전체를 다시 쓰지 않는다.
+- 오류(인증, 쿼터, 시간 초과)는 1회만 다시 시도하고, 안 되면 직접 하고 그렇게 알린다. 한 세션에서 연속 2번 실패하면 그 세션에서는 더 맡기지 않는다.
+- `WARN_WORKTREE_CHANGED` 가 나오면 다른 일보다 먼저 사용자에게 알린다.
+
+## 끄기
+
+- 사용자가 "토큰 절약 모드 꺼줘"라고 하면 `pwsh -NoProfile -File "$HOME/.claude/multi-ai/saver.ps1" off` 를 실행한다. 이 세션에서도 그때부터 맡기지 않는다.
+```
+
+- ⑦ `~/.claude/multi-ai/saver.ps1` — 켜기·끄기·상태:
+
+```powershell
+param([ValidateSet("on", "off", "status")][string]$Action = "status")
+$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new()
+$root = Join-Path $HOME ".claude/multi-ai"
+$src  = Join-Path $root "saver-rule.md"
+$dst  = Join-Path $HOME ".claude/rules/multi-ai-saver.md"
+if ($Action -eq "on") {
+  if (-not (Test-Path $src)) { Write-Output "NOT_INSTALLED: saver-rule.md 가 없다. multi-ai-setup.md 의 M18 을 먼저 구성할 것."; exit 2 }
+  New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+  Copy-Item $src $dst -Force
+}
+if ($Action -eq "off") { Remove-Item $dst -ErrorAction SilentlyContinue }
+Write-Output ("SAVER {0}" -f $(if (Test-Path $dst) { "ON" } else { "OFF" }))
+if ($Action -ne "status") { Write-Output "새 세션부터 적용된다." }
+$log = Join-Path $root "usage-log.csv"
+if (Test-Path $log) {
+  $since = (Get-Date).AddDays(-7)
+  $rows = @(Import-Csv $log -Header time, tag, inChars, outChars, code | Where-Object { [datetime]$_.time -ge $since -and $_.code -eq "0" })
+  $in  = [long](($rows | Measure-Object -Property inChars -Sum).Sum)
+  $out = [long](($rows | Measure-Object -Property outChars -Sum).Sum)
+  $snap = @($rows | Where-Object { $_.tag -like "*+snap" }).Count
+  Write-Output ("최근 7일 서브 AI 호출 {0}회(사본 탐색 {1}회) · 넘긴 입력 파일 약 {2:N0}자 · 받은 응답 약 {3:N0}자" -f $rows.Count, $snap, $in, $out)
+}
+```
+
+- ⑧ `~/.claude/rules/multi-ai.md`(M11)의 「하지 않는 것」 절 앞에 아래 절을 넣는다:
+
+```markdown
+## 클로드 토큰 절약 모드
+
+- 사용자가 "토큰 절약 모드 켜줘 / 꺼줘 / 상태"라고 하면 `pwsh -NoProfile -File "$HOME/.claude/multi-ai/saver.ps1" on|off|status` 를 실행하고 출력을 그대로 알린다. 켜고 끄는 것은 새 세션부터 적용된다.
+- "절약 모드"라고만 해서 단디 운용 프로필 `절약`과 구분되지 않으면 어느 쪽인지 묻는다.
+```
+
+- ⑨ 게이트를 통과했고 사용자가 지금 켜기를 원하면 `saver.ps1 on`을 실행한다. 원하지 않으면 꺼 둔 채로 끝낸다(스킬 둘은 꺼져 있어도 부르면 동작한다).
+- 완료 조건: ①~⑦ 파일 존재 · ⑧ 절이 규칙 파일에 있다 · `sub-explore.ps1`·`saver.ps1` 구문 검사 0 · `saver.ps1 status`가 `SAVER ON` 또는 `SAVER OFF`를 낸다 · 켰다면 **새 세션**에서 "토큰 절약 모드 규칙이 로드됐는지 알려 줘"에 내용을 답한다. 사본 탐색의 실제 1회는 사용자가 원할 때만 한다 — 저장소의 추적 파일이 서브 AI 회사로 나간다.
+- 쓰는 법: "토큰 절약 모드 켜 줘 / 꺼 줘 / 상태". 켜 두면 따로 부를 필요가 없다. 꺼 둔 채로는 "서브 AI 로 찾아 줘"(`sub-explore`)·"초안 맡겨 줘"(`sub-draft`)로 부른다. 기준(500줄·50KB·파일 5개·30줄)을 바꾸려면 `saver-rule.md`를 고치고 `saver.ps1 on`을 다시 실행한다. `status`의 숫자는 맡긴 횟수와 분량이지 절약한 토큰 수가 아니다.
+- 되돌리기: 끄기는 `saver.ps1 off`. 제거는 §7.
 
 ## 4. 설치 뒤 — 완료 보고와 다시 실행
 
@@ -758,6 +1015,8 @@ document.querySelectorAll('pre').forEach(function(pre){
 - **재구성**: 해당 단계의 파일을 백업하고 다시 만든다. 사용자가 고친 `prompts/*.md`는 차이를 보이고 묻는다. **서브 AI 바꾸기**도 재구성이다 — M2~M4를 새 제공자로 다시 하고 `config.json`의 `provider`를 바꾼다. 스킬·프롬프트는 제공자와 무관해 그대로 둔다. 이전 CLI를 지울지는 §7로 따로 묻는다.
 - **제거**: §7.
 
+절약 모드(M18)를 켜고 끄는 것은 재구성이 아니다 — `saver.ps1 on|off`.
+
 ## 5. 단디와의 경계 — 겹치거나 어긋나는 곳
 
 | 대상 | 겹침 | 이 문서의 처리 |
@@ -770,6 +1029,9 @@ document.querySelectorAll('pre').forEach(function(pre){
 | 04 §3(PR 자동 리뷰)·06 §3(클라우드 루틴) | M14·M15와 같은 일 | 04·06이 정본이다. 이 문서는 가리키기만 한다 |
 | `herdr-setup.md` | M12가 서브 AI의 herdr 통합을 더한다 | herdr 설치·Claude 통합(H5)은 `herdr-setup.md`가 맡는다 |
 | `terminal-setup.md`(psmux) | 서브 AI를 옆 칸에 띄워 볼 수 있다 | 비대화 호출은 멀티플렉서와 무관하다. 처리 없음 |
+| 단디 운용 프로필 `절약`(00 §C-6 · 01 §D-6 · 02 §F) | 둘 다 Claude 토큰을 아낀다 | 프로필은 Claude 쪽 설정(모델·effort·컨텍스트), M18은 일을 서브 AI로 옮긴다. 서로 독립이고 M18은 `dropin-applied`에 기록하지 않는다 |
+| 02 로스터의 탐색·조사 에이전트·agent-guard | `sub-explore`도 탐색을 맡는다 | `sub-explore`는 서브에이전트를 띄우지 않는다. 절약 모드가 꺼져 있으면 로스터대로 |
+| M11 자동 블록 | 절약 모드도 묻지 않고 맡긴다 | 절약 모드가 켜져 있으면 `saver-rule.md`의 기준이 우선한다 |
 | 단디 작업 중 추천(00 §C-4)·`dropin-applied` | 이 문서는 기록을 남기지 않고 추천 신호도 없다 | 독립 문서다. 상태는 `installed.json` |
 
 ## 6. 막혔을 때
@@ -781,12 +1043,16 @@ document.querySelectorAll('pre').forEach(function(pre){
 | `agy` 인증 오류 | 로그인 만료 | 사용자가 `agy`를 대화형으로 한 번 실행해 다시 로그인한다 |
 | 쿼터 오류 | 5시간·주간 쿼터 소진 | 기다린다. 유료 크레딧 스위치를 켜라고 권하지 않는다. 급하면 M6 |
 | 응답이 "파일을 읽지 못했다" | 24000자가 넘어 `input.txt`로 넘어갔는데 서브 AI가 읽기 승인을 못 받음 | `agy`는 사용자가 `agy` 안 `/permissions`에서 읽기를 허용하거나, 입력을 줄인다 |
+| 답 대신 "확인하고 있습니다" 같은 중간 메시지만 옴 · 표준오류에 `WARN_DENIED` | 서브 AI가 승인을 못 받은 동작을 건너뛰고 끝났다(`agy` 비대화 실행은 목록·검색 도구가 없어 폴더를 `read_file`로 읽으려다 거부된다) | M18 사본이면 `_ai_files.txt`가 만들어지는지 본다(`sub-explore.ps1` 블록 전문인지). 그 밖이면 `WARN_DENIED`의 동작 이름을 보이고 사용자가 `agy` 안 `/permissions`에서 정한다 |
 | `WARN_WORKTREE_CHANGED` | 서브 AI 실행 중 저장소 파일이 바뀌었다(auto 모드 자동 승인 또는 같은 폴더의 다른 세션) | 리뷰보다 먼저 `git status`·`git diff`를 보인다. 되돌릴지는 사용자가 정한다. 반복되면 `agy`의 `agentMode`를 사용자가 `/config`에서 기본(`""`)으로 바꾸게 안내한다 — 그러면 승인이 필요한 수정은 비대화 실행에서 건너뛴다 |
 | `codex`가 git 저장소가 아니라며 멈춤 | `codex exec`는 git 저장소 안 실행을 요구한다(격리 폴더는 저장소가 아니다) | `sub-run.ps1`의 `codex` 인수에 `--skip-git-repo-check`가 있는지 본다 |
 | `codex` 종료 코드가 0이 아님 | 로그인·네트워크·모델 이름 | 오류 원문을 보인다. 사용자가 `codex`를 대화형으로 실행해 확인한다 |
 | 한글이 깨짐 | 콘솔 인코딩 | `sub-run.ps1` 머리의 UTF-8 두 줄이 있는지 본다 |
 | 예약 작업만 실패 | 작업 스케줄러의 PATH·로그인 | M13 ③의 절대 경로 메모 |
 | 스킬이 목록에 없음 | 새 세션이 아님 · 위치 오타 | 새 세션을 연다 · `<skill 위치>/<이름>/SKILL.md` 경로를 확인한다 |
+| `TOO_LARGE` | 저장소 사본이 `snapshotMaxMB`를 넘는다 | `-Paths`로 범위를 좁히거나 `config.json`의 `snapshotMaxMB`를 올린다 |
+| 서브 AI가 "찾지 못함"만 답함 | 필요한 파일이 사본에 없다(추적되지 않는 파일 · 1MB 초과 · 비밀정보 이름) | 그 파일은 Claude가 직접 읽는다 |
+| 절약 모드를 켰는데 맡기지 않음 | 새 세션이 아님 · `.gitignore`에 `.ai-review/`가 없음 · 꺼져 있음 | 새 세션을 연다 · `saver.ps1 status`가 `SAVER ON`인지 본다 |
 
 ## 7. 되돌리기
 
@@ -794,9 +1060,10 @@ document.querySelectorAll('pre').forEach(function(pre){
 
 ```powershell
 # 스킬 (프로젝트 skill 이면 <저장소>/.claude/skills 아래)
-'cross-review','fresh-review','design-critique','spec-tests','sub-digest' | ForEach-Object { Remove-Item "$HOME/.claude/skills/$_" -Recurse -Force -ErrorAction SilentlyContinue }
+'cross-review','fresh-review','design-critique','spec-tests','sub-digest','sub-explore','sub-draft' | ForEach-Object { Remove-Item "$HOME/.claude/skills/$_" -Recurse -Force -ErrorAction SilentlyContinue }
 # 유도 규칙
 Remove-Item $HOME/.claude/rules/multi-ai.md -ErrorAction SilentlyContinue
+Remove-Item $HOME/.claude/rules/multi-ai-saver.md -ErrorAction SilentlyContinue
 # 예약 작업 (M13)
 Unregister-ScheduledTask -TaskName "multi-ai-weekly-check" -Confirm:$false
 # herdr 통합 (M12 — 한 쪽만 했으면 그 줄만)
@@ -810,18 +1077,22 @@ Remove-Item $HOME/.claude/multi-ai -Recurse -Force
 - **서브 AI CLI**(M2 — 따로 묻는다. 다른 용도로 쓰고 있을 수 있다): `agy`는 공식 제거 절차를 이 문서에서 확인하지 못했다(§8) — 설치 위치(`%LOCALAPPDATA%\agy\bin` 또는 `~/.local/bin/agy`)와 설정 폴더(`~/.gemini/antigravity-cli/`)를 보여 주고 사용자가 정한다. `codex`는 설치한 경로대로(`npm uninstall -g @openai/codex` · `brew uninstall --cask codex` · 독립 설치는 바이너리와 `~/.codex`) — 공식 문서로 확인한 뒤 진행한다.
 - **PR 자동 리뷰·클라우드 예약**(M14·M15): 04 §3·06 §3의 제거 절차를 따른다(04·06을 쓰지 않았으면 워크플로 파일 삭제·`/schedule`에서 삭제를 사용자가 한다).
 - **예전 이름 구성**(M0): 백업 폴더 `~/.claude/multi-ai/backup/legacy-*`에서 원래 경로로 복사하면 돌아간다 — 위 마지막 줄로 `multi-ai`를 지우기 **전에** 한다.
-- **확인**: `Test-Path`로 위 경로가 모두 False · 새 세션 스킬 목록에 다섯 이름이 없다 · 단디 PC면 `settings.json` 해시가 M1 값과 같다(M12를 되돌린 뒤).
+- **확인**: `Test-Path`로 위 경로가 모두 False · 새 세션 스킬 목록에 위 스킬 이름이 없다 · 단디 PC면 `settings.json` 해시가 M1 값과 같다(M12를 되돌린 뒤).
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
 
-- `sub-run.ps1`·`cross-review.ps1` — 실제 서브 AI(`agy`·`codex`)로는 실행하지 않았다. 확인한 것은 배관뿐이다: 2026-12-17 Windows PC 1대에서 `custom` 제공자에 표준입력을 그대로 돌려주는 로컬 명령을 넣어 지시문만·짧은 입력·빈 입력(`NO_INPUT`)·24000자 초과(`input.txt`)·파일 없음(종료 2)·잘못된 provider(종료 1)·격리 폴더 정리, 그리고 임시 저장소에서 `NO_DIFF`·`NOT_GIT`·`.env` 제외·`WARN_WORKTREE_CHANGED`를 확인했다. `weekly-check.ps1`은 실행하지 않았다. 원본(분기 없음, 저장소에서 직접 실행)은 Windows PC 1대에서 구성했고 교차 리뷰는 `NO_DIFF`까지만 확인했다
+- `sub-run.ps1`·`sub-explore.ps1` — 실제 서브 AI는 2026-12-17 `agy` 1.5.32로만, 공개 문서만 보내 두 경로를 확인했다: ① `sub-run.ps1`에 약 17만 자 문서를 넘겨 `input.txt`를 승인 없이 읽고 줄 번호가 맞는 답을 받았다(76초) ② `sub-explore.ps1`로 15개 파일 사본을 넘겨 `파일:줄` 근거가 원문과 맞는 답을 받았고 저장소 작업 트리는 그대로였다(50초). 그 과정에서 **`agy` 비대화 실행에는 목록·검색 도구가 없다**는 것을 확인했다 — 경로를 지정하는 `read_file`과 셸뿐이라, 명령 실행을 막은 지시문으로는 파일을 찾지 못하고 폴더를 `read_file`로 읽다 거부됐다(`denied_actions`, 표준오류 알림 없음, 답은 중간 메시지 한 줄). 사본에 `_ai_files.txt`(파일 목록)를 넣고 `WARN_DENIED`를 드러내게 고친 뒤 통과했다. `cross-review.ps1`과 `sub-draft`·`design-critique`·`spec-tests`의 실제 호출은 하지 않았다. 배관은 다음을 확인했다: 2026-12-17 Windows PC 1대에서 `custom` 제공자에 표준입력을 그대로 돌려주는 로컬 명령을 넣어 지시문만·짧은 입력·빈 입력(`NO_INPUT`)·24000자 초과(`input.txt`)·파일 없음(종료 2)·잘못된 provider(종료 1)·격리 폴더 정리, 그리고 임시 저장소에서 `NO_DIFF`·`NOT_GIT`·`.env` 제외·`WARN_WORKTREE_CHANGED`를 확인했다. `weekly-check.ps1`은 실행하지 않았다. 원본(분기 없음, 저장소에서 직접 실행)은 Windows PC 1대에서 구성했고 교차 리뷰는 `NO_DIFF`까지만 확인했다
 - 변경이 있는 브랜치에서 실제 교차 리뷰 1회 — 어느 제공자로도 아직 하지 않았다
-- `agy` — 비대화 실행의 **읽기 전용 모드는 문서에 없다**(auto 모드가 작업 폴더 수정을 자동 승인). 격리 폴더 + `--sandbox` + 작업 트리 대조로 줄였을 뿐 막은 것은 아니다 · `--sandbox`의 Windows 동작 · 24000자 넘는 입력의 `input.txt` 읽기가 승인 없이 되는지 · 공식 제거 절차 · 쿼터 실제 수치
+- `agy` — 비대화 실행의 **읽기 전용 모드는 문서에 없다**(auto 모드가 작업 폴더 수정을 자동 승인). 격리 폴더 + `--sandbox` + 작업 트리 대조로 줄였을 뿐 막은 것은 아니다 · `--sandbox`의 Windows 동작 · 공식 제거 절차 · `denied_actions`가 생기는 조건(폴더 읽기 외) · 쿼터 실제 수치
 - `codex` — 전 항목 실측 없음(2026-12-17 공식 문서 대조만): 표준입력 프롬프트(`exec -`)·`--sandbox read-only`·`--skip-git-repo-check`·`-C`의 조합, Windows 네이티브 샌드박스, 타임아웃 플래그 부재(무한 대기 가능), ChatGPT 요금제별 한도
 - 직접 지정(`custom`) — 읽기 전용 보장은 그 CLI의 설정에 달려 있다
 - macOS·Linux — `pwsh`로 같은 스크립트가 도는지
 - M13 작업 스케줄러에서 서브 AI 로그인이 유지되는 기간 · M14·M15는 이 문서로 실측하지 않았다(04·06 문서의 검증을 따른다)
 - 다른 모델의 지적이 실제 수정으로 이어지는 비율 — 사용자 환경에서 2주 기록(M5)으로 판단한다
+- `agy` auto 모드는 v1.5.14부터 **작업 폴더 밖 파일 읽기도 자동 승인**한다(2026-12-17 공식 headless 문서) — 격리 폴더는 서브 AI가 볼 곳을 좁힐 뿐 저장소·`.env` 읽기를 막지 않는다. 지시문(「파일을 수정하거나 명령을 실행하지 마세요」)과 `--sandbox`가 남은 방어다
+- M18 절약 폭 — 잰 적이 없다. `usage-log.csv`·`saver.ps1 status`는 맡긴 횟수와 분량만 보인다
+- M18 기준값(500줄·50KB · 파일 5개 · 초안 30줄)은 초기값이다 — 사용자 환경에서 조정한다
+- M18 사본 탐색의 `codex`·직접 지정 실측 없음 · 큰 저장소에서 사본 복사에 걸리는 시간
 
 ## 9. 근거
 
@@ -831,3 +1102,4 @@ Remove-Item $HOME/.claude/multi-ai -Recurse -Force
 - **Gemini CLI를 쓰지 않는 이유**: 2026-06-18부터 개인 Google AI Pro·Ultra 로그인을 받지 않고 API 키·기업 라이선스로만 동작한다([README](https://github.com/google-gemini/gemini-cli)). 구독만으로 쓰는 이 구성의 전제와 맞지 않는다 — API 키로 쓰려면 「직접 지정」으로 구성하고 별도 과금을 알린다.
 - **herdr 통합**: [Integrations](https://herdr.dev/tui/docs/integrations/)(`antigravity-cli`·`codex`)
 - **Claude Code**: [Memory — AGENTS.md](https://code.claude.com/docs/en/memory)(`CLAUDE.md`가 있으면 `AGENTS.md`를 읽지 않는 기본값) · 단디 01 §E
+- **클로드 토큰 절약 모드(M18)**: 새 CLI 플래그를 쓰지 않는다(격리 폴더·`--sandbox`·`read-only` 그대로). 효과를 잰 자료는 없다(§8).
