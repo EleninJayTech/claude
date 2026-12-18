@@ -101,7 +101,7 @@ if ($ptExe) {
   if (Test-Path -LiteralPath $ptCli) { "powerToysModules=$(((& $ptCli list --json 2>&1 | Out-String).Trim()) -replace '\s+', ' ')" }
 } else { 'powerToys=NOT FOUND' }
 "powerToysPolicy=HKLM:$(Test-Path 'HKLM:\SOFTWARE\Policies\PowerToys') HKCU:$(Test-Path 'HKCU:\SOFTWARE\Policies\PowerToys')"
-winget upgrade --disable-interactivity | Select-String 'Git\.Git|GitHub\.cli|OpenJS|Microsoft\.PowerShell|WindowsTerminal' | ForEach-Object { "upgradable=$($_.Line.Trim())" }
+winget upgrade --disable-interactivity | Select-String 'Git\.Git|GitHub\.cli|jqlang\.jq|sharkdp\.fd|OpenJS|Microsoft\.PowerShell|WindowsTerminal' | ForEach-Object { "upgradable=$($_.Line.Trim())" }
 
 Sec '1-8 disk'
 Get-Volume | Where-Object DriveLetter | ForEach-Object { "volume={0} sizeGB={1} freeGB={2}" -f $_.DriveLetter, [math]::Round($_.Size / 1GB, 1), [math]::Round($_.SizeRemaining / 1GB, 1) }

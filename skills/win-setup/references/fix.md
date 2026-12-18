@@ -119,10 +119,18 @@ Copy-Item "$env:USERPROFILE\.claude\settings.json" (Join-Path $env:LOCALAPPDATA 
 
 ## 2-6. CLI 도구 설치·업데이트 (2-3 이후)
 
+진단의 `jq`·`fd`·`gh` 줄과 `upgradable=` 줄을 읽어 도구마다 `NOT FOUND`면 설치, `upgradable=`에 있으면 업그레이드, 둘 다 아니면 건너뛴다. 아래에서 해당하는 줄만 실행한다.
+- `NOT FOUND`여도 `winget list --id <id> -e`에 나오면 설치하지 않는다 — 설치돼 있고 PATH에만 없는 것이다(새 터미널 탭에서 다시 보거나 2-2 PATH를 확인한다). 업그레이드 대상이면 업그레이드 줄만 쓴다.
+- 업그레이드가 메이저 버전을 바꾸면(`upgradable=` 줄의 현재·사용 가능 버전 비교) SKILL.md 규칙대로 먼저 묻는다.
 ```powershell
 $a = '--accept-package-agreements','--accept-source-agreements','--disable-interactivity'
+# 설치 — NOT FOUND인 도구만
 winget install --id jqlang.jq -e --source winget @a
 winget install --id sharkdp.fd -e --source winget @a
+winget install --id GitHub.cli -e --source winget @a     # MSI라 UAC가 뜰 수 있다
+# 업그레이드 — upgradable=에 나온 도구만
+winget upgrade --id jqlang.jq -e --source winget @a
+winget upgrade --id sharkdp.fd -e --source winget @a
 winget upgrade --id GitHub.cli -e --source winget @a     # MSI라 UAC가 뜰 수 있다
 ```
 - 포터블 패키지는 `%LOCALAPPDATA%\Microsoft\WinGet\Links`를 사용자 PATH에 추가한다. 정상 항목이다.
