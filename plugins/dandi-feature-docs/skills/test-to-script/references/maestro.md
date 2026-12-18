@@ -1,9 +1,12 @@
 # Maestro 변환 규칙
 
 ## 구성
-- `tests/maestro/config.yaml` 에 `appId` (PROJECT.md 의 패키지명 / 번들 ID).
+- `appId` 는 플로우 머리에 `appId: ${APP_ID}` 로만 쓴다. 값(PROJECT.md 의 패키지명 / 번들 ID)은
+  플로우·`config.yaml` 에 적지 않고 실행 때 넘긴다 (워크스페이스 `config.yaml` 에는 `appId` 키가 없다).
 - 로그인 등 공통 전제는 `tests/maestro/flows/login.yaml` 로 두고 `runFlow` 로 호출한다.
-- 계정은 `${TEST_USER_ID}` 처럼 환경변수 참조. `maestro test -e TEST_USER_ID=... ` 로 주입.
+- 계정은 `${TEST_USER_ID}`·`${TEST_USER_PW}` 처럼 환경변수 참조. 플로우가 쓰는 변수는 모두 `-e` 로 주입한다:
+  `maestro test -e APP_ID=... -e TEST_USER_ID=... -e TEST_USER_PW=... <경로>`.
+  값은 PROJECT.md 의 "위치" 에서 환경변수로 가져온다. 명령·문서에 값을 적지 않는다.
 
 ## 단계 → 명령 매핑
 | 문서 단계 | Maestro |

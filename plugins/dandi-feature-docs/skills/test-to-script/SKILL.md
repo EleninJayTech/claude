@@ -46,10 +46,11 @@ allowed-tools: Bash(git rev-parse *) Bash(npx playwright *) Bash(maestro *)
 - `docs/features/04_script_map.md` 에 행을 추가한다:
   `TC ID | 기능 | 스크립트 경로 | 변환일 | 문서 doc_version | 마지막 실행 결과`
 - PROJECT.md 의 "테스트 스크립트" 에 실행 명령을 적는다
-  (`npx playwright test tests/e2e/features`, `maestro test tests/maestro/`).
+  (`npx playwright test tests/e2e/features`, `maestro test -e APP_ID=... -e TEST_USER_ID=... -e TEST_USER_PW=... tests/maestro/`).
 - 변환 못 한 케이스와 사유를 보고한다.
 
 ## 실행 명령 (참고)
-- 전체: `npx playwright test tests/e2e/features` / `maestro test tests/maestro/`
-- 특정 TC: `npx playwright test -g "TC-F003-01"` / `maestro test tests/maestro/F-003_로그인.yaml`
+- 전체: `npx playwright test tests/e2e/features` / `maestro test -e APP_ID=... -e TEST_USER_ID=... -e TEST_USER_PW=... tests/maestro/`
+- 특정 TC: `npx playwright test -g "TC-F003-01"` / `maestro test -e APP_ID=... -e TEST_USER_ID=... -e TEST_USER_PW=... tests/maestro/F-003_로그인.yaml`
+- maestro 의 `-e` 값은 PROJECT.md 의 "위치" 에서 환경변수로 가져온다 (`references/maestro.md` 「구성」). 값을 적지 않는다.
 - 무인 정기 실행은 이 명령을 작업 스케줄러·CI 에 직접 걸거나 `claude -p "/dandi-feature-docs:feature-test"` 로 감싼다.
