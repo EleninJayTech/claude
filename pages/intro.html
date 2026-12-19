@@ -168,7 +168,7 @@ a{color:var(--y)}
 
 <div class="frame">
   <div class="topbar">
-    <span><b>Dandi</b> &middot; EleninJayTech / claude &middot; intro (18s) &middot; 2026-11-22</span>
+    <span><b>Dandi</b> &middot; EleninJayTech / claude &middot; intro (18s) &middot; 2026-12-19</span>
     <span><a href="../index.html">Guide</a> &middot; <a href="demo.html">Walkthrough</a> &middot; <a href="options.html">Dictionary</a> &middot; <a href="learn.html">Course</a> &middot; <a href="skills.html">Skill catalog</a> &middot; <a href="terminal.html">Terminal intro</a> · <a href="https://github.com/EleninJayTech/claude">GitHub</a></span>
   </div>
 
@@ -183,7 +183,7 @@ a{color:var(--y)}
   </div>
 
   <div class="ctrl">
-    <button id="btnPlay" aria-pressed="false">⏸</button>
+    <button id="btnPlay" aria-pressed="false">▶</button>
     <div class="bar" id="bar" role="slider" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="fill" id="fill"></div></div>
   </div>
   <p class="hint2">Click the frame or press space to play/pause &middot; click the bar to seek &middot; screen-record the 16:9 frame and you have a video &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</p>
@@ -330,7 +330,7 @@ const stage=document.getElementById("stage"), host=document.getElementById("host
       bar=document.getElementById("bar"), btnPlay=document.getElementById("btnPlay"),
       btnStart=document.getElementById("btnStart");
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let cur=-1, playing=false, timer=null, t0=0, remain=0, typeTimer=null, raf=null, ended=false;
+let cur=-1, playing=false, timer=null, t0=0, remain=0, typeTimer=null, raf=null, ended=false, typedEl=null, typedN=0;
 
 function setBg(m){ stage.classList.remove("w","b","y"); stage.classList.add(m); }
 function el(tag,cls,html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!==undefined)e.innerHTML=html; return e; }
@@ -343,8 +343,7 @@ function render(b){
     clearInterval(typeTimer);
     const tEl=c.querySelector("#typed");
     if(RM){ tEl.textContent=PROMPT; return; }
-    let i=0; typeTimer=setInterval(()=>{ tEl.textContent=PROMPT.slice(0,++i);
-      if(i>=PROMPT.length) clearInterval(typeTimer); },22);
+    typedEl=tEl; typedN=0; if(playing) typeOn();
   }
   else if(b.type==="select"){
     const p=el("div","panel fadeIn","<p class='hd'><span class='pr'>?</span> Mode: recommended — checked to fit the detected project</p>");
@@ -390,7 +389,12 @@ function render(b){
   }
 }
 
-function show(i){ clearTimeout(timer); clearInterval(typeTimer);
+function typeOn(){ clearInterval(typeTimer);
+  if(!typedEl || typedN>=PROMPT.length) return;
+  typeTimer=setInterval(()=>{ typedEl.textContent=PROMPT.slice(0,++typedN);
+    if(typedN>=PROMPT.length) clearInterval(typeTimer); },22); }
+
+function show(i){ clearTimeout(timer); clearInterval(typeTimer); typedEl=null;
   poster.classList.add("hide"); ended=false;
   cur=i; const b=BEATS[i]; render(b);
   if(b.type==="cta"){ finish(); return; }
@@ -416,10 +420,10 @@ function finish(){ playing=false; ended=true;
 function playOn(){ if(playing) return; playing=true;
   btnPlay.textContent="⏸"; btnPlay.setAttribute("aria-pressed","true");
   stage.classList.remove("paused");
-  if(cur<0){ show(0); } else { t0=performance.now(); schedule(); } tickLoop(); }
+  if(cur<0){ show(0); } else { t0=performance.now(); schedule(); typeOn(); } tickLoop(); }
 function pauseOn(){ if(!playing) return; playing=false;
   btnPlay.textContent="▶"; btnPlay.setAttribute("aria-pressed","false");
-  stage.classList.add("paused"); clearTimeout(timer); remain-=performance.now()-t0; }
+  stage.classList.add("paused"); clearTimeout(timer); clearInterval(typeTimer); remain-=performance.now()-t0; }
 
 function seek(i){ pauseOn(); show(Math.max(0,Math.min(i,BEATS.length-1))); tickLoop(); }
 

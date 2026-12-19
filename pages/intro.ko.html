@@ -168,7 +168,7 @@ a{color:var(--y)}
 
 <div class="frame">
   <div class="topbar">
-    <span><b>단디</b> · EleninJayTech / claude · 소개 (18초) · 2026-11-22</span>
+    <span><b>단디</b> · EleninJayTech / claude · 소개 (18초) · 2026-12-19</span>
     <span><a href="../index.ko.html">사용법</a> · <a href="demo.ko.html">설치 시연</a> · <a href="options.ko.html">옵션 사전</a> · <a href="learn.ko.html">학습 코스</a> · <a href="skills.ko.html">스킬 카탈로그</a> · <a href="terminal.ko.html">터미널 소개</a> · <a href="https://github.com/EleninJayTech/claude">GitHub</a></span>
   </div>
 
@@ -183,7 +183,7 @@ a{color:var(--y)}
   </div>
 
   <div class="ctrl">
-    <button id="btnPlay" aria-pressed="false">⏸</button>
+    <button id="btnPlay" aria-pressed="false">▶</button>
     <div class="bar" id="bar" role="slider" aria-label="진행" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><div class="fill" id="fill"></div></div>
   </div>
   <p class="hint2">화면 클릭·스페이스바: 재생/일시정지 · 막대 클릭: 이동 · 16:9 그대로 화면 녹화하면 유튜브용 영상 · 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</p>
@@ -330,7 +330,7 @@ const stage=document.getElementById("stage"), host=document.getElementById("host
       bar=document.getElementById("bar"), btnPlay=document.getElementById("btnPlay"),
       btnStart=document.getElementById("btnStart");
 const RM=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let cur=-1, playing=false, timer=null, t0=0, remain=0, typeTimer=null, raf=null, ended=false;
+let cur=-1, playing=false, timer=null, t0=0, remain=0, typeTimer=null, raf=null, ended=false, typedEl=null, typedN=0;
 
 function setBg(m){ stage.classList.remove("w","b","y"); stage.classList.add(m); }
 function el(tag,cls,html){ const e=document.createElement(tag); if(cls)e.className=cls; if(html!==undefined)e.innerHTML=html; return e; }
@@ -343,8 +343,7 @@ function render(b){
     clearInterval(typeTimer);
     const tEl=c.querySelector("#typed");
     if(RM){ tEl.textContent=PROMPT; return; }
-    let i=0; typeTimer=setInterval(()=>{ tEl.textContent=PROMPT.slice(0,++i);
-      if(i>=PROMPT.length) clearInterval(typeTimer); },22);
+    typedEl=tEl; typedN=0; if(playing) typeOn();
   }
   else if(b.type==="select"){
     const p=el("div","panel fadeIn","<p class='hd'><span class='pr'>?</span> 모드: 권장 — 감지된 프로젝트에 맞게 자동 체크</p>");
@@ -390,7 +389,12 @@ function render(b){
   }
 }
 
-function show(i){ clearTimeout(timer); clearInterval(typeTimer);
+function typeOn(){ clearInterval(typeTimer);
+  if(!typedEl || typedN>=PROMPT.length) return;
+  typeTimer=setInterval(()=>{ typedEl.textContent=PROMPT.slice(0,++typedN);
+    if(typedN>=PROMPT.length) clearInterval(typeTimer); },22); }
+
+function show(i){ clearTimeout(timer); clearInterval(typeTimer); typedEl=null;
   poster.classList.add("hide"); ended=false;
   cur=i; const b=BEATS[i]; render(b);
   if(b.type==="cta"){ finish(); return; }
@@ -416,10 +420,10 @@ function finish(){ playing=false; ended=true;
 function playOn(){ if(playing) return; playing=true;
   btnPlay.textContent="⏸"; btnPlay.setAttribute("aria-pressed","true");
   stage.classList.remove("paused");
-  if(cur<0){ show(0); } else { t0=performance.now(); schedule(); } tickLoop(); }
+  if(cur<0){ show(0); } else { t0=performance.now(); schedule(); typeOn(); } tickLoop(); }
 function pauseOn(){ if(!playing) return; playing=false;
   btnPlay.textContent="▶"; btnPlay.setAttribute("aria-pressed","false");
-  stage.classList.add("paused"); clearTimeout(timer); remain-=performance.now()-t0; }
+  stage.classList.add("paused"); clearTimeout(timer); clearInterval(typeTimer); remain-=performance.now()-t0; }
 
 function seek(i){ pauseOn(); show(Math.max(0,Math.min(i,BEATS.length-1))); tickLoop(); }
 
