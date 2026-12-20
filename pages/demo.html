@@ -148,7 +148,7 @@ footer{margin-top:36px;color:var(--ink-soft);font-size:13px;font-family:var(--sa
   <p>If something is already installed, you are asked whether to keep it first &mdash; nothing is overwritten silently. What each document does is on the <a href="../index.html">guide page</a>; what each install choice means is in the <a href="options.html">options dictionary</a>. To learn it from the ground up, take the <a href="learn.html">options course</a>.</p>
 </div>
 
-<footer>Dandi &middot; Install walkthrough &middot; 2026-12-04 &middot; This replay reproduces the real procedure of documents 00&ndash;06 (detect &rarr; choose mode and bundles &rarr; install &rarr; verify with evidence &rarr; record). Design follows the kr-ui-guide skill (repository skills/kr-ui-guide). &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
+<footer>Dandi &middot; Install walkthrough &middot; 2026-12-20 &middot; This replay reproduces the real procedure of documents 00&ndash;06 (detect &rarr; choose mode and bundles &rarr; install &rarr; verify with evidence &rarr; record). Design follows the kr-ui-guide skill (repository skills/kr-ui-guide). &middot; Fonts: Pretendard, IBM Plex Mono &mdash; both SIL Open Font License 1.1 (free for commercial use and web embedding)</footer>
 </div>
 
 <script>
@@ -285,13 +285,15 @@ function seek(n){ pause(); term.innerHTML=""; idx=0;
 function updateUI(){ const p=Math.round(idx/S.length*100);
   fill.style.width=p+"%"; bar.setAttribute("aria-valuenow",p);
   let cur=0; CH.forEach((c,i)=>{ if(idx>=c.step) cur=i; });
-  CH.forEach((c,i)=>c.btn.classList.toggle("cur", i===cur && idx>0)); }
+  CH.forEach((c,i)=>{ c.btn.classList.toggle("cur", i===cur && idx>0); c.btn.setAttribute("aria-selected", String(i===cur && idx>0)); }); }
 
 btnPlay.addEventListener("click",()=>{ playing ? pause() : play(); });
 btnRestart.addEventListener("click",()=>{ seek(0); play(); });
 btnSpeed.addEventListener("click",()=>{ spd=(spd+1)%SPEEDS.length; btnSpeed.textContent=SPEEDS[spd]+"×"; });
 bar.addEventListener("click",e=>{ const r=bar.getBoundingClientRect();
   seek(Math.round((e.clientX-r.left)/r.width*S.length)); play(); });
+bar.addEventListener("keydown",e=>{ const k={ArrowRight:idx+1,ArrowUp:idx+1,ArrowLeft:idx-1,ArrowDown:idx-1,Home:0,End:S.length}[e.key];
+  if(k===undefined) return; e.preventDefault(); seek(Math.max(0,Math.min(k,S.length))); });
 document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["BUTTON","A"].includes(e.target.tagName)){ e.preventDefault(); playing?pause():play(); } });
 updateUI();
 </script>

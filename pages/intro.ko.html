@@ -168,7 +168,7 @@ a{color:var(--y)}
 
 <div class="frame">
   <div class="topbar">
-    <span><b>단디</b> · EleninJayTech / claude · 소개 (18초) · 2026-12-19</span>
+    <span><b>단디</b> · EleninJayTech / claude · 소개 (18초) · 2026-12-20</span>
     <span><a href="../index.ko.html">사용법</a> · <a href="demo.ko.html">설치 시연</a> · <a href="options.ko.html">옵션 사전</a> · <a href="learn.ko.html">학습 코스</a> · <a href="skills.ko.html">스킬 카탈로그</a> · <a href="terminal.ko.html">터미널 소개</a> · <a href="https://github.com/EleninJayTech/claude">GitHub</a></span>
   </div>
 
@@ -434,6 +434,8 @@ bar.addEventListener("click",e=>{ const r=bar.getBoundingClientRect();
   const t=(e.clientX-r.left)/r.width*TOTAL; let s=0,i=0;
   for(;i<BEATS.length-1;i++){ s+=BEATS[i].d; if(t<s) break; }
   seek(i); playOn(); });
+bar.addEventListener("keydown",e=>{ const k={ArrowRight:cur+1,ArrowUp:cur+1,ArrowLeft:cur-1,ArrowDown:cur-1,Home:0,End:BEATS.length-1}[e.key];
+  if(k===undefined) return; e.preventDefault(); seek(k); });
 stage.addEventListener("click",e=>{ if(["BUTTON","A"].includes(e.target.tagName)) return;
   if(cur<0){ playOn(); return; } if(ended){ return; } playing?pauseOn():playOn(); });
 document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["BUTTON","A"].includes(e.target.tagName)){

@@ -148,7 +148,7 @@ footer{margin-top:36px;color:var(--ink-soft);font-size:13px;font-family:var(--sa
   <p>이미 설치된 것이 있으면 그대로 둘지 먼저 물어보고, 말없이 덮어쓰지 않습니다. 문서가 각각 무엇을 하는지는 <a href="../index.ko.html">사용법 페이지</a>에, 설치 중에 고르는 항목의 뜻은 <a href="options.ko.html">설치 옵션 사전</a>에 있습니다. 처음부터 차근차근 배우려면 <a href="learn.ko.html">설치 옵션 학습 코스</a>를 보세요.</p>
 </div>
 
-<footer>단디 · 설치 시연 페이지 · 2026-12-04 · 이 페이지의 시연은 00~06 문서의 실제 절차(감지 → 모드·번들 선택 → 설치 → 증거 검증 → 적용 기록)를 재현한 것입니다. 디자인은 kr-ui-guide 스킬(저장소 skills/kr-ui-guide) 기준을 따릅니다. · 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
+<footer>단디 · 설치 시연 페이지 · 2026-12-20 · 이 페이지의 시연은 00~06 문서의 실제 절차(감지 → 모드·번들 선택 → 설치 → 증거 검증 → 적용 기록)를 재현한 것입니다. 디자인은 kr-ui-guide 스킬(저장소 skills/kr-ui-guide) 기준을 따릅니다. · 글꼴: Pretendard, IBM Plex Mono — 둘 다 SIL 오픈 폰트 라이선스 1.1(상업 이용·웹 임베딩 무료)</footer>
 </div>
 
 <script>
@@ -285,13 +285,15 @@ function seek(n){ pause(); term.innerHTML=""; idx=0;
 function updateUI(){ const p=Math.round(idx/S.length*100);
   fill.style.width=p+"%"; bar.setAttribute("aria-valuenow",p);
   let cur=0; CH.forEach((c,i)=>{ if(idx>=c.step) cur=i; });
-  CH.forEach((c,i)=>c.btn.classList.toggle("cur", i===cur && idx>0)); }
+  CH.forEach((c,i)=>{ c.btn.classList.toggle("cur", i===cur && idx>0); c.btn.setAttribute("aria-selected", String(i===cur && idx>0)); }); }
 
 btnPlay.addEventListener("click",()=>{ playing ? pause() : play(); });
 btnRestart.addEventListener("click",()=>{ seek(0); play(); });
 btnSpeed.addEventListener("click",()=>{ spd=(spd+1)%SPEEDS.length; btnSpeed.textContent=SPEEDS[spd]+"×"; });
 bar.addEventListener("click",e=>{ const r=bar.getBoundingClientRect();
   seek(Math.round((e.clientX-r.left)/r.width*S.length)); play(); });
+bar.addEventListener("keydown",e=>{ const k={ArrowRight:idx+1,ArrowUp:idx+1,ArrowLeft:idx-1,ArrowDown:idx-1,Home:0,End:S.length}[e.key];
+  if(k===undefined) return; e.preventDefault(); seek(Math.max(0,Math.min(k,S.length))); });
 document.addEventListener("keydown",e=>{ if(e.code==="Space" && !["BUTTON","A"].includes(e.target.tagName)){ e.preventDefault(); playing?pause():play(); } });
 updateUI();
 </script>
