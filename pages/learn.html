@@ -678,7 +678,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
 </div>
 
 <footer>
-  Dandi &middot; Install options course &middot; 2026-12-12<br>
+  Dandi &middot; Install options course &middot; 2026-12-20<br>
   The source of truth for each item is its own document (01&ndash;06). This page exists for people to learn from; it does not change the install procedure. Progress is stored only in this browser&rsquo;s localStorage.<br>
   저장소: github.com/EleninJayTech/claude ·
   <a href="../index.html">Guide</a> &middot; <a href="intro.html">Intro</a> &middot; <a href="demo.html">Walkthrough</a> &middot; <a href="options.html">Dictionary</a> &middot; <a href="skills.html">Skill catalog</a> &middot; <a href="terminal.html">Terminal intro</a><br>
@@ -794,6 +794,7 @@ function renderNav(){
 }
 
 function goto(i){
+  $('resumeBox').classList.remove('show');
   cur=Math.max(0,Math.min(LAST,i));
   chapEls.forEach(function(el){ el.hidden = +el.getAttribute('data-ch')!==cur; });
   $('prevBtn').disabled = cur===0;
@@ -1077,13 +1078,15 @@ drawFinal();
 
 /* ───────── 시작 ───────── */
 renderNav();
-if(state.last>0 || state.done.length){
-  var rb=$('resumeBox');
-  rb.innerHTML='Last time you reached chapter '+state.last+' ('+CHAPTERS[state.last]+'). <button class="btn next" style="margin-left:8px;padding:6px 14px;font-size:13.5px" id="resumeGo">Continue \u2192</button>';
-  rb.classList.add('show');
-  document.getElementById('resumeGo').addEventListener('click',function(){ goto(state.last); });
-}
+var resumeAt=state.last;
 goto(0);
+state.last=resumeAt; save();
+if(resumeAt>0 || state.done.length){
+  var rb=$('resumeBox');
+  rb.innerHTML='Last time you reached chapter '+resumeAt+' ('+CHAPTERS[resumeAt]+'). <button class="btn next" style="margin-left:8px;padding:6px 14px;font-size:13.5px" id="resumeGo">Continue \u2192</button>';
+  rb.classList.add('show');
+  document.getElementById('resumeGo').addEventListener('click',function(){ goto(resumeAt); });
+}
 </script>
 
 <script>
