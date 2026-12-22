@@ -1,6 +1,6 @@
 # Claude Code 통합 구성 — 범용 마스터 (드롭인 적용)
 
-> **문서 버전: v1.129** · 최종 갱신: **2026-12-14** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
+> **문서 버전: v1.130** · 최종 갱신: **2026-12-21** · **최근 재검증: 2026-11-22** · 기준: Claude Code v2.1.330 (Opus 5.5 · Sonnet 5.5 · Haiku 5.5 · Fable 5.2)
 >
 > | 버전 | 날짜 | 변경 내용 |
 > | --- | --- | --- |
@@ -23,6 +23,7 @@
 > | v1.127 | 2026-11-29 | **공식 best-practices 대조(영상 검증)** — §E 서두 CLAUDE.md 내용 기준을 "코드로 알 수 없는 것만"으로 정정(아키텍처 서술 제외) · §D-2 팁에 강조 표현 과적용·강제는 hooks/deny · §D-6 재촉 문구와 effort·`be ambitious`(범위) · §G에 `Esc`·`/rewind`(Bash 변경 미복원)·인터뷰→SPEC→새 세션. 목표(R43): 1·5·4·8 |
 > | v1.128 | 2026-11-29 | **§D-2 `## 10.`에 보안검사 요청 시 조합 추천 한 문장**(ⓖ 산출물 — 배포 전 보안 점검을 요청받으면 결정적 검사는 차단, AI 리뷰는 권고 층으로 프로젝트에 맞는 조합을 추천한다. 기준은 04 푸터, 설치 항목·화면 선택지는 그대로) · R64. **목표(R43)**: 1 — 실행마다 결과가 다른 AI 리뷰를 차단 판정에 쓰지 않는다 · 8 — 보안 도구를 모르는 사람이 요청 한 번으로 구성 방향을 안내받는다 |
 > | v1.129 | 2026-12-14 | **§J 입력 단계(프롬프트에 붙여넣은 키) 한 줄** — deny·샌드박스·CI가 보지 않는 사람의 입력을 `UserPromptSubmit` 훅으로 처리 전 거부할 수 있다는 것과 그 한계(전사·`history.jsonl` 잔존·30초 타임아웃 통과→`onFailure: "block"`·자동 턴에도 실행), 붙여넣은 뒤 할 일(키 폐기·`claude purge`·`cleanupPeriodDays`) · §L 재검증 줄. 형식은 공식 hooks 문서로 위임(스크립트·패턴 목록 없음 — 훅 배포는 STR-005 재판단 조건). 목표 8: 사람이 붙여넣은 키는 deny·샌드박스·CI 어디에도 걸리지 않고 훅으로 막아도 로컬 기록엔 남는다는 것과 그 뒤 할 일을 셋업 시점에 알린다 |
+> | v1.130 | 2026-12-21 | §D-1 폴더 생성 명령의 첫 줄을 사용자 이름 자리표시자로 고정한 `cd` 대신 `Set-Location $HOME`으로 — 자리표시자가 남거나 프로필 폴더가 다른 PC에서 `cd`가 실패하면 뒤 줄이 설치 대상 프로젝트 안에 `.claude/skills/`를 만들었다 · 블록 아래에 글로벌 스킬 폴더는 항상 `~/.claude/skills/`라는 한 줄. **목표(R43)**: 1 — 문서대로 따라 하면 글로벌 구성이 어긋나지 않고 깔린다 |
 > ※ 갱신 시: 이 표에 한 줄 추가 + 하단 "문서 정보" 날짜 수정 + §L 재검증 체크리스트 수행.
 
 > **사용법**: 이 파일을 아무 프로젝트 루트(또는 `docs/`)에 넣고 Claude에게
@@ -101,7 +102,7 @@
 
 ### D-1. 폴더
 ```powershell
-cd C:/Users/<내계정>
+Set-Location $HOME
 New-Item -ItemType Directory -Path .claude/skills/resume -Force
 New-Item -ItemType Directory -Path .claude/skills/wrap -Force
 New-Item -ItemType Directory -Path .claude/skills/dropin-apply -Force
@@ -111,7 +112,7 @@ New-Item -ItemType Directory -Path .claude/skills/dropin-sync -Force
 New-Item -ItemType Directory -Path .claude/skills/dropin-pick -Force
 New-Item -ItemType Directory -Path .claude/skills/scope -Force
 ```
-> 위 폴더들이다(개수는 세지 않는다 — R14, 늘어나면 이 문장 대신 위 코드블록이 정본이다) — §D-4가 `dropin-` 계열과 `scope`를 복사해 넣고 §D-5가 **위 폴더 전부**의 자동완성을 성공 기준으로 삼는다.
+> 글로벌 스킬 폴더는 항상 `~/.claude/skills/`다 — 프로젝트 안에 만들지 않는다. 위 폴더들이다(개수는 세지 않는다 — R14, 늘어나면 이 문장 대신 위 코드블록이 정본이다) — §D-4가 `dropin-` 계열과 `scope`를 복사해 넣고 §D-5가 **위 폴더 전부**의 자동완성을 성공 기준으로 삼는다.
 > **별칭**: 00 STEP 3의 `별칭=`이 `없음`이 아니면 **위 폴더명에 그대로 적용**한다(`dandi-resume`·`resume-dandi`). 폴더명을 바꾸면 **각 `SKILL.md`의 frontmatter `name:`도 같은 값으로** 바꾼다 — 둘이 다르면 그 스킬은 호출되지 않는다. 본문 치환 규칙은 §F-2 서두. **00 없이 단독 적용이면 그 자리에서 묻는다**(기본 `없음`).
 
 ### D-2. 글로벌 `CLAUDE.md` (행동 규칙) — `~/.claude/CLAUDE.md`
@@ -660,5 +661,5 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 ## 핵심 출처 🟢
 IDE 통합·`--add-dir`(ide-integrations·large-codebases) / permissions·deny 한계 / hooks / skills / memory·auto-memory — 모두 `code.claude.com/docs` 및 `docs.anthropic.com`.
 
-**문서 정보** — 통합 마스터(범용) **v1.129**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
-최종 갱신: 2026-12-14 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
+**문서 정보** — 통합 마스터(범용) **v1.130**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
+최종 갱신: 2026-12-21 · 최근 재검증: 2026-11-22 / 참조: Claude Code v2.1.330, Opus 5.5(v2.1.280+) · Sonnet 5.5(v2.1.284+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
