@@ -59,9 +59,9 @@ Types change as records pile up. But **the only way to change them is to edit th
 - When proposing, report **how many files would have to move.**
 - Changing a type means **moving the folder and fixing each file's frontmatter `type:` together.**
   There is no index, so these two are all the type information there is — **fix only one and search breaks.**
-- After editing the table, **also update `types` in `.claude/kb-dashboard.json`.** The dashboard (`{{CMD_DASH}}`) reads only that file — otherwise records of a new type drop out of the page as "format warnings".
+- After editing the table, **also update `types` in `.claude/kb-dashboard.json`.** The dashboard (`{{CMD_DASH}}`) reads only that file — otherwise records of a new type drop out of the page as "format warnings". Do not put {{NON_TYPES}} in `types` — the dashboard reads them separately.
 
-## Frontmatter — required in every record file
+## Frontmatter — required in every record file (except `{{OUT_TYPE}}`)
 
 ```yaml
 ---
@@ -97,10 +97,14 @@ A document with empty `tags` is practically unfindable.
 Write **one item per line** in `{{P}}{{TODO_FILE}}`.
 
 ```text
-- [doing] Draft the blog post — project:blog-redesign · due:2026-01-20 · added:2026-01-15
+- [doing] Draft the blog post — project:blog-redesign · due:2026-01-20 · added:2026-01-15 · status:outline finished · checked:2026-01-17 no progress
+- [done] Renew the domain — project:blog-redesign · added:2026-01-10 · status:extended for a year · done:2026-01-12
 ```
 
 - There are only four states: `todo` `doing` `hold` `done`. To change a state, **replace only the word inside the brackets.**
+- `status` is the last thing done, in one line. When it changes, replace it instead of adding to it.
+- `checked` is the day the line was compared with the real repository, and the result (written by `{{CMD_REFRESH}}`). **Only one per line**, with the date after the key (`checked:YYYY-MM-DD <one line>`).
+- When a line becomes `done`, add `done:YYYY-MM-DD`.
 - Query with something like `grep "\[doing\]"`.
 - When `[done]` passes 20 lines, move them to `{{P}}{{ARCHIVE_DIR}}/done-YYYY.md`.
 - If an item needs a longer explanation, make it a record file and keep one line plus the file path in the todo file.
@@ -122,6 +126,16 @@ Write easy-to-forget things in `{{P}}{{INV_FILE}}`, **one item per line**. The d
 - **Never write values** — for tokens, passwords and notification topics, write only the name and where it is kept.
 
 <!--endif-->
+## Dashboard script
+
+The commands that write one-line records are in the dashboard skill's script. Look in this order and use the first one that exists.
+
+1. `~/.claude/skills/{{DASH_DIR}}/scripts/kb-dashboard.mjs`
+2. `.claude/skills/{{DASH_DIR}}/scripts/kb-dashboard.mjs` in this repository
+3. Plugin: the most recent `{{DASH_DIR}}/scripts/kb-dashboard.mjs` under `~/.claude/plugins/cache/`
+
+If there is none, say that the dashboard skill is not installed.
+
 ## Writing principles — the reader is Claude, not a person
 
 The user does not read these files directly. They ask and get answers. So write **for search and recombination.**

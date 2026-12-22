@@ -18,6 +18,10 @@ Run `claude` in this folder and use the commands below.
 | `{{CMD_FIND}} <question>` | Answer from the stored records |
 <!--if:todo-->
 | `{{CMD_TODO}}` | List, add and change todos |
+| `{{CMD_REFRESH}}` | Check open todos against the real repositories and update their status |
+<!--endif-->
+<!--if:upkeep-->
+| `{{CMD_SYNC}}` | Refresh todos, check the inventory and rebuild the dashboard in one go |
 <!--endif-->
 | `{{CMD_REPORT}} <topic>` | Collect related records into an md or html output |
 | `{{CMD_DASH}}` | See every record on one local HTML page (when the Dandi `kb-dashboard` skill is installed) |
@@ -64,6 +68,8 @@ To add a PC:
 1. Clone this repository on that PC — `git clone <remote URL>`.
 2. Run `claude` in the clone and call the knowledge base setup skill (`kb-init`). It asks for the PC name and whether it is a work or personal PC, then creates that PC's folder.
 3. Call `{{CMD_DASH}}`; the dashboard is published with one more tab.
+
+If you replaced a PC, the new one can take over the old one's folder: clone the repository on the new PC, call `kb-init` and choose **"take over the old PC's name"**. The old PC can no longer publish. If you keep an inventory, change the host name only on `pc:<old host name>` lines for things you set up again on the new PC, and delete the rest.
 
 To keep only this PC's folder on it, clone with sparse-checkout. **Never leave out `.claude`, `{{SHARE_DIR}}` or `{{COMMON_DIR}}`.**
 

@@ -110,13 +110,15 @@ export function probe({ timeoutMs = 20000 } = {}) {
 const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 
 // 명령줄에서 이름만 — 첫 토큰의 파일 이름 + 스크립트 파일 이름. 인수 값은 꺼내지 않는다.
-function hookLabel(cmd) {
+// src(스크립트 전체 경로)는 같은 이름의 다른 파일을 가르는 데만 쓰고 readClaude가 지운다 — 밖으로 내보내지 않는다.
+function hookName(cmd) {
   const toks = String(cmd || '').match(/"[^"]*"|\S+/g) || [];
-  if (!toks.length) return '';
-  if (/[=(@;|&{}$]/.test(toks[0])) return '(inline)'; // 인라인 코드는 조각도 내보내지 않는다
+  if (!toks.length) return { label: '', file: '', src: '' };
+  if (/[=(@;|&{}$]/.test(toks[0])) return { label: '(inline)', file: '', src: '' }; // 인라인 코드는 조각도 내보내지 않는다
   const first = baseOf(toks[0]).slice(0, 40);
-  const script = toks.map(t => t.replace(/"/g, '')).find(t => /\.(ps1|mjs|cjs|js|py|sh|bat|cmd)$/i.test(t));
-  return script && baseOf(script) !== first ? `${first} ${baseOf(script)}` : first;
+  const src = toks.map(t => t.replace(/"/g, '')).find(t => /\.(ps1|mjs|cjs|js|py|sh|bat|cmd)$/i.test(t)) || '';
+  const file = baseOf(src);
+  return { label: file && file !== first ? `${first} ${file}` : first, file, src };
 }
 
 function hooksOf(obj, scope) {
@@ -126,11 +128,27 @@ function hooksOf(obj, scope) {
   for (const [event, groups] of Object.entries(h)) {
     for (const g of toArr(groups)) {
       const matcher = (g && g.matcher) || '*';
-      const labels = toArr(g && g.hooks).map(x => hookLabel(x && x.command)).filter(Boolean);
-      out.push({ scope, event, matcher, label: labels.join(', '), id: `hook:${scope}/${event}/${matcher}` });
+      const list = toArr(g && g.hooks);
+      for (const x of list.length ? list : [null]) out.push({ scope, event, matcher, ...hookName(x && x.command), id: `hook:${scope}/${event}/${matcher}` });
     }
   }
   return out;
+}
+
+// 같은 범위에 이름이 같은 다른 스크립트가 있으면 nth로 가른다(0, 1, …). 경로(src)는 여기서 지운다.
+function numberScripts(hooks, home) {
+  const seen = new Map();
+  for (const h of hooks) {
+    const p = h.src.replace(/^(~|\$HOME|\$\{HOME\}|\$env:USERPROFILE|%USERPROFILE%)(?=[\\/])/i, () => home).replace(/[\\/]+/g, '/').toLowerCase();
+    delete h.src;
+    if (!h.file) { h.nth = 0; continue; }
+    const k = h.scope + '#' + h.file.toLowerCase();
+    if (!seen.has(k)) seen.set(k, []);
+    const list = seen.get(k);
+    if (!list.includes(p)) list.push(p);
+    h.nth = list.indexOf(p);
+  }
+  return hooks;
 }
 
 export function readClaude(root, home = os.homedir()) {
@@ -156,7 +174,7 @@ export function readClaude(root, home = os.homedir()) {
   for (const [p, v] of Object.entries(cj.projects || {})) if (v && norm(p) === norm(root)) for (const k of Object.keys(v.mcpServers || {})) mcp.add(k);
   for (const k of Object.keys((readJson(path.join(root, '.mcp.json')) || {}).mcpServers || {})) mcp.add(k);
   return {
-    hooks, plugins,
+    hooks: numberScripts(hooks, home), plugins,
     marketplaces: Object.keys(user.extraKnownMarketplaces || {}),
     channel: typeof user.autoUpdatesChannel === 'string' ? user.autoUpdatesChannel : '',
     mcp: [...mcp].sort(),

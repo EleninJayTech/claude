@@ -1,22 +1,26 @@
 #!/usr/bin/env node
 // kb-init — 빈 폴더에 마크다운 지식 베이스 한 벌을 만든다(kb-dashboard가 바로 읽는 설정 포함).
 // 사용: node kb-init.mjs <plan|apply|selftest> --root <폴더> --answers <답 JSON 파일>
+//       node kb-init.mjs update --root <지식 베이스> [--apply <id,…|missing>] [--show <id>]
+//       node kb-init.mjs connect <on|off|status> --root <지식 베이스> [--target <대상>] [--after none|commit|push] [--dry]
 //       node kb-init.mjs join --root <공유 모드 지식 베이스> --pc <PC 이름> --kind <work|personal> [--dry]
 // 원칙: 외부 패키지 없음(Node 18+) · 있는 파일은 쓰지 않는다 · 루트 CLAUDE.md나 대시보드 설정이 있으면 거부 ·
-//       루트 밖에는 쓰지 않는다 · git 명령을 실행하지 않는다.
+//       루트 밖에는 쓰지 않는다(예외: connect — ~/.claude의 연결 파일과 settings.json 한 항목, 백업 뒤) · git 명령을 실행하지 않는다.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 class Fail extends Error { constructor(msg, code = 2) { super(msg); this.code = code; } }
 const fail = (msg, code = 2) => { throw new Fail(msg, code); };
 
+const TEMPLATE_VERSION = 2; // 템플릿의 절·스킬 구성이 바뀌면 올린다(.claude/kb-init.json에 남는다)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = path.join(HERE, '..', 'templates');
 const TEMPLATE_FILES = ['claude-root.md', 'claude-target.md', 'claude-local-example.md', 'readme.md',
-  'skill-log.md', 'skill-find.md', 'skill-todo.md', 'skill-report.md'];
-const TYPE_KEYS = ['meeting', 'project', 'issue', 'howto', 'prompt', 'achievement', 'tip', 'reference'];
+  'skill-log.md', 'skill-find.md', 'skill-todo.md', 'skill-report.md', 'skill-refresh.md', 'skill-sync.md', 'claude-remote.md', 'connect-rule.md'];
+const TYPE_KEYS = ['meeting', 'project', 'issue', 'howto', 'prompt', 'policy', 'achievement', 'tip', 'reference'];
 
 // ---------- 프리셋 (키 집합은 selftest가 대조한다) ----------
 // types: [이름=폴더, 무엇, 파일명 규칙, 예]
@@ -28,6 +32,7 @@ export const PRESET = {
       issue: ['이슈', '문제와 해결 방안', '`대상-증상.md`', '`프린터-연결-끊김.md`'],
       howto: ['절차', '재사용하는 방법·설정 기록', '`무엇-하는법.md`', '`포맷-후-설정.md`'],
       prompt: ['프롬프트', '자주 쓰는 AI 프롬프트', '`용도.md`', '`주간보고-작성.md`'],
+      policy: ['정책', '정해진 규칙·방침·결정 — 누가·언제·적용 범위', '`주제.md`', '`배포-승인-절차.md`'],
       achievement: ['성과', '성과 기록(평가 근거)', '`YYYY.md` 연도별 누적', '`2026.md`'],
       tip: ['팁', '짧은 요령·단축키·알아 두면 좋은 것', '`주제.md`', '`git-워크트리.md`'],
       reference: ['참고', '위 어디에도 안 맞는 것', '`주제.md`', '`자주-쓰는-주소.md`'],
@@ -35,7 +40,9 @@ export const PRESET = {
     todoType: '할일', todoFile: '할일.md', todoHeading: '할일',
     artType: '아티팩트', artFile: '아티팩트.md', artHeading: '아티팩트',
     invType: '인벤토리', invFile: '인벤토리.md', invHeading: '인벤토리',
+    outType: '산출물', outWhat: c => `밖으로 내는 결과물 — \`${c}\` 결과·제출 자료`, outRule: '`YYYY-MM-DD-주제.<md·html>`, 파일이 여럿이면 같은 이름의 폴더. **frontmatter 없음**(그대로 내보내므로 파일명으로 찾는다)', outEx: '`2026-01-15-주간보고.md`',
     outDir: '산출물', archiveDir: '보관',
+    headTable: '분류 체계', headScript: '대시보드 스크립트', noTarget: '없음', after: { none: '파일만', commit: '커밋', push: '커밋·푸시' },
     states: ['할일', '진행중', '보류', '완료'], done: '완료',
     keys: { project: '프로젝트', due: '기한', added: '등록', since: '대기' },
     kind: { work: '회사', personal: '개인' },
@@ -50,9 +57,9 @@ export const PRESET = {
       '<!-- 토큰·비밀번호·알림 토픽의 값은 쓰지 않는다. 이름과 관리 위치만 적는다. -->',
     ],
     todoComments: a => [
-      '<!-- 형식: - [상태] 제목 — 프로젝트:<이름> · 기한:<YYYY-MM-DD> · 등록:<YYYY-MM-DD> · <메모> -->',
+      '<!-- 형식: - [상태] 제목 — 프로젝트:<이름> · 기한:<YYYY-MM-DD> · 등록:<YYYY-MM-DD> · 현황:<마지막으로 한 일> · 확인:<YYYY-MM-DD> <한 줄> · 완료:<YYYY-MM-DD> -->',
       '<!-- 상태: 할일 | 진행중 | 보류 | 완료  (대괄호 안 단어만 교체한다) -->',
-      '<!-- 프로젝트·기한·메모는 없으면 생략. 등록일은 항상 적는다. -->',
+      '<!-- 등록일만 항상 적고 나머지는 없으면 생략한다. 확인은 한 줄에 하나만 둔다. -->',
       `<!-- [완료]가 20줄을 넘으면 ${a}/완료-YYYY.md 로 옮긴다. -->`,
     ],
   },
@@ -63,6 +70,7 @@ export const PRESET = {
       issue: ['issue', 'A problem and its fix', '`subject-symptom.md`', '`printer-drops-connection.md`'],
       howto: ['howto', 'Reusable steps and settings', '`how-to-what.md`', '`setup-after-reinstall.md`'],
       prompt: ['prompt', 'Prompts you reuse', '`purpose.md`', '`weekly-report.md`'],
+      policy: ['policy', 'Rules, policies and decisions — who, when, what they cover', '`topic.md`', '`deploy-approval.md`'],
       achievement: ['achievement', 'Achievements (review evidence)', '`YYYY.md`, one per year', '`2026.md`'],
       tip: ['tip', 'Short tips and shortcuts', '`topic.md`', '`git-worktree.md`'],
       reference: ['reference', 'Anything that fits nowhere else', '`topic.md`', '`useful-addresses.md`'],
@@ -70,7 +78,9 @@ export const PRESET = {
     todoType: 'todo', todoFile: 'todo.md', todoHeading: 'Todo',
     artType: 'artifact', artFile: 'artifacts.md', artHeading: 'Artifacts',
     invType: 'inventory', invFile: 'inventory.md', invHeading: 'Inventory',
+    outType: 'output', outWhat: c => `Results that go outside — \`${c}\` output, documents to submit`, outRule: '`YYYY-MM-DD-topic.<md or html>`; several files go in a folder of that name. **No frontmatter** (sent out as is, so found by file name)', outEx: '`2026-01-15-weekly-report.md`',
     outDir: 'outputs', archiveDir: 'archive',
+    headTable: 'Classification', headScript: 'Dashboard script', noTarget: 'none', after: { none: 'files only', commit: 'commit', push: 'commit and push' },
     states: ['todo', 'doing', 'hold', 'done'], done: 'done',
     keys: { project: 'project', due: 'due', added: 'added', since: 'since' },
     kind: { work: 'work', personal: 'personal' },
@@ -85,9 +95,9 @@ export const PRESET = {
       '<!-- Never write the value of a token, password or notification topic. Only its name and where it is kept. -->',
     ],
     todoComments: a => [
-      '<!-- format: - [state] title — project:<name> · due:<YYYY-MM-DD> · added:<YYYY-MM-DD> · <note> -->',
+      '<!-- format: - [state] title — project:<name> · due:<YYYY-MM-DD> · added:<YYYY-MM-DD> · status:<last thing done> · checked:<YYYY-MM-DD> <one line> · done:<YYYY-MM-DD> -->',
       '<!-- states: todo | doing | hold | done  (replace only the word inside the brackets) -->',
-      '<!-- project, due and note are optional. Always write the added date. -->',
+      '<!-- Always write the added date; the rest is optional. Only one checked field per line. -->',
       `<!-- When [done] passes 20 lines, move them to ${a}/done-YYYY.md -->`,
     ],
   },
@@ -193,6 +203,7 @@ export function buildFiles(A, day = today()) {
   for (const k of A.types) if (k !== 'reference') { const [n, w, r, e] = T(k); rows.push(`| \`${n}\` | ${w} | \`${P}${n}/\` | ${r} | ${e} |`); }
   if (A.artifacts) rows.push(`| \`${L.artType}\` | ${L.artWhat} | \`${P}${L.artFile}\`${L.oneLine} | ${L.single}${L.artWrites(A.dashboardCmd)} | — |`);
   if (A.inventory) rows.push(`| \`${L.invType}\` | ${L.invWhat} | \`${P}${L.invFile}\`${L.oneLine} | ${L.single}${L.invWrites(A.dashboardCmd)} | — |`);
+  rows.push(`| \`${L.outType}\` | ${L.outWhat(cmd('report'))} | \`${P}${L.outDir}/\` | ${L.outRule} | ${L.outEx} |`);
   { const [n, w, r, e] = T('reference'); rows.push(`| \`${n}\` | ${w} | \`${P}${n}/\` | ${r} | ${e} |`); }
 
   const sharedDirs = A.shared ? [A.types.includes('prompt') ? T('prompt')[0] : null, ref].filter(Boolean) : [];
@@ -213,18 +224,23 @@ export function buildFiles(A, day = today()) {
     REF: ref, TODO_FILE: L.todoFile, ART_FILE: L.artFile, INV_FILE: L.invFile, SINCE_KEY: L.keys.since, OUT_DIR: L.outDir, ARCHIVE_DIR: L.archiveDir,
     CMD_LOG: cmd('log'), CMD_FIND: cmd('find'), CMD_TODO: cmd('todo'), CMD_REPORT: cmd('report'),
     NAME_LOG: name('log'), NAME_FIND: name('find'), NAME_TODO: name('todo'), NAME_REPORT: name('report'),
+    CMD_REFRESH: cmd('refresh'), CMD_SYNC: cmd('sync'), NAME_REFRESH: name('refresh'), NAME_SYNC: name('sync'),
+    OUT_TYPE: L.outType, NON_TYPES: [A.todo && L.todoType, A.artifacts && L.artType, A.inventory && L.invType, L.outType].filter(Boolean).map(x => `\`${x}\``).join(L.dirSep),
+    DASH_DIR: A.dashboardCmd.slice(1).split(':').pop(),
     CMD_DASH: A.dashboardCmd, FOLDER_TREE: tree.join('\n'),
     SPARSE_LINES: sync ? `git sparse-checkout set .claude dashboard ${A.shared} ${A.targets[0].dir}`
       : A.targets.map(t => `git sparse-checkout set .claude${A.shared ? ' ' + A.shared : ''} ${t.dir}   # ${L.kind[t.kind]}`).join('\n'),
     TARGET_DIR: '', TARGET_KIND: '', SHARE_DIR: 'dashboard', COMMON_DIR: A.shared || '',
   };
-  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, inventory: A.inventory, work: false,
+  const flags = { multi, many: A.targets.length > 1, shared: !!A.shared, todo: A.todo, artifacts: A.artifacts, inventory: A.inventory, upkeep: A.todo && A.inventory, work: false,
     sync, folders: multi && !sync, sharedonly: !!A.shared && !sync };
   const r = (file, v = {}, f = {}) => render(tpl(A.lang, file), { ...vars, ...v }, { ...flags, ...f });
 
   const files = [];
   const add = (p, content) => files.push({ path: p, content: content.endsWith('\n') || content === '' ? content : content + '\n' });
-  add('CLAUDE.md', r('claude-root.md'));
+  const rootMd = r('claude-root.md');
+  add('CLAUDE.md', rootMd);
+  add('.claude/kb-init.json', JSON.stringify({ template: TEMPLATE_VERSION, sections: hashes(units(rootMd)) }, null, 2));
   add('README.md', r('readme.md'));
   add('.gitignore', readText(path.join(TEMPLATES, 'gitignore.txt')));
 
@@ -241,7 +257,7 @@ export function buildFiles(A, day = today()) {
   dash.exclude = ['CLAUDE.md', 'CLAUDE.local.md', 'CLAUDE.local.md.example', 'README.md'];
   add('.claude/kb-dashboard.json', JSON.stringify(dash, null, 2));
 
-  for (const n of ['log', 'find', ...(A.todo ? ['todo'] : []), 'report']) add(`.claude/skills/${name(n)}/SKILL.md`, r(`skill-${n}.md`));
+  for (const n of ['log', 'find', ...(A.todo ? ['todo', 'refresh'] : []), ...(A.todo && A.inventory ? ['sync'] : []), 'report']) add(`.claude/skills/${name(n)}/SKILL.md`, r(`skill-${n}.md`));
 
   const ctx = { L, title: A.title, r, typeNames: A.types.map(k => T(k)[0]), todoFile: A.todo ? L.todoFile : null, archiveDir: A.todo ? L.archiveDir : null,
     artFile: A.artifacts ? L.artFile : null, outDir: L.outDir, invFile: A.inventory ? L.invFile : null };
@@ -308,6 +324,250 @@ export function join({ root, pc, kind, dry }) {
     created++;
   }
   return { text: `OK ${root} joined=${pc} created=${created} skipped=${skipped}`, created, skipped };
+}
+
+// ---------- 갱신: 이미 만든 지식 베이스를 지금 템플릿과 견준다. 기본은 읽기 전용, --apply는 빠진 것만 더한다 ----------
+// 절 = `##`·`###` 제목 하나와 다음 제목 전까지. 제목은 괄호·줄표 앞까지만 견준다(제목 수준도 보지 않는다).
+const headKey = h => h.replace(/^#+\s*/, '').split(/\s*\(|\s+—\s/)[0].trim();
+export function units(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let fence = false;
+  lines.forEach((l, i) => {
+    if (/^\s*```/.test(l)) fence = !fence;
+    if (!fence && /^#{2,3} /.test(l)) { if (out.length) out[out.length - 1].end = i; out.push({ key: headKey(l), start: i, end: lines.length }); }
+  });
+  return out.map(u => ({ ...u, text: lines.slice(u.start, u.end).join('\n').trimEnd() }));
+}
+const hashOf = t => createHash('sha256').update(t.replace(/^#+/, '').replace(/<!--[\s\S]*?-->/g, '').replace(/\d{4}-\d{2}-\d{2}/g, 'D').split('\n').map(l => l.trimEnd()).join('\n').trim()).digest('hex').slice(0, 12);
+const hashes = us => Object.fromEntries(us.map(u => [u.key, hashOf(u.text)]));
+const rowName = l => (l.match(/^\|\s*`([^`]+)`\s*\|/) || [])[1];
+
+function loadKb(root) {
+  const file = path.join(root, '.claude', 'kb-dashboard.json');
+  if (!exists(file)) fail(`not a knowledge base: ${file} does not exist`);
+  let cfg;
+  try { cfg = JSON.parse(readText(file)); } catch (e) { fail(`dashboard config is not valid JSON: ${file} (${e.message})`); }
+  if (!cfg || !PRESET[cfg.lang]) fail('dashboard config "lang" must be "ko" or "en"');
+  const md = path.join(root, 'CLAUDE.md');
+  if (!exists(md)) fail(`no CLAUDE.md in ${root}`);
+  return { file, cfg, md, L: PRESET[cfg.lang] };
+}
+
+// 설정에서 답을 되살려 "지금 만들면 나올 것"을 얻는다.
+function expected(root, { cfg, L }, dashboardCmd) {
+  const skillsDir = path.join(root, '.claude', 'skills');
+  let prefix = '';
+  try { prefix = (fs.readdirSync(skillsDir).filter(d => /^[a-z0-9-]*log$/.test(d) && exists(path.join(skillsDir, d.replace(/log$/, 'find')))).sort((a, b) => a.length - b.length)[0] || 'log').replace(/log$/, ''); } catch { /* 스킬 폴더 없음 */ }
+  const shared = cfg.mode === 'shared';
+  const common = shared ? (cfg.share && cfg.share.common) || 'common' : (cfg.targets || []).find(t => t === 'common') || null;
+  let dirs = (cfg.targets || []).filter(t => t !== common);
+  if (shared) dirs = [dirs[0] || 'pc'];
+  const kindOf = dir => { try { return readText(path.join(root, dir, 'CLAUDE.md')).split('\n')[0].includes(`(${L.kind.work})`) ? 'work' : 'personal'; } catch { return 'personal'; } };
+  const A = normalize({
+    lang: cfg.lang, title: cfg.title, mode: shared ? 'shared' : 'local', targets: dirs.map(dir => ({ dir, kind: kindOf(dir) })), shared: dirs.length ? common : null,
+    types: TYPE_KEYS.filter(k => (cfg.types || []).includes(L.types[k][0])), todo: !!cfg.todo, artifacts: !!(cfg.artifacts && cfg.artifacts.file), inventory: !!cfg.inventory,
+    commandPrefix: prefix, dashboardCmd,
+  }, root);
+  const files = buildFiles(A);
+  const remote = units(render(tpl(cfg.lang, 'claude-remote.md'), {}, { todo: A.todo, inventory: A.inventory, artifacts: A.artifacts }));
+  return { A, files, root: units(files.find(f => f.path === 'CLAUDE.md').content), remote, dash: JSON.parse(files.find(f => f.path === '.claude/kb-dashboard.json').content) };
+}
+
+export function inspect(root, { dashboardCmd } = {}) {
+  const kb = loadKb(root);
+  const { cfg, L } = kb;
+  const E = expected(root, kb, dashboardCmd);
+  const mine = new Map(units(readText(kb.md)).map(u => [u.key, u]));
+  let stamp = {};
+  try { stamp = JSON.parse(readText(path.join(root, '.claude', 'kb-init.json'))); } catch { /* 표시가 없는 저장소 */ }
+  const items = [];
+  const add = (state, id, extra = {}) => items.push({ state, id, ...extra });
+  const hasRemote = E.remote.some(u => mine.has(u.key));
+  const at = E.root.findIndex(u => u.key === L.headScript) + 1;
+  const all = [...E.root.slice(0, at), ...E.remote, ...E.root.slice(at)];
+  for (const u of all) {
+    const isRemote = E.remote.includes(u);
+    if (isRemote && !hasRemote) continue;
+    const m = mine.get(u.key);
+    if (!m) { add('MISSING', 'section:' + u.key, { text: u.text }); continue; }
+    if (hashOf(m.text) === hashOf(u.text)) continue;
+    const was = (stamp.sections || {})[u.key];
+    add('DIFFERS', 'section:' + u.key, { text: u.text, note: !was ? 'unknown who changed it' : was === hashOf(m.text) ? 'the template changed, not you' : 'you edited it' });
+  }
+  if (!hasRemote) add('OPTIONAL', 'remote', { note: 'records from sessions in other folders — then connect each PC', text: E.remote.map(u => u.text).join('\n\n') });
+  // 분류 표의 행 — 절이 아예 없으면 위에서 이미 빠진 절로 나온다
+  const table = mine.get(L.headTable);
+  if (table) {
+    const have = table.text.split('\n').map(rowName).filter(Boolean);
+    const want = E.root.find(u => u.key === L.headTable).text.split('\n').filter(rowName);
+    for (const l of want) if (!have.includes(rowName(l))) add('MISSING', 'row:' + rowName(l), { text: l });
+    const full = units(buildFiles({ ...E.A, types: TYPE_KEYS }).find(f => f.path === 'CLAUDE.md').content).find(u => u.key === L.headTable).text.split('\n');
+    for (const k of TYPE_KEYS) { const n = L.types[k][0]; if (!have.includes(n) && !(cfg.types || []).includes(n)) add('OPTIONAL', 'type:' + n, { text: full.find(l => rowName(l) === n) }); }
+  }
+  for (const f of E.files.filter(x => x.path.startsWith('.claude/skills/'))) {
+    const name = f.path.split('/')[2];
+    const cmdFile = path.join('.claude', 'commands', name + '.md');
+    if (exists(path.join(root, f.path))) { if (hashOf(readText(path.join(root, f.path))) !== hashOf(f.content)) add('DIFFERS', 'skill:' + name, { text: f.content, note: 'compare by hand' }); }
+    else if (exists(path.join(root, cmdFile))) add('COMMAND', 'skill:' + name, { text: f.content, note: `${slash(cmdFile)} already has this name — not created` });
+    else add('MISSING', 'skill:' + name, { text: f.content, path: f.path });
+  }
+  for (const sec of ['todo', 'artifacts', 'inventory']) {
+    if (!cfg[sec]) { add('OPTIONAL', 'config:' + sec, { value: buildDash({ ...E.A, [sec]: true })[sec], note: 'run update again afterwards for its sections and skills' }); continue; }
+    for (const [k, v] of Object.entries(E.dash[sec] || {})) if (cfg[sec][k] === undefined) add('MISSING', `config:${sec}.${k}`, { value: v });
+  }
+  return { items, all, kb, E, stamp };
+}
+const buildDash = A => JSON.parse(buildFiles(A).find(f => f.path === '.claude/kb-dashboard.json').content);
+const slash = p => String(p).replace(/\\/g, '/');
+
+export function update({ root, apply: pick, show, dashboardCmd }) {
+  const { items, all, kb, E, stamp } = inspect(root, { dashboardCmd });
+  if (show) {
+    const it = items.find(i => i.id === show);
+    if (!it) fail(`nothing to show for ${show}`);
+    return { text: it.text || JSON.stringify(it.value, null, 2), items };
+  }
+  const count = s => items.filter(i => i.state === s).length;
+  if (!pick) {
+    const lines = items.map(i => `${i.state} ${i.id}${i.note ? ` (${i.note})` : ''}`);
+    return { items, text: [...lines, `UPDATE ${root} template=${stamp.template || 'unknown'}->${TEMPLATE_VERSION} missing=${count('MISSING')} differs=${count('DIFFERS')} optional=${count('OPTIONAL')} command=${count('COMMAND')} — nothing was written`].join('\n') };
+  }
+  const ids = String(pick).split(',').map(s => s.trim()).filter(Boolean).flatMap(s => (s === 'missing' ? items.filter(i => i.state === 'MISSING').map(i => i.id) : [s]));
+  const chosen = ids.map(id => {
+    const it = items.find(i => i.id === id);
+    if (!it) fail(`unknown or already present: ${id}`);
+    if (!['MISSING', 'OPTIONAL'].includes(it.state)) fail(`${id} is ${it.state} — kb-init never overwrites; edit it by hand (update --show ${id})`);
+    return it;
+  });
+  const raw = fs.readFileSync(kb.md, 'utf8');
+  let text = readText(kb.md);
+  const added = {};
+  const insertUnit = u => {
+    const cur = units(text);
+    const i = all.findIndex(x => x.key === u.key);
+    const next = all.slice(i + 1).map(x => cur.find(c => c.key === x.key)).find(Boolean);
+    const lines = text.split('\n');
+    if (next) lines.splice(next.start, 0, ...u.text.split('\n'), '');
+    else { while (lines.length && !lines[lines.length - 1].trim()) lines.pop(); lines.push('', ...u.text.split('\n'), ''); }
+    text = lines.join('\n');
+    added[u.key] = hashOf(u.text);
+  };
+  const insertRow = l => {
+    const t = units(text).find(u => u.key === kb.L.headTable);
+    const lines = text.split('\n');
+    let ref = -1, last = -1;
+    for (let i = t.start; i < t.end; i++) if (rowName(lines[i])) { last = i; if (rowName(lines[i]) === kb.L.types.reference[0]) ref = i; }
+    if (last < 0) fail('the classification table has no rows to add to');
+    lines.splice(ref >= 0 ? ref : last + 1, 0, l);
+    text = lines.join('\n');
+  };
+  const cfg = kb.cfg;
+  let cfgChanged = false;
+  const newFiles = [];
+  for (const it of chosen) {
+    const [kind, rest] = [it.id.split(':')[0], it.id.slice(it.id.indexOf(':') + 1)];
+    if (kind === 'section') insertUnit(all.find(u => u.key === rest));
+    else if (kind === 'remote') E.remote.forEach(insertUnit);
+    else if (kind === 'row') insertRow(it.text);
+    else if (kind === 'type') {
+      insertRow(it.text);
+      const i = (cfg.types || []).indexOf(kb.L.types.reference[0]);
+      cfg.types.splice(i < 0 ? cfg.types.length : i, 0, rest); cfgChanged = true;
+    } else if (kind === 'skill') newFiles.push([path.join(root, it.path), it.text]);
+    else if (kind === 'config') { const [s, k] = rest.split('.'); if (k) cfg[s][k] = it.value; else cfg[s] = it.value; cfgChanged = true; }
+  }
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const wrote = [];
+  if (text !== readText(kb.md)) { fs.writeFileSync(kb.md, (raw.startsWith('\uFEFF') ? '\uFEFF' : '') + text.replace(/\n/g, eol)); wrote.push('CLAUDE.md'); }
+  if (cfgChanged) { fs.writeFileSync(kb.file, JSON.stringify(cfg, null, 2) + '\n'); wrote.push('.claude/kb-dashboard.json'); }
+  for (const [f, c] of newFiles) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, c, { flag: 'wx' }); wrote.push(slash(path.relative(root, f))); }
+  if (Object.keys(added).length) {
+    fs.writeFileSync(path.join(root, '.claude', 'kb-init.json'), JSON.stringify({ template: TEMPLATE_VERSION, sections: { ...(stamp.sections || {}), ...added } }, null, 2) + '\n');
+    wrote.push('.claude/kb-init.json');
+  }
+  return { items, text: [...wrote.map(w => 'WROTE ' + w), `OK ${root} applied=${chosen.map(i => i.id).join(',')}`].join('\n') };
+}
+
+// ---------- 연결: 다른 폴더의 세션이 이 지식 베이스에 기록하게 한다(~/.claude의 연결 파일 하나 + 읽기 폴더 한 줄) ----------
+const samePath = (a, b) => slash(path.resolve(a)).toLowerCase() === slash(path.resolve(b)).toLowerCase();
+const mentions = (text, root) => {
+  const esc = slash(path.resolve(root)).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(esc + '(?![\\w.-])').test(slash(text).replace(/\/{2,}/g, '/').toLowerCase());
+};
+export function connect({ root, action, target, after, dry, home = os.homedir() }) {
+  if (!['on', 'off', 'status'].includes(action)) fail('connect needs on, off or status');
+  const kb = loadKb(root);
+  const { cfg, L } = kb;
+  const base = path.join(home, '.claude');
+  const rulesDir = path.join(base, 'rules');
+  const setFile = path.join(base, 'settings.json');
+  const ruleFile = path.join(rulesDir, `kb-${path.basename(path.resolve(root)).replace(/[^\p{L}\p{N}_-]+/gu, '-')}.md`);
+  const MARK = /^<!-- kb-init:connect root="([^"]*)" dir=(added|kept) -->/;
+  const cur = exists(ruleFile) ? readText(ruleFile) : null;
+  const mark = cur && cur.match(MARK);
+  const ours = !!(mark && samePath(mark[1], root));
+  let mdFiles = [];
+  try { mdFiles = fs.readdirSync(rulesDir).filter(f => f.endsWith('.md')).map(f => path.join(rulesDir, f)); } catch { /* 없음 */ }
+  const manual = [path.join(base, 'CLAUDE.md'), ...mdFiles].filter(f => exists(f) && !(ours && f === ruleFile) && mentions(readText(f), root));
+  let rawSet = null, set = {};
+  if (exists(setFile)) {
+    rawSet = fs.readFileSync(setFile, 'utf8');
+    try { set = JSON.parse(rawSet.replace(/^\uFEFF/, '')); } catch (e) { fail(`settings.json is not valid JSON — fix it first: ${setFile} (${e.message})`); }
+  }
+  const dirs = (set.permissions && Array.isArray(set.permissions.additionalDirectories)) ? set.permissions.additionalDirectories : [];
+  const listed = dirs.some(d => typeof d === 'string' && samePath(d.replace(/^~(?=[\\/])/, () => home), root));
+  if (action === 'status') return { text: JSON.stringify({ connected: ours, file: ruleFile, line: ours ? (cur.match(/^- .*$/m) || [''])[0] : '', readableFromOtherFolders: listed, writtenByHand: manual.map(slash) }, null, 2) };
+
+  const writeSettings = next => {
+    const lines = [];
+    if (rawSet != null) {
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      const bak = `${setFile}.bak-kb-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+      fs.copyFileSync(setFile, bak); lines.push('BACKUP ' + bak);
+    }
+    fs.mkdirSync(base, { recursive: true });
+    const eol = rawSet && rawSet.includes('\r\n') ? '\r\n' : '\n';
+    const ind = ((rawSet || '').match(/^\{\r?\n([ \t]+)/) || [])[1] || '  ';
+    fs.writeFileSync(setFile, (JSON.stringify(next, null, ind) + '\n').replace(/\n/g, eol));
+    return lines;
+  };
+
+  if (action === 'on') {
+    const targets = cfg.targets || [];
+    let tgt = target || '';
+    if (cfg.mode !== 'shared' && !targets.length) { if (tgt) fail('this knowledge base has no target folders — leave out --target'); }
+    else if (!goodName(tgt) || !isDir(path.join(root, tgt))) fail('--target must be an existing folder of the knowledge base (in shared mode, this PC\'s folder)');
+    if (!L.after[after]) fail('--after must be none, commit or push');
+    if (!units(readText(kb.md)).some(u => u.key === units(tpl(cfg.lang, 'claude-remote.md'))[0].key)) fail('the knowledge base has no rules for other folders yet — run: update --apply remote');
+    if (cur && !ours) fail(`refusing: ${ruleFile} already exists and was not made by connect`);
+    if (manual.length) fail(`refusing: this PC already points at the knowledge base by hand in ${manual.join(', ')} — remove that part first, or keep it and skip connect`);
+    const dirFlag = ours ? mark[2] : listed ? 'kept' : 'added';
+    const body = `<!-- kb-init:connect root="${slash(path.resolve(root))}" dir=${dirFlag} -->\n` + render(tpl(cfg.lang, 'connect-rule.md'), { KB_ROOT: slash(path.resolve(root)), TARGET_NAME: tgt || L.noTarget, AFTER: L.after[after] }, { todo: !!cfg.todo, inventory: !!cfg.inventory, artifacts: !!(cfg.artifacts && cfg.artifacts.file) });
+    const plan = [`${cur ? 'REPLACE' : 'CREATE'} ${ruleFile}`, ...(listed ? [] : [`ADD ${setFile} permissions.additionalDirectories += ${slash(path.resolve(root))}`])];
+    if (dry) return { text: [...plan, '---', body.trimEnd(), '---', 'PLAN connect — nothing was written'].join('\n') };
+    const lines = [];
+    if (!listed) lines.push(...writeSettings({ ...set, permissions: { ...(set.permissions || {}), additionalDirectories: [...dirs, slash(path.resolve(root))] } }));
+    fs.mkdirSync(rulesDir, { recursive: true });
+    fs.writeFileSync(ruleFile, body);
+    return { text: [...lines, ...plan, 'OK connected — new sessions pick it up'].join('\n') };
+  }
+  // off
+  if (!ours) fail(`not connected by kb-init: ${ruleFile}${manual.length ? ` (written by hand: ${manual.join(', ')})` : ''}`);
+  const dropDir = mark[2] === 'added' && listed;
+  const plan = [`DELETE ${ruleFile}`, ...(dropDir ? [`REMOVE ${setFile} permissions.additionalDirectories -= ${slash(path.resolve(root))}`] : [])];
+  if (dry) return { text: [...plan, 'PLAN disconnect — nothing was written'].join('\n') };
+  const lines = [];
+  if (dropDir) {
+    const left = dirs.filter(d => !(typeof d === 'string' && samePath(d.replace(/^~(?=[\\/])/, () => home), root)));
+    const perm = { ...set.permissions };
+    if (left.length) perm.additionalDirectories = left; else delete perm.additionalDirectories;
+    const next = { ...set, permissions: perm };
+    if (!Object.keys(perm).length) delete next.permissions;
+    lines.push(...writeSettings(next));
+  }
+  fs.rmSync(ruleFile);
+  return { text: [...lines, ...plan, 'OK disconnected'].join('\n') };
 }
 
 // ---------- 명령 ----------
@@ -387,6 +647,8 @@ export async function selftest() {
     const root1 = fs.readFileSync(path.join(r1, 'CLAUDE.md'), 'utf8');
     ok(TYPE_KEYS.every(k => root1.includes(`| \`${PRESET.ko.types[k][0]}\` |`)) && root1.includes('| `할일` |') && root1.includes('| `아티팩트` |'), 'classification table rows');
     ok(root1.includes('`<대상>/회의/`') && root1.includes('어느 쪽인지 묻는다'), 'multi-target wording');
+    ok(root1.includes('| `산출물` | 밖으로 내는 결과물') && root1.includes('(`산출물`만 예외)') && !cfg.types.includes('산출물') && cfg.types.includes('정책') && isDir(path.join(r1, 'home/정책')), 'outputs row in the table but not in types; policy type');
+    ok(exists(path.join(r1, '.claude/skills/refresh/SKILL.md')) && !exists(path.join(r1, '.claude/skills/sync')) && !fs.readFileSync(path.join(r1, 'README.md'), 'utf8').includes('/sync'), 'refresh comes with todos, sync only with todos and inventory');
     // 7. en · 루트 하나 · 가벼운 타입 · 할일 없음
     const r7 = path.join(tmp, 'en');
     const A7 = normalize({ lang: 'en', types: ['howto', 'tip', 'reference'], todo: false }, r7);
@@ -394,6 +656,7 @@ export async function selftest() {
     ok(!exists(path.join(r7, 'todo.md')) && !exists(path.join(r7, '.claude/skills/todo')), 'todo off: no todo file or skill');
     ok(exists(path.join(r7, 'howto/.gitkeep')) && exists(path.join(r7, 'artifacts.md')) && !exists(path.join(r7, 'meeting')), 'en single-folder layout');
     ok(texts(r7).every(([, t]) => !/[가-힣]/.test(t)), 'en output has no Hangul');
+    ok(!exists(path.join(r7, '.claude/skills/refresh')) && texts(r7).every(([, t]) => !/\/(todo|refresh|sync)\b|`todo`|`inventory`|`policy`/.test(t)), 'nothing left of the features that were not chosen');
     const cfg7 = JSON.parse(fs.readFileSync(path.join(r7, '.claude/kb-dashboard.json'), 'utf8'));
     ok(cfg7.targets.length === 0 && !cfg7.todo && cfg7.types.join() === 'howto,tip,reference', 'en dashboard config');
     // 8. 짝 대조
@@ -413,6 +676,8 @@ export async function selftest() {
     apply({ root: r10, answers: normalize({ lang: 'ko', commandPrefix: 'kb-' }, r10) });
     ok(/^name: kb-log$/m.test(fs.readFileSync(path.join(r10, '.claude/skills/kb-log/SKILL.md'), 'utf8')), 'prefixed skill name');
     ok(fs.readFileSync(path.join(r10, 'README.md'), 'utf8').includes('`/kb-find <질문>`'), 'prefixed command in README');
+    ok(fs.readFileSync(path.join(r10, 'CLAUDE.md'), 'utf8').includes('`/kb-refresh`가 쓴다') && /^name: kb-refresh$/m.test(fs.readFileSync(path.join(r10, '.claude/skills/kb-refresh/SKILL.md'), 'utf8')), 'prefix reaches the refresh skill');
+    ok(buildFiles(normalize({ lang: 'ko', dashboardCmd: '/some-plugin:board' }, tmp)).find(f => f.path === 'CLAUDE.md').content.includes('skills/board/scripts/'), 'script folder follows the dashboard skill name');
     // 11. kb-dashboard 교차 검증(형제 폴더에 있을 때만)
     const dashJs = path.join(HERE, '..', '..', 'kb-dashboard', 'scripts', 'kb-dashboard.mjs');
     let skipped = false;
@@ -438,6 +703,7 @@ export async function selftest() {
     const r12e = path.join(tmp, 'inv-en');
     apply({ root: r12e, answers: normalize({ lang: 'en', inventory: true }, r12e) });
     ok(exists(path.join(r12e, 'inventory.md')) && texts(r12e).every(([, t]) => !/[가-힣]/.test(t)), 'en inventory has no Hangul');
+    ok(exists(path.join(r12, '.claude/skills/sync/SKILL.md')) && exists(path.join(r12e, '.claude/skills/sync/SKILL.md')) && root12.includes('단 `할일`·`아티팩트`·`인벤토리`·`산출물`은'), 'sync skill with todos and inventory; list files kept out of types');
     throws(() => normalize({ lang: 'ko', inventory: 'yes' }, tmp), 'inventory must be boolean');
     if (exists(dashJs)) {
       const D = await import(pathToFileURL(dashJs).href);
@@ -478,6 +744,62 @@ export async function selftest() {
       const c13 = JSON.parse(D.check({ root: r13 }).text);
       ok(c13.targets.every(t => t.warningList.length === 0), 'kb-dashboard check clean on a shared knowledge base');
     }
+    // 15. 갱신 — 읽기 전용이 기본, 빠진 것만 더한다
+    const snap = dir => JSON.stringify(walk(dir).sort().map(f => [f, createHash('sha256').update(fs.readFileSync(f)).digest('hex')]));
+    for (const r of [r1, r7, r10, r12, r12e, r13, r13e]) {
+      const b = snap(r);
+      const u = update({ root: r });
+      ok(snap(r) === b && !u.items.some(i => i.state === 'MISSING' || i.state === 'DIFFERS' || i.state === 'COMMAND'), 'update on a fresh knowledge base finds nothing and writes nothing: ' + path.basename(r) + ' ' + u.items.filter(i => i.state !== 'OPTIONAL').map(i => i.state + ' ' + i.id).join());
+    }
+    const r15 = path.join(tmp, 'old');
+    fs.mkdirSync(path.join(r15, '.claude', 'commands'), { recursive: true });
+    fs.writeFileSync(path.join(r15, '.claude/commands/refresh.md'), 'mine\n');
+    fs.writeFileSync(path.join(r15, '.claude/kb-dashboard.json'), JSON.stringify({ lang: 'ko', targets: [], types: ['절차', '참고'], custom: 1, todo: { file: '할일.md', states: ['할일', '완료'], done: '완료' }, artifacts: { outputsDir: '산출물' } }));
+    fs.writeFileSync(path.join(r15, 'CLAUDE.md'), '# old\r\n\r\n## 분류 체계\r\n\r\n| type | 무엇 |\r\n| --- | --- |\r\n| `절차` | 내 설명 |\r\n| `참고` | 나머지 |\r\n\r\n### 할일 관리 (내 방식)\r\n\r\n내 규칙\r\n\r\n## 문서 작성 원칙\r\n\r\n내 원칙\r\n');
+    const b15 = snap(r15);
+    const u15 = update({ root: r15 });
+    const st15 = id => (u15.items.find(i => i.id === id) || {}).state;
+    ok(snap(r15) === b15 && st15('row:산출물') === 'MISSING' && st15('type:정책') === 'OPTIONAL' && st15('section:할일 관리') === 'DIFFERS' && st15('section:비밀 정보') === 'MISSING'
+      && st15('skill:refresh') === 'COMMAND' && st15('skill:log') === 'MISSING' && st15('config:todo.dueKey') === 'MISSING' && st15('remote') === 'OPTIONAL', 'update on an unmarked knowledge base: differences only');
+    throws(() => update({ root: r15, apply: 'section:할일 관리' }), 'update never overwrites an edited section');
+    throws(() => update({ root: r15, apply: 'skill:refresh' }), 'update does not duplicate a command');
+    update({ root: r15, apply: 'row:산출물,type:정책,section:대시보드 스크립트,section:비밀 정보,skill:log,config:todo.dueKey' });
+    const md15 = fs.readFileSync(path.join(r15, 'CLAUDE.md'), 'utf8');
+    const cfg15 = JSON.parse(fs.readFileSync(path.join(r15, '.claude/kb-dashboard.json'), 'utf8'));
+    ok(!/[^\r]\n/.test(md15) && md15.includes('| `절차` | 내 설명 |') && md15.includes('내 규칙') && md15.includes('내 원칙') && md15.indexOf('| `산출물`') < md15.indexOf('| `참고`')
+      && md15.indexOf('## 대시보드 스크립트') < md15.indexOf('## 문서 작성 원칙') && md15.indexOf('## 비밀 정보') > md15.indexOf('## 문서 작성 원칙'), 'update adds in place and keeps the user\'s text and line endings');
+    ok(cfg15.types.join() === '절차,정책,참고' && cfg15.custom === 1 && cfg15.todo.dueKey === '기한' && exists(path.join(r15, '.claude/skills/log/SKILL.md')) && fs.readFileSync(path.join(r15, '.claude/commands/refresh.md'), 'utf8') === 'mine\n', 'update keeps other config keys and files');
+    const u15b = update({ root: r15 });
+    ok(!u15b.items.some(i => ['row:산출물', 'type:정책', 'section:비밀 정보', 'skill:log'].includes(i.id)), 'applied items are gone from the next check');
+    fs.appendFileSync(path.join(r7, 'CLAUDE.md'), '\n<!-- some-tool: note -->\n');
+    ok(!update({ root: r7 }).items.some(i => i.state === 'DIFFERS'), 'an HTML comment is not a difference');
+    // 16. 연결 — 가짜 홈
+    const H = path.join(tmp, 'fake-home');
+    const setF = path.join(H, '.claude', 'settings.json');
+    fs.mkdirSync(path.dirname(setF), { recursive: true });
+    fs.writeFileSync(setF, JSON.stringify({ model: 'x', permissions: { deny: ['Read(**/.env)'] } }, null, 2) + '\n');
+    const set0 = fs.readFileSync(setF, 'utf8');
+    const con = (action, a = {}) => connect({ root: r1, action, home: H, ...a });
+    throws(() => con('on', { target: 'home', after: 'none' }), 'connect needs the rules in the knowledge base first');
+    update({ root: r1, apply: 'remote' });
+    const root1b = fs.readFileSync(path.join(r1, 'CLAUDE.md'), 'utf8');
+    ok(root1b.includes('## 다른 폴더 세션의 할일 기록') && root1b.includes('## 다른 폴더 세션의 아티팩트 기록') && !root1b.includes('다른 폴더 세션의 인벤토리 기록') && !update({ root: r1 }).items.some(i => i.state !== 'OPTIONAL'), 'remote rules only for the chosen files');
+    throws(() => con('on', { target: 'nope', after: 'none' }), 'connect needs an existing target');
+    throws(() => con('on', { target: 'home' }), 'connect asks what to do after recording');
+    ok(con('on', { target: 'home', after: 'commit', dry: true }).text.includes('PLAN') && fs.readFileSync(setF, 'utf8') === set0 && !exists(path.join(H, '.claude/rules')), 'connect --dry writes nothing');
+    con('on', { target: 'home', after: 'commit' });
+    const rule = fs.readFileSync(path.join(H, '.claude/rules/kb-ko.md'), 'utf8');
+    const set1 = JSON.parse(fs.readFileSync(setF, 'utf8'));
+    ok(rule.includes('기록 뒤: `커밋`') && rule.includes('할일 기록') && !rule.includes('인벤토리') && set1.permissions.additionalDirectories.length === 1 && set1.permissions.deny.length === 1 && set1.model === 'x', 'connect writes the rule file and one folder entry');
+    ok(fs.readdirSync(path.join(H, '.claude')).some(f => f.startsWith('settings.json.bak-kb-')) && JSON.parse(con('status').text).connected, 'settings backed up, status connected');
+    con('on', { target: 'work', after: 'push' });
+    ok(JSON.parse(fs.readFileSync(setF, 'utf8')).permissions.additionalDirectories.length === 1 && fs.readFileSync(path.join(H, '.claude/rules/kb-ko.md'), 'utf8').includes('`work`'), 'connecting again replaces its own file only');
+    fs.writeFileSync(setF, JSON.stringify({ ...JSON.parse(fs.readFileSync(setF, 'utf8')), later: true }, null, 2) + '\n');
+    con('off');
+    ok(fs.readFileSync(setF, 'utf8') === JSON.stringify({ ...JSON.parse(set0), later: true }, null, 2) + '\n' && !exists(path.join(H, '.claude/rules/kb-ko.md')), 'disconnect removes only its own entry and keeps later changes');
+    fs.writeFileSync(path.join(H, '.claude/rules/mine.md'), `notes go to ${r1}\n`);
+    throws(() => con('on', { target: 'home', after: 'none' }), 'connect refuses when the PC is already wired by hand');
+    ok(JSON.parse(con('status').text).writtenByHand.length === 1, 'status shows the hand-written link');
     return `selftest OK (${n} checks${skipped ? ', dashboard cross-check skipped' : ''})`;
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -508,11 +830,19 @@ async function main() {
     const answers = readAnswers(o.answers, root);
     return (cmd === 'plan' ? plan : apply)({ root, answers }).text;
   }
+  if (cmd === 'update') {
+    if (!o.root) fail('--root <folder> is required');
+    return update({ root: path.resolve(o.root), apply: o.apply, show: o.show, dashboardCmd: o['dashboard-cmd'] }).text;
+  }
+  if (cmd === 'connect') {
+    if (!o.root) fail('--root <folder> is required');
+    return connect({ root: path.resolve(o.root), action: o._[0], target: o.target, after: o.after, dry: o.dry }).text;
+  }
   if (cmd === 'join') {
     if (!o.root) fail('--root <folder> is required');
     return join({ root: path.resolve(o.root), pc: o.pc, kind: o.kind, dry: o.dry }).text;
   }
-  fail('usage: node kb-init.mjs <plan|apply|selftest> --root <folder> --answers <json file> | join --root <folder> --pc <name> --kind <work|personal> [--dry]');
+  fail('usage: node kb-init.mjs <plan|apply|selftest> --root <folder> --answers <json file> | update --root <folder> [--apply <ids|missing>] [--show <id>] | connect <on|off|status> --root <folder> [--target <name>] [--after none|commit|push] [--dry] | join --root <folder> --pc <name> --kind <work|personal> [--dry]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

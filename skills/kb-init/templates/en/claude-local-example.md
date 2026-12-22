@@ -8,6 +8,7 @@ The copy is ignored by `.gitignore` and never committed.
 ## Paths
 - Documents folder: `<e.g. D:\docs>`
 - Projects folder: `<e.g. D:\projects>`
+- Do not list repository locations here — register them with the dashboard skill's repositories argument (`~/.claude/kb-dashboard/repos.json`)
 
 ## Tools
 - Tools you use often: `<tool name>`

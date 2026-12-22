@@ -19,12 +19,18 @@ Third-party marketplaces don't auto-update by default — enable it in `/plugin`
 
 | Command | What it does | Arguments |
 |---|---|---|
-| `/dandi-kb-dashboard:kb-init` | Creates a knowledge base in an empty folder: a root `CLAUDE.md` with the classification table, target and type folders, a todo file, four project skills (`/log`, `/find`, `/todo`, `/report`), a README, `.gitignore`, and the dashboard config. Existing files are never overwritten; no remote repository is created. Asks for the mode first — local (default) or shared (one folder per PC, pushes after asking) — and adds this PC's folder to an existing shared knowledge base (join) | optional folder path |
-| `/dandi-kb-dashboard:kb-dashboard` | Builds the dashboard page and opens it in the browser | none (build and open), `아티팩트 <URL> <title>` (record one published artifact link; no commit), `인벤토리 [what to record]` (list stopped or unrecorded automations and record them one line each; no commit), `감시 <켜기|끄기|상태>` (turn the session-start check on/off, or show it), `설정` (create or edit the config), `점검` (check the config and note formats), `모드 [공유\|로컬]` (show or switch the shared mode), `공유점검` (preview what this PC would publish) |
+| `/dandi-kb-dashboard:kb-init` | Creates a knowledge base in an empty folder: a root `CLAUDE.md` with the classification table, target and type folders, a todo file, project skills (`/log`, `/find`, `/report`; with a todo file `/todo` and `/refresh`; with an inventory too, `/sync`), a README, `.gitignore`, and the dashboard config. Existing files are never overwritten; no remote repository is created. Asks for the mode first — local (default) or shared (one folder per PC, pushes after asking) — and adds this PC's folder to an existing shared knowledge base (join). `갱신` compares an existing knowledge base with the current template and adds only what is missing and you pick. `연결` lets Claude sessions in other folders leave one-line records here | optional folder path, `갱신` (update; read-only until you pick), `연결 <켜기\|끄기\|상태>` (connect other folders: on, off, status) |
+| `/dandi-kb-dashboard:kb-dashboard` | Builds the dashboard page and opens it in the browser | none (build and open), `아티팩트 <URL> <title>` (record one published artifact link; no commit), `인벤토리 [what to record]` (list stopped or unrecorded automations and record them one line each; no commit), `저장소` (show and register where the repositories in the config are on this PC), `감시 <켜기|끄기|상태>` (turn the session-start check on/off, or show it), `설정` (create or edit the config), `점검` (check the config and note formats), `모드 [공유\|로컬]` (show or switch the shared mode), `공유점검` (preview what this PC would publish) |
 
 Manual invocation only — Claude never starts it on its own.
 
 The first run creates `<repo>/.claude/kb-dashboard.json` with you: target folders, record types, todo states and the page language (`ko` or `en`). The script follows that file only. A knowledge base made by kb-init already has this file, so the dashboard opens without the setup step.
+
+## Recording work from other folders (optional, off until you turn it on)
+
+`/dandi-kb-dashboard:kb-init 연결 켜기` changes two things in your global Claude Code settings, after showing them and asking: it creates `~/.claude/rules/kb-<folder name>.md` and adds one entry to `permissions.additionalDirectories` in `~/.claude/settings.json` (backed up first), which lets sessions read the knowledge base without a prompt — writing still follows each session's permission mode. You choose what happens after a line is written: nothing, commit, or commit and push. With push, lines go to your remote without asking from then on. `연결 끄기` removes only what was added.
+
+Repository paths differ per PC, so the shared config holds repository names and each PC keeps the paths in `~/.claude/kb-dashboard/repos.json` (never committed).
 
 ## Inventory and the session-start check
 
@@ -42,7 +48,7 @@ Node.js 18 or later. Reading scheduled tasks uses Windows PowerShell 5.1 (`%Syst
 /plugin uninstall dandi-kb-dashboard@dandi
 ```
 
-Uninstalling removes the skills and the session-start hook. Delete the generated pages and `watch.json` in `~/.claude/kb-dashboard/` yourself. The config `.claude/kb-dashboard.json` and any artifact list file belong to your repository and stay there. A knowledge base created by kb-init (folders, notes, `CLAUDE.md`, the four project skills) belongs to your repository and stays. If you used shared mode, removing `dashboard/` from the repository (`git rm -r dashboard`) is your call; run `git config --local --unset kb-dashboard.pc` in each clone.
+If you connected other folders, run `/dandi-kb-dashboard:kb-init 연결 끄기` **before** uninstalling. Uninstalling removes the skills and the session-start hook. Delete the generated pages, `watch.json` and `repos.json` in `~/.claude/kb-dashboard/` yourself. The config `.claude/kb-dashboard.json` and any artifact list file belong to your repository and stay there. A knowledge base created by kb-init (folders, notes, `CLAUDE.md`, the project skills) belongs to your repository and stays. If you used shared mode, removing `dashboard/` from the repository (`git rm -r dashboard`) is your call; run `git config --local --unset kb-dashboard.pc` in each clone.
 
 ## Already installed via the Dandi drop-in docs?
 

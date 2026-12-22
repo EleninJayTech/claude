@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // kb-dashboard — 마크다운 지식 베이스를 로컬 HTML 한 장으로 모아 본다(보기 전용).
-// 사용: node kb-dashboard.mjs <build|add-artifact|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
+// 사용: node kb-dashboard.mjs <build|add-artifact|add-inventory|set-todo|repos|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
 // 원칙: 저장소 규칙은 <저장소>/.claude/kb-dashboard.json만 믿는다 · 외부 패키지 없음(Node 18+) ·
-//       add-artifact 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
+//       한 줄 기록(add-artifact·add-inventory·set-todo) 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
 //       예외는 공유 모드(mode: "shared")다 — <저장소>/dashboard/ 두 파일만 쓰고 커밋·푸시한다(share.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,6 +48,8 @@ const T = {
     agHint: '각 저장소의 .claude/agents 아래 *.md 머리말(name·description·model·effort)만 읽습니다. 본문은 싣지 않습니다. 인벤토리 줄에 「프로젝트:<저장소 폴더명>」을 적으면 그 팀 아래에 함께 보입니다.',
     noBody: '공유 대시보드에는 본문을 싣지 않습니다. 저장소의 이 파일을 여십시오.', pcUpdated: '이 PC가 올린 시각',
     pcNever: '이 PC는 아직 대시보드를 올린 적이 없습니다.', sharedFoot: '공유 대시보드 — 보기 전용입니다. 각 PC에서 스킬을 호출할 때 그 PC의 탭이 갱신됩니다.',
+    fShared: '스크립트 {n}개가 이 자리에 함께 걸림', fSameName: '이름이 같은 스크립트가 {n}개', dueSoon: '기한 임박',
+    linkOn: '다른 폴더 기록 연결됨', linkOff: '다른 폴더 기록 연결 안 됨',
     ago: '{n}일 전', hiddenSecs: '이 PC가 공유하지 않기로 한 구획이 있습니다.',
   },
   en: {
@@ -76,6 +78,8 @@ const T = {
     agHint: 'Reads only the frontmatter (name, description, model, effort) of *.md files under each repository\'s .claude/agents. The body is never included. An inventory line with "project:<repository folder name>" is shown under that team.',
     noBody: 'The shared dashboard does not carry note text. Open this file in the repository.', pcUpdated: 'Last published by this PC',
     pcNever: 'This PC has not published to the dashboard yet.', sharedFoot: 'Shared dashboard — view-only. Each PC updates its own tab when the skill is called there.',
+    fShared: '{n} scripts share this slot', fSameName: '{n} scripts have this name', dueSoon: 'Due soon',
+    linkOn: 'connected for other folders', linkOff: 'not connected for other folders',
     ago: '{n}d ago', hiddenSecs: 'Some sections are not shared by this PC.',
   },
 };
@@ -85,6 +89,12 @@ const IK = {
   en: { kind: 'kind', pc: 'pc', live: 'live', every: 'every', expires: 'expires', ends: 'ends', revert: 'revert', since: 'since', check: 'check', project: 'project', added: 'added', off: 'off', type: 'inventory', heading: 'Inventory' },
 };
 const IK_FIELDS = ['kind', 'pc', 'live', 'every', 'expires', 'ends', 'revert', 'since', 'check', 'added', 'project'];
+// 할일 줄의 필드 이름 — set-todo가 쓴다. 읽을 때는 두 언어 모두 받는다. (기한·대기 이름은 설정 todo.dueKey·sinceKey)
+const TK = {
+  ko: { project: '프로젝트', added: '등록', note: '현황', doneOn: '완료', checked: '확인', type: '할일', heading: '할일' },
+  en: { project: 'project', added: 'added', note: 'status', doneOn: 'done', checked: 'checked', type: 'todo', heading: 'Todo' },
+};
+const tkIs = (k, name) => k === TK.ko[name] || k === TK.en[name];
 // 아티팩트 줄의 필드 이름 — 읽을 때는 두 언어 모두 받고, 쓸 때는 설정 lang을 따른다.
 const AK = {
   ko: { purpose: '용도', project: '프로젝트', added: '등록', type: '아티팩트', heading: '아티팩트' },
@@ -199,11 +209,17 @@ export function parseTodoLine(line, todoCfg, now = today()) {
   const known = todoCfg.states.includes(state);
   const due = todoCfg.dueKey ? (fields.find(f => f[0] === todoCfg.dueKey) || [])[1] : null;
   const dueDate = due && (due.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-  const overdue = !!(dueDate && dueDate < now && state !== todoCfg.done);
+  const open = state !== todoCfg.done;
+  const daysTo = d => Math.round((Date.parse(d) - Date.parse(now)) / 86400000);
+  const overdue = !!(dueDate && dueDate < now && open);
+  const left = dueDate && open && !overdue ? daysTo(dueDate) : null;
+  const dueIn = left != null && left <= (todoCfg.soonDays == null ? 7 : todoCfg.soonDays) ? left : null; // 임박할 때만 값이 있다
+  const checked = ((fields.find(f => tkIs(f[0], 'checked')) || [])[1] || '').match(/\d{4}-\d{2}-\d{2}/);
+  const checkedDays = checked && open ? -daysTo(checked[0]) : null;
   const since = todoCfg.sinceKey ? (fields.find(f => f[0] === todoCfg.sinceKey) || [])[1] : null;
   const sinceDate = since && (since.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
   const waitDays = sinceDate && state !== todoCfg.done ? Math.round((Date.parse(now) - Date.parse(sinceDate)) / 86400000) : null;
-  return { state, known, title, fields, overdue, waitDays };
+  return { state, known, title, fields, overdue, waitDays, dueIn, checkedDays };
 }
 
 // 인벤토리 한 줄 — `- <이름> — 종류:… · PC:… · 실물:… · …`. 「종류」가 없으면 인벤토리 줄이 아니다.
@@ -227,6 +243,53 @@ export function parseArtifactLine(line) {
   const url = get('URL', 'url');
   if (!url) return null;
   return { title: m[1].trim(), url, purpose: get(AK.ko.purpose, AK.en.purpose), project: get(AK.ko.project, AK.en.project), date: get(AK.ko.added, AK.en.added) };
+}
+
+// ---------- 저장소 위치(PC마다 다르다) ----------
+// 설정의 repos에는 절대 경로나 저장소 이름을 쓴다. 이 PC에 그 경로가 없으면 이름으로 <상태 폴더>/repos.json을 본다.
+// repos.json: { "<이름>": "<절대 경로>" | null } — null은 "이 PC에는 없다"(알리지 않는다). 커밋되지 않는 PC별 파일이다.
+const reposFile = () => path.join(stateDir(), 'repos.json');
+function readRepos() {
+  if (!isFile(reposFile())) return {};
+  let j;
+  try { j = JSON.parse(readText(reposFile())); } catch (e) { fail(`not valid JSON: ${reposFile()} (${e.message})`); }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) fail(`must be a JSON object of name: path — ${reposFile()}`);
+  return j;
+}
+const isAbs = p => path.isAbsolute(p) || path.win32.isAbsolute(p);
+const homePath = p => String(p).replace(/^~(?=$|[\\/])/, () => os.homedir());
+export function resolveRepos(entries, map = readRepos()) {
+  const found = [], missing = [];
+  for (const e of entries || []) {
+    const name = path.win32.basename(e.replace(/[\\/]+$/, ''));
+    if (isAbs(homePath(e)) && isDir(homePath(e))) { found.push({ name, path: path.resolve(homePath(e)) }); continue; }
+    const k = Object.keys(map).find(x => lower(x) === lower(name));
+    if (k !== undefined && map[k] === null) continue;
+    const p = k !== undefined ? homePath(map[k]) : '';
+    if (p && isAbs(p) && isDir(p)) found.push({ name, path: path.resolve(p) });
+    else if (!missing.includes(name)) missing.push(name);
+  }
+  return { found, missing };
+}
+const configuredRepos = cfg => [...((cfg.inventory && cfg.inventory.repos) || []), ...((cfg.agents && cfg.agents.repos) || [])];
+const missingLine = cfg => { const m = resolveRepos(configuredRepos(cfg)).missing; return m.length ? `REPOS not found on this PC: ${m.join(', ')} (repos --set <name>=<path>, or --absent <name>)` : ''; };
+
+export function reposCmd({ root, config, set, absent, unset }) {
+  const cfg = loadConfig(root, config);
+  const map = readRepos();
+  const drop = name => { for (const k of Object.keys(map)) if (lower(k) === lower(name)) delete map[k]; };
+  if (set) {
+    const m = String(set).match(/^([^=]+)=(.+)$/);
+    if (!m) fail('--set must look like name=path');
+    const p = homePath(m[2].trim());
+    if (!isAbs(p) || !isDir(p)) fail(`--set needs an existing absolute folder: ${m[2]}`);
+    drop(m[1].trim()); map[m[1].trim()] = slash(p);
+  }
+  if (absent) { drop(absent); map[absent] = null; }
+  if (unset) drop(unset);
+  if (set || absent || unset) { fs.mkdirSync(stateDir(), { recursive: true }); fs.writeFileSync(reposFile(), JSON.stringify(map, null, 2) + '\n'); }
+  const { found, missing } = resolveRepos(configuredRepos(cfg), map);
+  return { text: JSON.stringify({ file: reposFile(), repos: map, configured: [...new Map(found.map(f => [normCase(f.path), { name: f.name, path: slash(f.path) }])).values()], missing }, null, 2) };
 }
 
 // ---------- 직원(서브에이전트) — 머리말만 읽는다. 본문(프롬프트)은 어디에도 싣지 않는다. ----------
@@ -266,11 +329,9 @@ export function gatherAgents(root, cfg, home = os.homedir()) {
   }).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
   const teams = [];
   const seen = new Set();
-  for (const repo of [root, ...cfg.agents.repos]) {
-    const abs = path.resolve(repo);
-    if (seen.has(normCase(abs)) || !isDir(abs)) continue;
+  for (const { name, path: abs } of [{ name: path.basename(path.resolve(root)), path: path.resolve(root) }, ...resolveRepos(cfg.agents.repos).found]) {
+    if (seen.has(normCase(abs))) continue;
     seen.add(normCase(abs));
-    const name = path.basename(abs);
     teams.push({ name, key: name.toLowerCase(), global: false, agents: read(path.join(abs, '.claude', 'agents')) });
   }
   teams.push({ name: '', key: '', global: true, agents: read(path.join(home, '.claude', 'agents')) });
@@ -544,6 +605,81 @@ export function addInventory({ root, cfg, target, title, kind, pc, live, fields 
   });
 }
 
+// 할일 한 줄을 맞춘다 — 같은 제목(프로젝트를 주면 프로젝트까지)의 줄이 있으면 고치고, 없으면 더한다.
+// 확인 조각은 한 줄에 하나만 남긴다(옛 표기 「YYYY-MM-DD 확인:…」도 이때 걷어 낸다).
+export function setTodo({ root, cfg, target, title, project, state, note, checked, due, existing }) {
+  if (!cfg.todo) fail('config "todo.file" is not set');
+  if (!title || !String(title).trim()) fail('--title is required');
+  if (state != null && !cfg.todo.states.includes(state)) fail(`--state must be one of: ${cfg.todo.states.join(', ')}`);
+  if (due != null && !cfg.todo.dueKey) fail('config "todo.dueKey" is not set');
+  if (due != null && !/^\d{4}-\d{2}-\d{2}$/.test(due)) fail('--due needs a YYYY-MM-DD date');
+  const { tgt, dir } = targetDir(root, cfg, target);
+  const file = path.join(dir, cfg.todo.file);
+  const K = TK[cfg.lang];
+  const day = today();
+  const ttl = cleanField(title);
+  const prj = project ? cleanField(project) : '';
+  const legacy = p => /^\d{4}-\d{2}-\d{2} (확인|checked):/.test(p);
+  const keyOf = p => { const m = p.match(/^([^\s:]{1,12}):(?!\/\/)/); return m ? m[1] : null; };
+  // 조각 배열에서 필드 하나를 지운다(값에 이어진 조각까지 — 옛 확인 조각은 남긴다). 지운 자리를 돌려준다.
+  const drop = (ps, is) => {
+    let at = -1;
+    for (let i = 0; i < ps.length;) {
+      const k = keyOf(ps[i]);
+      if (k == null || !is(k)) { i++; continue; }
+      if (at < 0) at = i;
+      ps.splice(i, 1);
+      for (let j = i; j < ps.length && keyOf(ps[j]) == null;) { if (legacy(ps[j])) j++; else ps.splice(j, 1); }
+    }
+    return at;
+  };
+  const put = (ps, is, piece) => { const at = drop(ps, is); if (at < 0) ps.push(piece); else ps.splice(at, 0, piece); };
+  const edit = (ps, st) => {
+    if (due != null) put(ps, k => k === cfg.todo.dueKey, `${cfg.todo.dueKey}:${due}`);
+    if (note != null) put(ps, k => tkIs(k, 'note'), `${K.note}:${cleanField(note)}`);
+    if (checked != null) {
+      for (let i = ps.length - 1; i >= 0; i--) if (legacy(ps[i])) ps.splice(i, 1);
+      drop(ps, k => tkIs(k, 'checked'));
+      ps.push(`${K.checked}:${day} ${cleanField(checked)}`.trim());
+    }
+    if (state != null && cfg.todo.done) {
+      const isDone = k => tkIs(k, 'doneOn');
+      if (st !== cfg.todo.done) drop(ps, isDone);
+      else if (!ps.some(p => isDone(keyOf(p)))) ps.push(`${K.doneOn}:${day}`);
+    }
+    return ps;
+  };
+  const raw = isFile(file) ? fs.readFileSync(file, 'utf8') : null;
+  const lines = raw == null ? [] : raw.split(/\r?\n/);
+  const hits = [];
+  lines.forEach((l, i) => {
+    if (/-->\s*$/.test(l)) return;
+    const td = parseTodoLine(l, cfg.todo, day);
+    if (!td || td.title !== ttl) return;
+    const p = (td.fields.find(f => tkIs(f[0], 'project')) || [])[1] || '';
+    if (!prj || p === prj) hits.push(i);
+  });
+  if (hits.length > 1) fail(`${hits.length} lines have this title — add --project, or edit by hand: ${ttl}`);
+  if (!hits.length) {
+    if (existing) fail(`no line has this title${prj ? ' and project' : ''}: ${ttl}`);
+    const st = state || cfg.todo.states[0];
+    const ps = edit([...(prj ? [`${K.project}:${prj}`] : []), `${K.added}:${day}`], st);
+    const head = `---\ntype: ${K.type}\nupdated: ${day}\n---\n\n# ${K.heading} (${tgt || cfg.title})\n\n`;
+    return { ...appendLine(file, `- [${st}] ${ttl} — ${ps.join(' · ')}`, head, () => false), status: 'ADDED' };
+  }
+  const old = lines[hits[0]];
+  const m = old.match(/^- \[([^\]]+)\] (.*)$/);
+  const cut = m[2].indexOf(' — ');
+  const st = state || m[1];
+  const ps = edit(cut < 0 ? [] : m[2].slice(cut + 3).split(' · '), st);
+  const next = `- [${st}] ${cut < 0 ? m[2] : m[2].slice(0, cut)}${ps.length ? ' — ' + ps.join(' · ') : ''}`;
+  if (next === old) return { status: 'SAME', file };
+  let n = -1;
+  const body = raw.replace(/[^\r\n]*(\r?\n|$)/g, (all, eol) => (++n === hits[0] ? next + eol : all));
+  fs.writeFileSync(file, body.replace(/^(---\r?\n[\s\S]*?^updated:[ \t]*)\S*/m, `$1${day}`));
+  return { status: 'UPDATED', file };
+}
+
 // ---------- HTML ----------
 const ICON = {
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
@@ -708,6 +844,8 @@ details.more>summary{cursor:pointer;color:var(--brand);font-size:var(--fs-body-2
 .chip b{font-weight:700;color:var(--ink);margin-right:var(--space-1)}
 .chip.over{background:var(--err-soft)}
 .chip.over b,.chip.over{color:var(--err)}
+.chip.soon{background:var(--warn-soft)}
+.chip.soon b,.chip.soon{color:var(--warn)}
 details.long{grid-column:2;font-size:var(--fs-body-2);color:var(--ink2)}
 details.long summary{cursor:pointer;overflow-wrap:anywhere;padding:var(--space-2) 0}
 details.long div{padding:var(--space-2) 0 0;overflow-wrap:anywhere;color:var(--ink)}
@@ -967,6 +1105,11 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
         const long = td.waitDays >= (cfg.todo.waitDays == null ? 14 : cfg.todo.waitDays);
         chips.push(`<span class="chip${long ? ' over' : ''}"><b>${esc(k)}</b>${esc(v)} (${esc(t.days.replace('{n}', td.waitDays))})</span>`);
       }
+      else if (td.dueIn != null && k === cfg.todo.dueKey) chips.push(`<span class="chip soon"><b>${esc(k)}</b>${esc(v)} (${esc(t.fSoon.replace('{n}', td.dueIn))})</span>`);
+      else if (td.checkedDays != null && td.checkedDays >= 0 && tkIs(k, 'checked')) {
+        const old = td.checkedDays >= (cfg.todo.checkDays == null ? 30 : cfg.todo.checkDays);
+        chips.push(`<span class="chip${old ? ' soon' : ''}"><b>${esc(k)}</b>${esc(v)}${td.checkedDays ? ` (${esc(t.ago.replace('{n}', td.checkedDays))})` : ''}</span>`);
+      }
       else chips.push(`<span class="chip${td.overdue && k === cfg.todo.dueKey ? ' over' : ''}">${k ? `<b>${esc(k)}</b>` : ''}${esc(v)}</span>`);
     }
     return `<div class="todo" data-s><span class="badge ${cls}">${esc(td.overdue ? t.overdue : td.state)}</span><span class="ttl">${esc(td.title)}</span>`
@@ -984,7 +1127,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
   // 인벤토리 — 판정(flags)은 applyAssessment가 붙인다. 여기서는 그리기만 한다.
   const flagText = f => {
     const map = { failed: t.fFailed, stale: t.fStale, missing: t.fMissing, disabled: t.fDisabled, noExe: t.fNoExe, noScript: t.fNoScript,
-      versioned: t.fVersioned, overdue: t.fOverdue, soon: t.fSoon, waiting: t.fWaiting };
+      versioned: t.fVersioned, overdue: t.fOverdue, soon: t.fSoon, waiting: t.fWaiting, shared: t.fShared, sameName: t.fSameName };
     return String(map[f.code] || f.code).replace('{x}', f.detail || '').replace('{n}', f.days == null ? '' : f.days);
   };
   const levelOf = flags => (flags.some(f => f.level === 'alert') ? 'alert' : flags.some(f => f.level === 'warn') ? 'warn' : '');
@@ -1050,6 +1193,8 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
       const n = daysBetween(String(tg.generatedAt).slice(0, 10), day);
       g = `${esc(t.pcUpdated)} ${esc(tg.generatedAt)}${n >= 1 ? ` · ${esc(t.ago.replace('{n}', n))}` : ''}`;
     }
+    // 연결한 PC가 하나라도 있을 때만 보인다 — 쓰지 않는 기능을 "안 됨"으로 알리지 않는다
+    if (typeof tg.link === 'boolean' && targets.some(x => x.link === true)) g += ` · ${esc(tg.link ? t.linkOn : t.linkOff)}`;
     return `<div class="hero"><div><p class="hero-d">${esc(day)}${wd ? ` (${esc(wd)})` : ''}</p><h2>${esc(t.homeTitle)}</h2></div><span class="hero-g">${g}</span></div>`;
   };
   const sections = targets.map(tg => {
@@ -1066,6 +1211,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
     const over = live.filter(x => x.overdue);
     const activeState = cfg.todo ? (cfg.todo.active || cfg.todo.states[1] || cfg.todo.states[0]) : null;
     const active = live.filter(x => x.state === activeState && !x.overdue);
+    const soon = live.filter(x => x.dueIn != null).sort((a, b) => a.dueIn - b.dueIn);
     const views = [];
     const invItems = cfg.inventory ? tg.inventory : [];
     const rank = it => { const lv = levelOf(it.flags || []); return lv === 'alert' ? 0 : lv === 'warn' ? 1 : 2; };
@@ -1082,6 +1228,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
       stats.push(stat(t.active, active.length, 'todo', false, 'clock', 'blue'));
       stats.push(stat(t.open, live.filter(x => x.state !== cfg.todo.done).length, 'todo', false, 'list'));
       if (over.length) home.push(card(t.overdue, over.length, over.slice(0, 5).map(todoHtml), 'todo', 'alert'));
+      if (soon.length) home.push(card(t.dueSoon, soon.length, soon.slice(0, 5).map(todoHtml), 'todo', '', 'clock'));
       home.push(card(t.active, active.length, active.slice(0, 5).map(todoHtml), 'todo', '', 'clock'));
     }
     if (cfg.inventory) {
@@ -1115,9 +1262,10 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
     // 인벤토리
     if (cfg.inventory) {
       let h = `<h3 class="sec">${esc(t.invCare)} <span class="n">${care.length}</span></h3>${panel(care.map(invHtml))}`;
-      const kinds = [...new Set(invItems.map(it => it.kind))];
+      const kindKey = k => lower(k).replace(/\s+/g, ''); // 띄어쓰기만 다른 종류는 한 묶음 — 이름은 먼저 나온 표기
+      const kinds = [...new Map([...invItems].reverse().map(it => [kindKey(it.kind), it.kind]))].map(([, k]) => k).reverse();
       for (const k of kinds) {
-        const items = invItems.filter(it => it.kind === k);
+        const items = invItems.filter(it => kindKey(it.kind) === kindKey(k));
         h += `<h3 class="sec">${esc(k)} <span class="n">${items.length}</span></h3>${panel(items.map(invHtml))}`;
       }
       h += invShared.html;
@@ -1268,11 +1416,31 @@ function stamp() { const d = new Date(); return `${today()} ${String(d.getHours(
 // ---------- 인벤토리 실물 대조 ----------
 // 이 PC의 실물. probe는 저장소가 여러 개여도 한 번만 부르도록 넘겨받을 수 있다.
 export function gatherLive(root, cfg, { home, probed } = {}) {
-  const repos = [root, ...((cfg.inventory && cfg.inventory.repos) || [])];
+  const repos = [root, ...resolveRepos(cfg.inventory && cfg.inventory.repos).found.map(r => r.path)];
   return { host: os.hostname(), probe: probed || probe(), claude: readClaude(root, home), worktrees: worktrees(repos) };
 }
 
 const lower = s => String(s || '').toLowerCase();
+// hook 식별자: <범위>/<이벤트>/<매처>(자리) · <범위>#<스크립트 파일>(그 스크립트의 모든 이벤트) · <범위>/<이벤트>/<매처>#<스크립트 파일>.
+const scriptKey = h => (h.file ? `${h.scope}#${lower(h.file)}#${h.nth || 0}` : `${h.id}#${h.label}`);
+function hookRef(ref, hooks) {
+  const i = ref.lastIndexOf('#');
+  if (i < 0 || hooks.some(h => h.id === 'hook:' + ref)) return { file: '', match: h => h.id === 'hook:' + ref };
+  const head = ref.slice(0, i), file = lower(ref.slice(i + 1));
+  return { file, match: h => lower(h.file) === file && (head.includes('/') ? h.id === 'hook:' + head : h.scope === head) };
+}
+// 미기록 hook을 스크립트마다 한 줄로. 이름이 같은 다른 스크립트가 있으면 자리까지 적은 식별자로 나눈다.
+function groupHooks(list, all) {
+  const out = new Map();
+  for (const h of list) {
+    const dup = h.file && all.some(x => x.scope === h.scope && lower(x.file) === lower(h.file) && (x.nth || 0) !== (h.nth || 0));
+    const id = !h.file ? h.id : dup ? `${h.id}#${h.file}` : `hook:${h.scope}#${h.file}`;
+    if (!out.has(id)) out.set(id, { id, label: h.label, events: [] });
+    const g = out.get(id);
+    if (h.event && !g.events.includes(h.event)) g.events.push(h.event);
+  }
+  return [...out.values()].map(g => (g.id.includes('#') ? { ...g, label: `${g.label} (${g.events.join(', ')})` } : g));
+}
 // 각 인벤토리 줄에 scope·flags·liveInfo를 붙이고 PC 블록(미기록·스냅숏·개수)을 돌려준다. live가 null이면 날짜 판정만.
 export function applyAssessment(targets, cfg, live, now = today(), nowDate = new Date()) {
   const inv = cfg.inventory;
@@ -1283,8 +1451,10 @@ export function applyAssessment(targets, cfg, live, now = today(), nowDate = new
     if (tk.path === '\\') { byName.set(lower(tk.name), tk); byName.set(lower('\\' + tk.name), tk); }
     else byName.set(lower(tk.path + tk.name), tk);
   }
-  const hookIds = new Set(live ? live.claude.hooks.map(h => h.id) : []);
+  const hooks = live ? live.claude.hooks : [];
   const recTasks = new Set(), recHooks = new Set();
+  const named = new Set(); // 스크립트 이름을 적은 줄이 기록한 것
+  const byEvent = []; // 스크립트 이름 없이 자리(이벤트·매처)만 적은 줄 — 이름을 적은 줄을 다 본 뒤에 판정한다
   const off = v => [IK.ko.off, IK.en.off].includes(lower(v)) || v === IK.ko.off;
   for (const tg of targets) for (const it of tg.inventory) {
     it.flags = dateFlags(it, now, inv.warnDays, inv.waitDays);
@@ -1300,15 +1470,24 @@ export function applyAssessment(targets, cfg, live, now = today(), nowDate = new
       if (tk) { recTasks.add(lower(tk.name)); it.liveInfo = { last: tk.last, next: tk.next, result: tk.result }; }
       if (!off(it.check)) it.flags.push(...judgeTask(tk, { everyHours: parseEvery(it.every), addedDate: it.added, now: nowDate }));
     } else {
-      const id = 'hook:' + m[2];
-      recHooks.add(id);
-      if (!hookIds.has(id) && !off(it.check)) it.flags.push({ code: 'missing', level: 'alert' });
+      const ref = hookRef(m[2], hooks);
+      const hit = hooks.filter(ref.match);
+      hit.forEach(h => { recHooks.add(h); if (ref.file) named.add(scriptKey(h)); });
+      if (off(it.check)) { if (!ref.file) byEvent.push({ it, hit, quiet: true }); continue; }
+      if (!hit.length) it.flags.push({ code: 'missing', level: 'alert' });
+      else if (!ref.file) byEvent.push({ it, hit });
+      else { const n = new Set(hit.map(h => h.nth || 0)).size; if (n > 1) it.flags.push({ code: 'sameName', level: 'warn', days: n }); }
     }
+  }
+  for (const { it, hit, quiet } of byEvent) {
+    const keys = new Set(hit.map(scriptKey));
+    if (keys.size === 1 && hit[0].file) hooks.filter(h => scriptKey(h) === scriptKey(hit[0])).forEach(h => recHooks.add(h)); // 그 자리의 스크립트가 하나면 도구를 기록한 것으로 본다
+    else if (keys.size > 1 && !quiet && ![...keys].every(k => named.has(k))) it.flags.push({ code: 'shared', level: 'warn', days: keys.size });
   }
   const ignore = new Set((inv.ignore || []).map(lower));
   const unTasks = pr ? pr.tasks.filter(tk => isUserTask(tk, pr.host, pr.user) && !recTasks.has(lower(tk.name)) && !ignore.has(lower(tk.name)))
     .map(tk => ({ task: tk, flags: judgeTask(tk, { now: nowDate }) })) : [];
-  const unHooks = live ? live.claude.hooks.filter(h => ['user', 'project', 'local'].includes(h.scope) && !recHooks.has(h.id) && !ignore.has(lower(h.id))) : [];
+  const unHooks = groupHooks(hooks.filter(h => ['user', 'project', 'local'].includes(h.scope) && !recHooks.has(h) && !ignore.has(lower(h.id))), hooks).filter(h => !ignore.has(lower(h.id)));
   const items = targets.flatMap(tg => tg.inventory);
   const lv = flags => (flags.some(f => f.level === 'alert') ? 'alert' : flags.some(f => f.level === 'warn') ? 'warn' : '');
   for (const it of items) it.level = lv(it.flags);
@@ -1318,7 +1497,7 @@ export function applyAssessment(targets, cfg, live, now = today(), nowDate = new
     snapshot: {
       env: pr ? pr.env : [], run: pr ? pr.run : [], startup: pr ? pr.startup : [],
       mcp: live ? live.claude.mcp : [], plugins: live ? live.claude.plugins : [], marketplaces: live ? live.claude.marketplaces : [],
-      channel: live ? live.claude.channel : '', pluginHooks: live ? live.claude.hooks.filter(h => h.scope.startsWith('plugin:')) : [],
+      channel: live ? live.claude.channel : '', pluginHooks: [...new Map(hooks.filter(h => h.scope.startsWith('plugin:')).map(h => [h.id, { id: h.id }])).values()],
       worktrees: live ? live.worktrees : [],
     },
     counts: {
@@ -1333,6 +1512,15 @@ function assess(root, cfg, targets, { noProbe, live, probed } = {}) {
   if (!cfg.inventory) return null;
   const L = live !== undefined ? live : (noProbe || cfg.inventory.probe === false ? null : gatherLive(root, cfg, { probed }));
   return applyAssessment(targets, cfg, L);
+}
+
+// 이 PC의 다른 폴더 세션이 이 지식 베이스에 기록하도록 연결돼 있나 — 전역 CLAUDE.md·rules/*.md에 저장소 경로가 적혀 있는지만 본다.
+export function linkState(root, home = os.homedir()) {
+  const base = path.join(home, '.claude');
+  let files = [];
+  try { files = fs.readdirSync(path.join(base, 'rules')).filter(f => f.endsWith('.md')).map(f => path.join(base, 'rules', f)); } catch { /* 없음 */ }
+  const re = new RegExp(lower(slash(root)).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.-])');
+  return [path.join(base, 'CLAUDE.md'), ...files].some(f => { try { return re.test(lower(readText(f).replace(/[\\/]+/g, '/'))); } catch { return false; } });
 }
 
 // ---------- 공유 모드 ----------
@@ -1357,7 +1545,7 @@ function normTarget(src, name, ids) {
     records: asArr(s.records).map(r => ({ id: 'r' + (++ids.n), path: asStr(r.path), type: asStr(r.type), title: asStr(r.title), project: asStr(r.project),
       tags: asArr(r.tags).map(asStr), updated: asStr(r.updated).slice(0, 10), html: null, truncated: false })),
     todos: asArr(s.todos).map(x => ({ state: asStr(x.state), known: !!x.known, title: asStr(x.title), fields: asArr(x.fields).map(f => [asStr(f && f[0]), asStr(f && f[1])]),
-      overdue: !!x.overdue, waitDays: asNum(x.waitDays), archived: !!x.archived })),
+      overdue: !!x.overdue, waitDays: asNum(x.waitDays), dueIn: asNum(x.dueIn), checkedDays: asNum(x.checkedDays), archived: !!x.archived })),
     artifacts: asArr(s.artifacts).filter(a => isHttp(a && a.url)).map(a => ({ title: asStr(a.title), url: asStr(a.url), purpose: asStr(a.purpose), project: asStr(a.project), date: asStr(a.date) })),
     outputs: asArr(s.outputs).map(o => ({ title: asStr(o.title), date: asStr(o.date), path: asStr(o.path), href: '../' + encodeURI(asStr(o.path)), record: null })),
     inventory: asArr(s.inventory).map(it => {
@@ -1412,7 +1600,7 @@ function sharedTabs(root, cfg, override = null) {
   const tabs = readPcs(pcsDir).filter(p => !p.bad).map(p => {
     const e = override && override.pc === p.pc ? override : p;
     if (!e.target) return { name: e.pc, records: [], todos: [], artifacts: [], outputs: [], inventory: [], warnings: [], never: true, pc: null, teams: null };
-    return { ...normTarget(e.target, e.pc, ids), generatedAt: asStr(e.generatedAt), pc: normLive(e.live), teams: normTeams(e.teams) };
+    return { ...normTarget(e.target, e.pc, ids), link: typeof e.link === 'boolean' ? e.link : null, generatedAt: asStr(e.generatedAt), pc: normLive(e.live), teams: normTeams(e.teams) };
   }).sort((a, b) => Number(!!a.never) - Number(!!b.never)); // 아직 올린 적 없는 PC는 뒤로 — 페이지를 열면 데이터가 있는 탭부터 보인다
   const c = commonTab(root, cfg, ids);
   if (c) {
@@ -1457,7 +1645,7 @@ export function modeCmd({ root, config, set, common, dir }) {
   if (!set) {
     const cfg = loadConfig(root, config);
     const pcs = cfg.mode === 'shared' ? readPcs(sharePaths(root, cfg).pcsDir).filter(p => !p.bad)
-      .map(p => ({ pc: p.pc, host: p.host || '', dir: p.dir, kind: p.kind || '', generatedAt: p.generatedAt || '' })) : [];
+      .map(p => ({ pc: p.pc, host: p.host || '', dir: p.dir, kind: p.kind || '', link: typeof p.link === 'boolean' ? p.link : null, generatedAt: p.generatedAt || '' })) : [];
     return { text: JSON.stringify({ mode: cfg.mode, share: cfg.share, pc: getPcName(root), pcs }, null, 2) };
   }
   if (!['shared', 'local'].includes(set)) fail('--set must be "shared" or "local"');
@@ -1555,7 +1743,7 @@ export function buildShared({ root, config, open, noProbe, live, home, noSync, b
   const snap = snapshotMine(root, cfg, header, { noProbe, live, home });
   const secrets = scanSecrets(snap);
   if (secrets.length) secretFail(secrets);
-  const mineObj = { ...header, generatedAt: stamp(), target: snap.target, live: snap.live, teams: snap.teams };
+  const mineObj = { ...header, link: linkState(root, home), generatedAt: stamp(), target: snap.target, live: snap.live, teams: snap.teams };
   const tabs = sharedTabs(root, cfg, mineObj);
   writePc(pcsDir, mineObj);
   writeSharedIndex(root, cfg, tabs);
@@ -1571,7 +1759,7 @@ export function buildShared({ root, config, open, noProbe, live, home, noSync, b
   const inv = cfg.inventory ? ` inventory=${items.length} alerts=${items.filter(i => i.level === 'alert').length} unrecorded=${snap.live && snap.live.counts ? snap.live.counts.unrecorded || 0 : 0}` : '';
   const ag = snap.teams ? ` agents=${snap.teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${snap.teams.filter(tm => tm.agents.length).length}` : '';
   const code = ['pushed', 'nochange', 'skipped:no-sync'].includes(sync) ? 0 : 3;
-  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines].join('\n');
+  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines, missingLine(cfg)].filter(Boolean).join('\n');
   return { text, file: indexAbs, code, sync };
 }
 
@@ -1590,7 +1778,7 @@ export function build({ root, config, out, json, open, noProbe, live, home, loca
   const tips = cfg.tipType ? targets.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
   const inv = pc ? ` inventory=${sum('inventory')} alerts=${pc.counts.alert} unrecorded=${pc.counts.unrecorded}` : '';
   const ag = teams ? ` agents=${teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${teams.filter(tm => tm.agents.length).length}` : '';
-  return { text: `OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, file };
+  return { text: [`OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, missingLine(cfg)].filter(Boolean).join('\n'), file };
 }
 
 // 수준이 매겨진 줄과 미기록 후보 — 스킬의 「인벤토리」 절차가 쓴다.
@@ -1604,7 +1792,7 @@ export function inventoryReport({ root, config, json, live }) {
     host: pc.host, probeOk: pc.probeOk, probeWhy: pc.probeWhy, flagged,
     unrecorded: {
       tasks: pc.unrecorded.tasks.map(u => ({ name: u.task.name, live: 'task:' + u.task.name, every: everyOfTask(u.task), flags: u.flags.map(f => f.code), exe: baseName(u.task.exe), file: u.task.file })),
-      hooks: pc.unrecorded.hooks.map(h => ({ id: h.id, label: h.label })),
+      hooks: pc.unrecorded.hooks.map(h => ({ id: h.id, label: h.label, events: h.events })),
     },
   };
   if (json) return { text: JSON.stringify(out, null, 2), data: out };
@@ -1685,7 +1873,7 @@ export function check({ root, config }) {
   const cfg = loadConfig(root, config);
   const missing = cfg.targets.filter(t => !isDir(path.join(root, t)));
   const targets = collect(root, cfg);
-  return { text: JSON.stringify({ ok: true, lang: cfg.lang, missingTargets: missing, targets: targets.map(t => ({ ...counts(t), tips: cfg.tipType ? t.records.filter(r => r.type === cfg.tipType).length : 0, warningList: t.warnings })) }, null, 2) };
+  return { text: JSON.stringify({ ok: true, lang: cfg.lang, missingTargets: missing, missingRepos: resolveRepos(configuredRepos(cfg)).missing, targets: targets.map(t => ({ ...counts(t), tips: cfg.tipType ? t.records.filter(r => r.type === cfg.tipType).length : 0, warningList: t.warnings })) }, null, 2) };
 }
 
 // 공유 모드 검사 — 걸러내기·실패 구분은 git 없이, 동기화는 임시 폴더의 bare 저장소와 두 클론으로 본다. git이 없으면 false.
@@ -1761,6 +1949,13 @@ function shareChecks({ ok, throws, tmp }) {
   ok(b2.sync === 'pushed', 'second PC publishes: ' + b2.text);
   ok(rd(B, 'dashboard/index.html').includes('data-t="pc-a"') && rd(B, 'dashboard/index.html').includes('data-t="pc-b"'), 'both PC tabs after the second push');
   ok(G(B, 'log', '-1', '--format=%s').startsWith('dashboard: update from pc-b ('), 'commit message names the PC');
+  // 다른 폴더 기록 연결 여부
+  const lh = path.join(R, 'home');
+  wf(lh, '.claude/rules/kb.md', `- KB: \`${A}\`\n`);
+  ok(linkState(A, lh) && !linkState(B, lh) && !linkState(path.join(R, 'no'), lh), 'link state reads the global rules for this path only');
+  const lt = (n, link) => ({ name: n, records: [], todos: [], artifacts: [], outputs: [], inventory: [], warnings: [], pc: null, teams: null, link, generatedAt: '2026-01-01 00:00' });
+  const lp = l => buildHtml([lt('x', l), lt('y', false)], loadConfig(A), '2026-01-01 00:00');
+  ok(lp(true).includes(T.ko.linkOn) && lp(true).includes(T.ko.linkOff) && !lp(false).includes(T.ko.linkOff), 'link state is shown only when some PC is connected');
   // 경합 — A가 올리기 직전에 B가 먼저 올린다
   wf(A, 'a/todo.md', rd(A, 'a/todo.md') + '- [할일] a-second — 등록:2026-01-02\n'); G(A, 'commit', '-q', '-am', 'a todo');
   const race = buildShared({ root: A, noProbe: true, beforePush: () => {
@@ -1810,6 +2005,8 @@ function shareChecks({ ok, throws, tmp }) {
 // ---------- selftest: 임시 폴더에 픽스처를 만들고 지운다(대상 저장소에 쓰지 않는다) ----------
 export function selftest() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-dashboard-'));
+  const realState = process.env.KB_DASHBOARD_HOME;
+  process.env.KB_DASHBOARD_HOME = path.join(tmp, 'state-0'); // 이 PC의 repos.json·watch.json을 읽지 않는다
   const root = path.join(tmp, 'repo');
   let n = 0;
   const ok = (cond, name) => { if (!cond) throw new Fail('selftest FAIL: ' + name, 1); n++; };
@@ -1954,6 +2151,56 @@ export function selftest() {
     build({ root, out: outFile, live: { ...fakeLive, claude: rc } });
     const sh = fs.readFileSync(outFile, 'utf8');
     ok(sh.includes('srv') && !sh.includes('SECRET-VALUE-123'), 'no secret values in the page');
+    // hook 식별 — 한 스크립트가 여러 이벤트에, 한 자리에 스크립트 둘
+    const hc = f => ({ type: 'command', command: `node "C:/tools/${f}" --token SECRET-VALUE-123` });
+    const hookHome = (dir, hooks) => { fs.mkdirSync(path.join(dir, '.claude'), { recursive: true }); fs.writeFileSync(path.join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks })); return readClaude(root, dir); };
+    const hk = hookHome(path.join(tmp, 'home-hooks'), { SessionStart: [{ matcher: 's', hooks: [hc('guard.mjs'), hc('board.mjs')] }], PreToolUse: [{ matcher: 'Agent', hooks: [hc('guard.mjs')] }], Stop: [{ hooks: [hc('guard.mjs')] }] });
+    const judge = (claude, ...lives) => {
+      const inventory = lives.map(l => parseInventoryLine(`- h — 종류:hook · PC:PCX · 실물:${l}`));
+      const r = applyAssessment([{ inventory }], ic, { ...fakeLive, claude: { ...fakeLive.claude, ...claude } });
+      return { un: r.unrecorded.hooks.map(h => h.id).join(), flags: inventory.map(i => i.flags.map(f => f.code).join('+')).join() };
+    };
+    const j0 = judge(hk);
+    ok(j0.un === 'hook:user#guard.mjs,hook:user#board.mjs', 'unrecorded hooks: one line per script: ' + j0.un);
+    ok(judge(hk, 'hook:user#guard.mjs').un === 'hook:user#board.mjs', 'one line covers every event of a script, not the other script in the same slot');
+    const j2 = judge(hk, 'hook:user/Stop/*');
+    ok(j2.un === 'hook:user#board.mjs' && j2.flags === '', 'an event line with a single script covers that script: ' + j2.un);
+    const j3 = judge(hk, 'hook:user/SessionStart/s');
+    ok(j3.un === 'hook:user#guard.mjs' && j3.flags === 'shared', 'an event line shared by two scripts stays valid and is pointed out: ' + JSON.stringify(j3));
+    ok(judge(hk, 'hook:user/SessionStart/s', 'hook:user#guard.mjs', 'hook:user#board.mjs').flags === ',,', 'no notice once each script has its own line');
+    ok(judge(hk, 'hook:user#gone.mjs').flags === 'missing' && judge(hk, 'hook:user/Stop/x').flags === 'missing', 'a hook that is gone is still reported');
+    ok(judge(hk, 'hook:user/SessionStart/s#board.mjs').un === 'hook:user#guard.mjs', 'event and script together');
+    const same = hookHome(path.join(tmp, 'home-same'), { Stop: [{ hooks: [hc('a/run.mjs')] }], SessionStart: [{ hooks: [hc('b/run.mjs')] }] });
+    ok(judge(same).un === 'hook:user/Stop/*#run.mjs,hook:user/SessionStart/*#run.mjs' && judge(same, 'hook:user#run.mjs').flags === 'sameName', 'two tools with one file name are told apart by event');
+    ok(!/tools|SECRET/.test(JSON.stringify([hk, same])), 'hook paths and arguments never leave readClaude');
+    // 종류 묶음 — 띄어쓰기 차이는 한 묶음
+    const kp = buildHtml([{ ...collect(root, ic)[0], inventory: ['- a — 종류:예약작업', '- b — 종류:예약 작업'].map(l => ({ ...parseInventoryLine(l), flags: [] })) }], ic, '2026-01-01 00:00');
+    ok(kp.includes('<h3 class="sec">예약작업 <span class="n">2</span></h3>') && !kp.includes('<h3 class="sec">예약 작업'), 'kinds that differ only in spacing share a group');
+    // 할일 — 임박·확인 경과
+    const td = (l, c = {}) => parseTodoLine(l, { states: ['할일', '완료'], done: '완료', dueKey: '기한', ...c }, '2026-01-20');
+    ok(td('- [할일] a — 기한:2026-01-27').dueIn === 7 && td('- [할일] a — 기한:2026-01-28').dueIn === null && td('- [할일] a — 기한:2026-01-19').dueIn === null
+      && td('- [완료] a — 기한:2026-01-21').dueIn === null && td('- [할일] a — 기한:2026-01-22', { soonDays: 1 }).dueIn === null, 'due soon');
+    ok(td('- [할일] a — 현황:x · 확인:2026-01-10 진척 없음').checkedDays === 10, 'days since the last check');
+    // set-todo
+    const tcf = { ...ic, todo: { file: 'set.md', states: ['할일', '진행중', '보류', '완료'], done: '완료', dueKey: '기한' } };
+    const st = a => setTodo({ root, cfg: tcf, target: 'a', ...a }).status;
+    const setLines = () => fs.readFileSync(path.join(root, 'a/set.md'), 'utf8').split(/\r?\n/).filter(l => l.startsWith('- '));
+    ok(st({ title: '초안', project: 'blog', state: '진행중', note: '목차' }) === 'ADDED' && new RegExp('^- \\[진행중\\] 초안 — 프로젝트:blog · 등록:' + today() + ' · 현황:목차$').test(setLines()[0]), 'set-todo adds a line: ' + setLines()[0]);
+    fs.writeFileSync(path.join(root, 'a/set.md'), '---\r\ntype: 할일\r\nupdated: 2020-01-01\r\n---\r\n<!-- - [할일] 초안 — 예시 -->\r\n- [진행중] 초안 — 프로젝트:blog · 등록:2026-01-01 · 메모 한 줄 · 현황:목차 · 이어진 값 · 2026-01-05 확인:옛 것 · 2026-01-06 확인:또\r\n- [할일] 초안 — 프로젝트:site · 등록:2026-01-02');
+    ok(st({ title: '초안', project: 'blog', checked: '진척 없음', existing: true }) === 'UPDATED', 'set-todo updates');
+    ok(setLines()[0] === `- [진행중] 초안 — 프로젝트:blog · 등록:2026-01-01 · 메모 한 줄 · 현황:목차 · 이어진 값 · 확인:${today()} 진척 없음`, 'one check note per line, old ones folded in: ' + setLines()[0]);
+    st({ title: '초안', project: 'blog', state: '완료', note: '발행' });
+    ok(setLines()[0] === `- [완료] 초안 — 프로젝트:blog · 등록:2026-01-01 · 메모 한 줄 · 현황:발행 · 확인:${today()} 진척 없음 · 완료:${today()}`, 'done gets a date, the note is replaced in place: ' + setLines()[0]);
+    ok(st({ title: '초안', project: 'blog', state: '완료' }) === 'SAME', 'set-todo is repeatable');
+    st({ title: '초안', project: 'blog', state: '보류' });
+    ok(!setLines()[0].includes('완료:') && setLines()[1] === '- [할일] 초안 — 프로젝트:site · 등록:2026-01-02', 'reopening drops the done date, other lines stay');
+    const setRaw = fs.readFileSync(path.join(root, 'a/set.md'), 'utf8');
+    ok(setRaw.includes(`updated: ${today()}\r\n`) && !/[^\r]\n/.test(setRaw) && setRaw.includes('<!-- - [할일] 초안 — 예시 -->'), 'line endings and comments kept, updated refreshed');
+    throws(() => st({ title: '초안', state: '진행중' }), 'two lines with one title: refuses to guess');
+    throws(() => st({ title: '없는 것', checked: 'x', existing: true }), '--existing never adds');
+    throws(() => st({ title: 'x', state: '몰라' }), 'unknown state rejected');
+    fs.rmSync(path.join(root, 'a/set.md'));
+    ok(Object.keys(TK.ko).sort().join() === Object.keys(TK.en).sort().join(), 'todo key tables match');
     // 판정 함수
     ok(judgeTask(null)[0].code === 'missing', 'missing task');
     ok(judgeTask(fakeTask('s', { last: '2000-01-01T00:00:00' }), { everyHours: 24 }).some(f => f.code === 'stale'), 'stale task');
@@ -2003,7 +2250,24 @@ export function selftest() {
     ok(tA && tA.agents.map(a => a.name).join() === 'x-agent,y-agent' && tG.agents.map(a => a.name).join() === 'g-agent' && !tms.some(x => x.name === 'no-such-repo'), 'agents: subfolders read, README left out, missing repo skipped, global team');
     ok(!JSON.stringify(tms).includes('BODY-SECRET-PROMPT'), 'agent body is not read into the result');
     const ab = build({ root, out: outFile, live: fakeLive, home: fh });
-    ok(/ agents=3 teams=2$/.test(ab.text), 'build reports agent counts: ' + ab.text);
+    ok(/ agents=3 teams=2$/m.test(ab.text) && /^REPOS .*no-such-repo/m.test(ab.text), 'build reports agent counts and the repository it could not find: ' + ab.text);
+    // 저장소 위치 — 같은 설정, 경로가 다른 두 PC
+    const prevKb = process.env.KB_DASHBOARD_HOME;
+    process.env.KB_DASHBOARD_HOME = path.join(tmp, 'state-b');
+    try {
+      const pcB = path.join(tmp, 'pcB', 'app');
+      fs.mkdirSync(path.join(pcB, '.claude', 'agents'), { recursive: true });
+      fs.writeFileSync(path.join(pcB, '.claude', 'agents', 'z.md'), '---\nname: z-agent\n---\n');
+      w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, inventory: { file: 'inv.md', repos: ['Q:/elsewhere/app'] }, agents: { repos: ['Q:/elsewhere/app', 'lib'] } }));
+      const names = () => gatherAgents(root, loadConfig(root), fh).flatMap(x => x.agents.map(a => a.name));
+      ok(!names().includes('z-agent') && JSON.parse(check({ root }).text).missingRepos.join() === 'app,lib', 'check names repositories that are not on this PC');
+      reposCmd({ root, set: 'app=' + pcB });
+      const rj = JSON.parse(reposCmd({ root, absent: 'lib' }).text);
+      ok(names().includes('z-agent') && rj.missing.length === 0 && rj.configured.length === 1, 'repos.json: a moved repository is found by name, an absent one is not reported');
+      throws(() => reposCmd({ root, set: 'x=relative/path' }), 'repos --set needs an existing absolute folder');
+      w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: { repos: [teamA] } }));
+      ok(names().includes('x-agent'), 'an absolute path that exists still works without repos.json');
+    } finally { if (prevKb == null) delete process.env.KB_DASHBOARD_HOME; else process.env.KB_DASHBOARD_HOME = prevKb; }
     const ah = fs.readFileSync(outFile, 'utf8');
     const agView = ah.slice(ah.indexOf('<div class="view" data-v="ag"'), ah.indexOf('<div class="view" data-v="art"'));
     ok(agView.includes('x-agent') && agView.includes('does y') && agView.includes('g-agent') && agView.includes(T.ko.agGlobal), 'agents view: repo team and global team');
@@ -2014,6 +2278,7 @@ export function selftest() {
     const gitRan = shareChecks({ ok, throws, tmp });
     return `selftest OK (${n} checks${gitRan ? '' : ', share sync checks skipped: git not found'})`;
   } finally {
+    if (realState == null) delete process.env.KB_DASHBOARD_HOME; else process.env.KB_DASHBOARD_HOME = realState;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
@@ -2025,7 +2290,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (!a.startsWith('--')) { o._.push(a); continue; }
     const k = a.slice(2);
-    if (['open', 'json', 'local', 'placeholder', 'takeover'].includes(k)) o[k] = true;
+    if (['open', 'json', 'local', 'placeholder', 'takeover', 'existing'].includes(k)) o[k] = true;
     else if (k === 'no-probe') o.noProbe = true;
     else if (k === 'no-sync') o.noSync = true;
     else if (k === 'field') { if (i + 1 >= argv.length) fail('missing value for --field'); (o.field = o.field || []).push(argv[++i]); }
@@ -2046,6 +2311,12 @@ function main() {
   if (cmd === 'share-check') return shareCheck({ root: needRoot(), config: o.config, noProbe: o.noProbe }).text;
   if (cmd === 'check') return check({ root: needRoot(), config: o.config }).text;
   if (cmd === 'inventory') return inventoryReport({ root: needRoot(), config: o.config, json: o.json }).text;
+  if (cmd === 'repos') return reposCmd({ root: needRoot(), config: o.config, set: o.set, absent: o.absent, unset: o.unset }).text;
+  if (cmd === 'set-todo') {
+    const root = needRoot();
+    const r = setTodo({ root, cfg: loadConfig(root, o.config), target: o.target, title: o.title, project: o.project, state: o.state, note: o.note, checked: o.checked, due: o.due, existing: o.existing });
+    return `${r.status} ${r.file}`;
+  }
   if (cmd === 'add-artifact') {
     const root = needRoot();
     const r = addArtifact({ root, cfg: loadConfig(root, o.config), target: o.target, url: o.url, title: o.title, purpose: o.purpose, project: o.project });
@@ -2059,7 +2330,7 @@ function main() {
   if (cmd === 'watch-on') return watchOn(needRoot()).text;
   if (cmd === 'watch-off') return watchOff(needRoot()).text;
   if (cmd === 'watch-status') return watchStatus().text;
-  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
+  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|set-todo|repos|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

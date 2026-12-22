@@ -1,7 +1,7 @@
 ---
 name: kb-dashboard
 description: 마크다운 지식 베이스(frontmatter로 분류한 기록 저장소)의 할일·아티팩트 링크·팁·기록을 로컬 HTML 대시보드 한 장으로 만들어 보여 주고, 만들어 두고 잊기 쉬운 자동화(예약 작업·hook)·기한을 인벤토리로 기록해 이 PC의 실물과 대조해 조용히 멈춘 것을 찾고, 여러 저장소에 만들어 둔 서브에이전트(직원)를 팀별 목록으로 보인다 — 대시보드, 기록 한눈에 보기, 할일 현황 화면, 게시한 아티팩트 링크 기록, 자동화 인벤토리, 멈춘 예약 작업, 만료일 관리, 직원(서브에이전트) 목록, 여러 PC 현황 공유를 말할 때 쓴다. 보기 전용이다. 페이지는 저장소 밖에 만들고, 공유 모드를 켠 저장소에서만 `dashboard/`에 만들어 커밋·푸시한다(여러 PC의 현황을 PC별 탭으로 한 장에).
-argument-hint: "[없음 | 아티팩트 <URL> <제목> | 인벤토리 [등록할 것] | 감시 <켜기|끄기|상태> | 설정 | 점검 | 모드 [공유|로컬] | 공유점검]"
+argument-hint: "[없음 | 아티팩트 <URL> <제목> | 인벤토리 [등록할 것] | 저장소 | 감시 <켜기|끄기|상태> | 설정 | 점검 | 모드 [공유|로컬] | 공유점검]"
 disable-model-invocation: true
 ---
 
@@ -12,7 +12,7 @@ disable-model-invocation: true
 스킬 폴더는 `${CLAUDE_SKILL_DIR}`이다. 스크립트는 `${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs`, 설정 안내는 `references/config.md`다.
 
 ## 지키는 것
-- **보기 전용이다.** 페이지에서 고칠 수 없고, 스크립트가 저장소에 쓰는 것은 `아티팩트`·`인벤토리` 인수의 한 줄뿐이다. 공유 모드에서는 여기에 `<저장소>/dashboard/`의 두 파일(이 PC의 데이터 파일과 합본 페이지)이 더해진다.
+- **보기 전용이다.** 페이지에서 고칠 수 없고, 스크립트가 저장소에 쓰는 것은 `아티팩트`·`인벤토리` 인수와 할일 명령(`set-todo` — 지식 베이스의 할일 스킬이 부른다)의 한 줄뿐이다. 공유 모드에서는 여기에 `<저장소>/dashboard/`의 두 파일(이 PC의 데이터 파일과 합본 페이지)이 더해진다.
 - **실물 조회는 읽기 전용이다**(예약 작업·hook·설정 이름). 멈춘 작업을 고치지 않는다 — 경로 교체·재등록·사용 안 함 해제는 사용자 결정이고, 요청받으면 무엇을 바꾸는지 먼저 보이고 확인받는다.
 - **토큰·비밀번호·알림 토픽의 값을 어디에도 쓰지 않는다** — 인벤토리에는 이름과 관리 위치만 적는다.
 - **페이지는 저장소 밖에 만든다**(기본 `~/.claude/kb-dashboard/<저장소 폴더명>.html`). 기록 본문 사본이 git으로 돌지 않게 하려는 것이라, 저장소 안 경로는 스크립트가 거부한다. 예외는 공유 모드 하나다 — 그때도 기록 본문은 싣지 않는다.
@@ -35,7 +35,7 @@ disable-model-invocation: true
 ```
 node "${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs" build --root "<루트>" --open
 ```
-출력 한 줄(`OK <경로> records=… todos=… artifacts=… outputs=… tips=… warnings=…`, 인벤토리를 쓰면 끝에 `inventory=… alerts=… unrecorded=…`, 설정에 `agents`가 있으면 그 뒤에 `agents=… teams=…`)을 그대로 보고한다. `warnings`가 0이 아니면 `점검`으로 무엇인지 볼 수 있다고 한 줄 덧붙인다. `alerts`가 0이 아니면 멈춤 의심·기한 경과가 있다고, `unrecorded`가 0이 아니면 `인벤토리`로 등록할 수 있다고 한 줄씩 알린다. 브라우저가 열리지 않는 환경이면 경로만 알린다. 실물 조회 없이 기록만 보려면 `--no-probe`를 붙인다.
+출력 한 줄(`OK <경로> records=… todos=… artifacts=… outputs=… tips=… warnings=…`, 인벤토리를 쓰면 끝에 `inventory=… alerts=… unrecorded=…`, 설정에 `agents`가 있으면 그 뒤에 `agents=… teams=…`)을 그대로 보고한다. `warnings`가 0이 아니면 `점검`으로 무엇인지 볼 수 있다고 한 줄 덧붙인다. `alerts`가 0이 아니면 멈춤 의심·기한 경과가 있다고, `unrecorded`가 0이 아니면 `인벤토리`로 등록할 수 있다고 한 줄씩 알린다. `REPOS …` 줄이 이어지면 설정에 적힌 저장소를 이 PC에서 찾지 못한 것이다 — 이름을 알리고 아래 「저장소」로 위치를 등록할지 묻는다. 브라우저가 열리지 않는 환경이면 경로만 알린다. 실물 조회 없이 기록만 보려면 `--no-probe`를 붙인다.
 
 **공유 모드**(설정 `mode: "shared"`)에서는 같은 명령이 `git pull --rebase` → 이 PC의 데이터 파일·합본 페이지 생성 → 그 두 파일만 커밋 → 푸시까지 한다. 출력 첫 줄 끝의 `sync=`를 보고 아래대로 전한다. 페이지는 어느 경우든 만들어진다(`<루트>/dashboard/index.html`). 본문까지 보려면 `--local`을 붙여 지금까지의 로컬 페이지를 만든다. git을 부르지 않고 만들기만 하려면 `--no-sync`.
 
@@ -74,10 +74,16 @@ URL은 `https://`만 받는다. 줄 형식은 `references/config.md` 「아티�
 2. 무엇을 등록할지 사용자가 고른다(인수로 서술을 줬으면 그것이 대상이다). 항목마다 이름·종류·주기·관련 문서 경로를 정한다 — 대화·저장소에서 분명한 것만 채우고 모르면 묻는다(용도를 지어내지 않는다). `targets`가 여럿이면 어느 대상에 둘지 묻는다(저장소 `CLAUDE.md`에 규칙이 있으면 따른다).
 3. 항목마다 실행한다:
    ```
-   node "${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs" add-inventory --root "<루트>" --target "<대상>" --title "<이름>" --kind "<종류>" [--live "task:<작업 이름>" | --live "hook:<범위>/<이벤트>/<매처>"] [--pc -] [--field "<키>:<값>"]…
+   node "${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs" add-inventory --root "<루트>" --target "<대상>" --title "<이름>" --kind "<종류>" [--live "task:<작업 이름>" | --live "hook:<범위>#<스크립트 파일>"] [--pc -] [--field "<키>:<값>"]…
    ```
    `--live`는 1의 `unrecorded`에 나온 값을 그대로 쓴다. `--pc`를 빼면 이 PC 호스트명이 들어가고, PC와 무관한 항목(만료일·회신 대기·클라우드 예약)은 `--pc -`. 날짜 필드(`만료`·`종료`·`대기`)는 `YYYY-MM-DD`를 넣는다.
 4. `OK <파일>` / `EXISTS <파일>`을 한 줄씩 보고한다. **커밋하지 않는다.**
+
+### `저장소` — 이 PC의 저장소 위치
+설정의 `agents.repos`·`inventory.repos`에 적힌 저장소가 이 PC의 어디에 있는지 보고 등록한다. 위치는 커밋되지 않는 `~/.claude/kb-dashboard/repos.json`에 둔다(정본: `references/config.md` 「저장소 위치」).
+1. `node "${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs" repos --root "<루트>"`의 JSON을 표로 보고한다.
+2. `missing`의 이름마다 이 PC의 경로를 묻는다. 드라이브를 뒤지지 않는다 — 이미 등록된 경로들의 상위 폴더에 같은 이름이 있으면 그것을 제안한다.
+3. 받은 경로는 `repos --root "<루트>" --set "<이름>=<경로>"`, 이 PC에 없는 저장소면 `--absent "<이름>"`.
 
 ### `감시 <켜기|끄기|상태>` — 세션 시작 점검
 Claude Code 세션이 시작될 때 하루 한 번, 등록한 저장소의 인벤토리를 같은 규칙으로 점검해 멈춤 의심·기한 경과·7일 안 만료·조회 실패가 있을 때만 시작 컨텍스트에 한 줄을 남긴다(그 줄을 받으면 사용자에게 한 줄로 전한다). 예약 작업·pwsh에 기대지 않는다.
@@ -92,7 +98,7 @@ Claude Code 세션이 시작될 때 하루 한 번, 등록한 저장소의 인�
 ```
 node "${CLAUDE_SKILL_DIR}/scripts/kb-dashboard.mjs" check --root "<루트>"
 ```
-JSON을 대상별 표(기록·할일·아티팩트·산출물·팁·경고 수)로 보고하고, `warningList`와 `missingTargets`가 있으면 경로와 사유를 함께 적는다. 경고는 고치지 않는다 — 기록을 고칠지는 사용자가 정한다.
+JSON을 대상별 표(기록·할일·아티팩트·산출물·팁·경고 수)로 보고하고, `warningList`·`missingTargets`·`missingRepos`(이 PC에서 찾지 못한 저장소)가 있으면 경로와 사유를 함께 적는다. 경고는 고치지 않는다 — 기록을 고칠지는 사용자가 정한다.
 
 ### `모드 [공유|로컬]` — 운영 모드 보기·바꾸기
 공유 모드는 비공개 git 저장소 하나를 여러 PC가 함께 쓸 때 고른다. **PC마다 폴더가 하나**고, 대시보드 탭이 PC별 + 공용(common)이 된다. 파일 배치·실어 나르는 것·실패 구분의 정본은 `references/config.md` 「공유 모드」다.

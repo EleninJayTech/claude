@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 export const SHARE_SCHEMA = 1;
 export const HIDE_KEYS = ['env', 'startup', 'mcp', 'plugins', 'worktrees', 'unrecorded', 'agents'];
 export const DEFAULT_HIDE = ['env', 'startup'];
-const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'registered', 'generatedAt', 'target', 'live', 'teams'];
+const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'registered', 'link', 'generatedAt', 'target', 'live', 'teams'];
 
 const baseOf = p => String(p || '').replace(/"/g, '').split(/[\\/]/).filter(Boolean).pop() || '';
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
