@@ -24,7 +24,7 @@ Run `claude` in this folder and use the commands below.
 | `{{CMD_SYNC}}` | Refresh todos, check the inventory and rebuild the dashboard in one go |
 <!--endif-->
 | `{{CMD_REPORT}} <topic>` | Collect related records into an md or html output |
-| `{{CMD_DASH}}` | See every record on one local HTML page (when the Dandi `kb-dashboard` skill is installed) |
+| `{{CMD_DASH}}` | See an overview page and a details page with every record, as local HTML (when the Dandi `kb-dashboard` skill is installed) |
 
 You can also just talk: "record this", "how did I do that again".
 

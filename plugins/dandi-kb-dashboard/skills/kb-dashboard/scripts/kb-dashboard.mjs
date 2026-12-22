@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // kb-dashboard — 마크다운 지식 베이스를 로컬 HTML 한 장으로 모아 본다(보기 전용).
-// 사용: node kb-dashboard.mjs <build|add-artifact|add-inventory|set-todo|repos|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
+// 사용: node kb-dashboard.mjs <build|add-artifact|add-inventory|set-todo|pin|unpin|project|repos|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
 // 원칙: 저장소 규칙은 <저장소>/.claude/kb-dashboard.json만 믿는다 · 외부 패키지 없음(Node 18+) ·
-//       한 줄 기록(add-artifact·add-inventory·set-todo) 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
+//       한 줄 기록(add-artifact·add-inventory·set-todo)과 설정의 overview(pin·unpin·project) 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
 //       예외는 공유 모드(mode: "shared")다 — <저장소>/dashboard/ 두 파일만 쓰고 커밋·푸시한다(share.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { probe, readClaude, worktrees, judgeTask, dateFlags, isUserTask, parseEvery, everyOfTask } from './inventory.mjs';
 import { SHARE_SCHEMA, HIDE_KEYS, DEFAULT_HIDE, validPcName, runGit, classifyGit, getPcName, setPcName, readPcs, writePc, sanitize, redact,
   scanSecrets, reviewStrings, syncState, pullRebase, commitAndPush } from './share.mjs';
+import { OT, hasOverview, shapeOverview, aggregate, buildOverviewHtml, shortRole, jobKind } from './overview.mjs';
 
 const MAX_BODY = 200000;
 const LONG_VALUE = 120;
@@ -33,7 +34,7 @@ const T = {
     noFm: 'frontmatter 없음', badType: '설정에 없는 type', badState: '설정에 없는 상태', badUrl: 'http(s) 주소가 아님',
     viewOnly: '보기 전용 페이지입니다. 다시 만들려면 스킬을 호출하세요.', targets: '대상', menu: '메뉴',
     open: '남은 할일', found: '{n}건', moreChips: '나머지 {n}개 보기', searchKey: '/ 키로 검색, Esc로 지우기',
-    badInv: '인벤토리 줄 형식이 아님', inv: '인벤토리', invCare: '챙길 것', invUnrec: '미기록 (이 PC)', invSnap: '이 PC 실물',
+    badInv: '인벤토리 줄 형식이 아님', badArt: '아티팩트 줄에 URL이 없음', inv: '인벤토리', invCare: '챙길 것', invUnrec: '미기록 (이 PC)', invSnap: '이 PC 실물',
     invOther: '다른 PC — 기록만', invNoProbe: '실물을 읽지 못했습니다', invUnrecHint: '이 PC에서 사용자가 만든 것으로 보이는데 어느 인벤토리에도 없습니다. 스킬의 「인벤토리」로 등록할 수 있습니다.',
     fFailed: '결과 코드 {x}', fStale: '{n}일째 미실행', fMissing: '실물 없음', fDisabled: '사용 안 함', fNoExe: '실행 파일 없음',
     fNoScript: '스크립트 없음', fVersioned: '버전이 든 경로', fOverdue: '{n}일 경과', fSoon: 'D-{n}', fWaiting: '대기 {n}일',
@@ -63,7 +64,7 @@ const T = {
     noFm: 'no frontmatter', badType: 'type not in config', badState: 'state not in config', badUrl: 'not an http(s) address',
     viewOnly: 'This page is view-only. Call the skill to rebuild it.', targets: 'Targets', menu: 'Menu',
     open: 'Open todos', found: '{n} found', moreChips: 'Show {n} more', searchKey: 'Press / to search, Esc to clear',
-    badInv: 'not an inventory line', inv: 'Inventory', invCare: 'Needs attention', invUnrec: 'Not recorded (this PC)', invSnap: 'On this PC',
+    badInv: 'not an inventory line', badArt: 'artifact line has no URL', inv: 'Inventory', invCare: 'Needs attention', invUnrec: 'Not recorded (this PC)', invSnap: 'On this PC',
     invOther: 'Other PC — record only', invNoProbe: 'Could not read this PC', invUnrecHint: 'These look user-made on this PC but are in no inventory. Record them with the skill\'s "inventory" argument.',
     fFailed: 'exit code {x}', fStale: 'not run for {n} days', fMissing: 'not found on this PC', fDisabled: 'disabled', fNoExe: 'program missing',
     fNoScript: 'script missing', fVersioned: 'version-pinned path', fOverdue: '{n} days overdue', fSoon: 'due in {n} days', fWaiting: 'waiting {n} days',
@@ -149,6 +150,14 @@ export function loadConfig(root, configPath) {
     if (ag.repos != null) strArr(ag.repos, 'agents.repos', true);
     cfg.agents = { repos: [], ...ag };
   }
+  if (cfg.overview != null) {
+    const ov = cfg.overview;
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (!isObj(ov)) fail('config "overview" must be an object');
+    if (ov.projects != null && (!isObj(ov.projects) || Object.values(ov.projects).some(p => !isObj(p) || ['alias', 'desc'].some(k => p[k] != null && typeof p[k] !== 'string')))) fail('config "overview.projects" must look like { "<name>": { "alias": "…", "desc": "…" } }');
+    if (ov.pinned != null) strArr(ov.pinned, 'overview.pinned', true);
+    for (const k of ['newDays', 'staleDays']) if (ov[k] != null && !(Number.isFinite(ov[k]) && ov[k] >= 0)) fail(`config "overview.${k}" must be a number of days`);
+  }
   if (cfg.mode != null && !['local', 'shared'].includes(cfg.mode)) fail('config "mode" must be "local" or "shared"');
   if (cfg.share != null) {
     const sh = cfg.share;
@@ -157,7 +166,7 @@ export function loadConfig(root, configPath) {
     if (sh.common != null && !plainDir(sh.common)) fail('config "share.common" must be a plain folder name');
     if (sh.redact != null) strArr(sh.redact, 'share.redact', true);
   }
-  const out = { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, agents: null, output: null, ...cfg, mode: cfg.mode || 'local', share: null };
+  const out = { title: path.basename(path.resolve(root)), exclude: [], tipType: null, todo: null, artifacts: null, inventory: null, agents: null, overview: null, output: null, ...cfg, mode: cfg.mode || 'local', share: null };
   if (out.mode === 'shared') {
     out.share = { dir: 'dashboard', common: null, redact: [], ...cfg.share };
     const pcs = readPcs(path.join(root, out.share.dir, 'pcs')).filter(p => !p.bad && plainDir(p.dir));
@@ -199,50 +208,65 @@ function splitFields(rest) {
   return out;
 }
 
-export function parseTodoLine(line, todoCfg, now = today()) {
-  const m = String(line).match(/^- \[([^\]]+)\] (.*)$/);
-  if (!m) return null;
-  const cut = m[2].indexOf(' — ');
-  const title = (cut < 0 ? m[2] : m[2].slice(0, cut)).trim();
-  const fields = cut < 0 ? [] : splitFields(m[2].slice(cut + 3));
-  const state = m[1].trim();
-  const known = todoCfg.states.includes(state);
-  const due = todoCfg.dueKey ? (fields.find(f => f[0] === todoCfg.dueKey) || [])[1] : null;
-  const dueDate = due && (due.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
+// 제목과 필드가 갈리는 자리 — 첫 「키:값」 앞의 「 — 」. 그 앞의 「 — 」는 제목의 일부다.
+// 「 · 키:값」이 먼저 나오거나(「제목 — 메모 · 키:값」) 키가 없으면 첫 「 — 」에서 나눈다. 없으면 -1.
+export function cutAt(s) {
+  const dash = s.search(/ — (?=[^\s:]{1,12}:(?!\/\/))/), dot = s.search(/ · (?=[^\s:]{1,12}:(?!\/\/))/);
+  return dash >= 0 && (dot < 0 || dash < dot) ? dash : s.indexOf(' — ');
+}
+// 「- 제목 — 키:값 · …」 → [제목, 필드]. 나눌 자리가 없으면 null.
+function splitItem(line) {
+  const m = String(line).match(/^- (.*)$/);
+  const cut = m ? cutAt(m[1]) : -1;
+  return cut > 0 ? [m[1].slice(0, cut).trim(), splitFields(m[1].slice(cut + 3))] : null;
+}
+
+const dateIn = v => (String(v || '').match(/\d{4}-\d{2}-\d{2}/) || [])[0] || '';
+const todoField = (fields, is) => (fields.find(f => is(f[0])) || [])[1] || '';
+// 할일의 날짜 판정 — 줄을 읽을 때와 종합 화면이 올라온 자료를 오늘 기준으로 다시 볼 때 같이 쓴다.
+export function judgeTodo({ state, fields }, todoCfg, now = today()) {
   const open = state !== todoCfg.done;
   const daysTo = d => Math.round((Date.parse(d) - Date.parse(now)) / 86400000);
+  const dueDate = todoCfg.dueKey ? dateIn(todoField(fields, k => k === todoCfg.dueKey)) : '';
   const overdue = !!(dueDate && dueDate < now && open);
   const left = dueDate && open && !overdue ? daysTo(dueDate) : null;
   const dueIn = left != null && left <= (todoCfg.soonDays == null ? 7 : todoCfg.soonDays) ? left : null; // 임박할 때만 값이 있다
-  const checked = ((fields.find(f => tkIs(f[0], 'checked')) || [])[1] || '').match(/\d{4}-\d{2}-\d{2}/);
-  const checkedDays = checked && open ? -daysTo(checked[0]) : null;
-  const since = todoCfg.sinceKey ? (fields.find(f => f[0] === todoCfg.sinceKey) || [])[1] : null;
-  const sinceDate = since && (since.match(/\d{4}-\d{2}-\d{2}/) || [])[0];
-  const waitDays = sinceDate && state !== todoCfg.done ? Math.round((Date.parse(now) - Date.parse(sinceDate)) / 86400000) : null;
-  return { state, known, title, fields, overdue, waitDays, dueIn, checkedDays };
+  const checked = dateIn(todoField(fields, k => tkIs(k, 'checked')));
+  const since = todoCfg.sinceKey ? dateIn(todoField(fields, k => k === todoCfg.sinceKey)) : '';
+  return { overdue, waitDays: since && open ? -daysTo(since) : null, dueIn, checkedDays: checked && open ? -daysTo(checked) : null };
+}
+
+export function parseTodoLine(line, todoCfg, now = today()) {
+  const m = String(line).match(/^- \[([^\]]+)\] (.*)$/);
+  if (!m) return null;
+  const cut = cutAt(m[2]);
+  const title = (cut < 0 ? m[2] : m[2].slice(0, cut)).trim();
+  const fields = cut < 0 ? [] : splitFields(m[2].slice(cut + 3));
+  const state = m[1].trim();
+  return { state, known: todoCfg.states.includes(state), title, fields, ...judgeTodo({ state, fields }, todoCfg, now) };
 }
 
 // 인벤토리 한 줄 — `- <이름> — 종류:… · PC:… · 실물:… · …`. 「종류」가 없으면 인벤토리 줄이 아니다.
 export function parseInventoryLine(line) {
-  const m = String(line).match(/^- (.+?) — (.*)$/);
-  if (!m) return null;
-  const fields = splitFields(m[2]);
+  const it = splitItem(line);
+  if (!it) return null;
+  const [title, fields] = it;
   const get = k => (fields.find(f => f[0] === IK.ko[k] || f[0].toLowerCase() === IK.en[k]) || [])[1] || '';
   const kind = get('kind');
   if (!kind) return null;
-  const o = { title: m[1].trim(), fields };
+  const o = { title, fields };
   for (const k of IK_FIELDS) o[k] = get(k);
   return o;
 }
 
 export function parseArtifactLine(line) {
-  const m = String(line).match(/^- (.+?) — (.*)$/);
-  if (!m) return null;
-  const fields = splitFields(m[2]);
+  const it = splitItem(line);
+  if (!it) return null;
+  const [title, fields] = it;
   const get = (...keys) => (fields.find(f => keys.includes(f[0])) || [])[1] || '';
   const url = get('URL', 'url');
   if (!url) return null;
-  return { title: m[1].trim(), url, purpose: get(AK.ko.purpose, AK.en.purpose), project: get(AK.ko.project, AK.en.project), date: get(AK.ko.added, AK.en.added) };
+  return { title, url, purpose: get(AK.ko.purpose, AK.en.purpose), project: get(AK.ko.project, AK.en.project), date: get(AK.ko.added, AK.en.added) };
 }
 
 // ---------- 저장소 위치(PC마다 다르다) ----------
@@ -495,7 +519,7 @@ export function scanTarget(root, cfg, target, ids = { n: 0 }) {
   if (artFile && isFile(artFile)) {
     for (const line of bodyLines(artFile)) {
       const a = parseArtifactLine(line);
-      if (!a) continue;
+      if (!a) { if (/^- /.test(line)) res.warnings.push({ path: rel(artFile), why: 'badArt', detail: line.slice(2, 62) }); continue; }
       if (!isHttp(a.url)) { res.warnings.push({ path: rel(artFile), why: 'badUrl', detail: a.title }); continue; }
       res.artifacts.push(a);
     }
@@ -655,7 +679,7 @@ export function setTodo({ root, cfg, target, title, project, state, note, checke
   lines.forEach((l, i) => {
     if (/-->\s*$/.test(l)) return;
     const td = parseTodoLine(l, cfg.todo, day);
-    if (!td || td.title !== ttl) return;
+    if (!td || cleanField(td.title) !== ttl) return; // 줄의 제목에 「 — 」가 그대로 들어 있어도 같은 제목으로 본다
     const p = (td.fields.find(f => tkIs(f[0], 'project')) || [])[1] || '';
     if (!prj || p === prj) hits.push(i);
   });
@@ -669,7 +693,7 @@ export function setTodo({ root, cfg, target, title, project, state, note, checke
   }
   const old = lines[hits[0]];
   const m = old.match(/^- \[([^\]]+)\] (.*)$/);
-  const cut = m[2].indexOf(' — ');
+  const cut = cutAt(m[2]);
   const st = state || m[1];
   const ps = edit(cut < 0 ? [] : m[2].slice(cut + 3).split(' · '), st);
   const next = `- [${st}] ${cut < 0 ? m[2] : m[2].slice(0, cut)}${ps.length ? ' — ' + ps.join(' · ') : ''}`;
@@ -703,7 +727,8 @@ const ICON = {
   sort: '<path d="M8 9l4-4 4 4"/><path d="M16 15l-4 4-4-4"/>',
 };
 const ico = k => (ICON[k] ? `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg>` : '');
-const CSS = String.raw`
+// 상세와 종합 화면이 함께 쓰는 CSS — 토큰·바탕·글자 크기 단추
+const BASE_CSS = String.raw`
 :root{
 --slate-50:#F9FAFB;--slate-100:#F2F4F6;--slate-200:#E5E8EB;--slate-400:#B0B8C1;--slate-600:#6B7684;--slate-800:#333D4B;--slate-900:#191F28;--white:#FFFFFF;
 --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-10:40px;--space-12:48px;
@@ -731,6 +756,14 @@ a{color:var(--brand);text-underline-offset:3px}
 button,.stat,.navbtn,.tab,.chip-f,#q,.row,.todo,.art{transition:background-color var(--duration-fast) var(--easing-standard),border-color var(--duration-fast) var(--easing-standard),color var(--duration-fast) var(--easing-standard),box-shadow var(--duration-fast) var(--easing-standard),transform var(--duration-fast) var(--easing-standard)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 button:focus-visible,input:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.fs{display:flex;align-items:center;gap:var(--space-1)}
+.fs-l{font-size:var(--fs-caption);color:var(--ink2);font-weight:600;margin-right:var(--space-1);white-space:nowrap}
+.sz{display:grid;place-items:center;min-width:var(--touch);min-height:var(--touch);border:2px solid var(--line);background:var(--surface);border-radius:var(--radius-md);cursor:pointer;font-weight:700;color:var(--ink2);line-height:1}
+.sz[data-fs="m"]{font-size:.875rem}.sz[data-fs="l"]{font-size:1.0625rem}.sz[data-fs="xl"]{font-size:1.3125rem}
+.sz:hover{border-color:var(--field);color:var(--ink)}
+.sz.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+`;
+const CSS = BASE_CSS + String.raw`
 /* 상단 바 */
 .top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:var(--elevation-1)}
 .top-in{max-width:1200px;margin:0 auto;padding:var(--space-3) var(--gutter);display:flex;align-items:center;gap:var(--space-5)}
@@ -746,12 +779,8 @@ h1{display:flex;align-items:center;gap:var(--space-2);font-size:var(--fs-title-2
 #q::placeholder{color:var(--ink2);opacity:1}
 #q:hover{border-color:var(--field)}
 #q:focus{background:var(--surface);border-color:var(--brand);outline:none;box-shadow:0 0 0 4px var(--brand-soft)}
-.fs{display:flex;align-items:center;gap:var(--space-1)}
-.fs-l{font-size:var(--fs-caption);color:var(--ink2);font-weight:600;margin-right:var(--space-1);white-space:nowrap}
-.sz{display:grid;place-items:center;min-width:var(--touch);min-height:var(--touch);border:2px solid var(--line);background:var(--surface);border-radius:var(--radius-md);cursor:pointer;font-weight:700;color:var(--ink2);line-height:1}
-.sz[data-fs="m"]{font-size:.875rem}.sz[data-fs="l"]{font-size:1.0625rem}.sz[data-fs="xl"]{font-size:1.3125rem}
-.sz:hover{border-color:var(--field);color:var(--ink)}
-.sz.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand)}
+.ovl{display:inline-flex;align-items:center;min-height:var(--touch);padding:0 var(--space-3);border-radius:var(--radius-md);font-size:var(--fs-body-2);font-weight:700;white-space:nowrap}
+.ovl:hover{background:var(--raised)}
 /* 본문 틀 */
 .target{max-width:1200px;margin:0 auto;padding:var(--space-8) var(--gutter);display:grid;grid-template-columns:232px minmax(0,1fr);gap:var(--space-8);align-items:start}
 nav{position:sticky;top:96px;display:flex;flex-direction:column;gap:var(--space-1);background:var(--surface);border-radius:var(--radius-xl);padding:var(--space-3);box-shadow:var(--elevation-1);border:1px solid var(--line)}
@@ -1384,7 +1413,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
 <body>
 <header class="top"><div class="top-in"><h1><span class="logo" aria-hidden="true">${esc(String(cfg.title).slice(0, 1))}</span><span class="ttxt">${esc(cfg.title)}</span></h1><div class="tabs" role="tablist" aria-label="${esc(t.targets)}">${tabs}</div>
 <div class="sbox">${ico('search')}<input id="q" type="search" placeholder="${esc(t.searchPh)} ( / )" aria-label="${esc(t.searchPh)}" title="${esc(t.searchKey)}" autocomplete="off"></div>
-<div class="fs" role="group" aria-label="${esc(t.textSize)}"><span class="fs-l">${esc(t.textSize)}</span>${[['m', t.sizeM], ['l', t.sizeL], ['xl', t.sizeXL]].map(([k, l]) => `<button type="button" class="sz" data-fs="${k}" aria-label="${esc(t.textSize)} ${esc(l)}" title="${esc(l)}" aria-pressed="false">가</button>`).join('')}</div></div></header>
+${opts.overview ? `<a class="ovl" href="${esc(opts.overview)}">${esc(OT[cfg.lang].page)}</a>` : ''}<div class="fs" role="group" aria-label="${esc(t.textSize)}"><span class="fs-l">${esc(t.textSize)}</span>${[['m', t.sizeM], ['l', t.sizeL], ['xl', t.sizeXL]].map(([k, l]) => `<button type="button" class="sz" data-fs="${k}" aria-label="${esc(t.textSize)} ${esc(l)}" title="${esc(l)}" aria-pressed="false">가</button>`).join('')}</div></div></header>
 ${sections.join('\n')}
 <p class="foot">${esc(opts.foot || t.viewOnly)}</p>
 ${templates.join('\n')}
@@ -1396,9 +1425,70 @@ ${templates.join('\n')}
 // ---------- 명령 ----------
 function resolveOut(root, cfg, outArg) {
   const expand = p => (p.startsWith('~') ? path.join(os.homedir(), p.slice(1)) : p);
-  const out = path.resolve(expand(outArg || cfg.output || path.join(os.homedir(), '.claude', 'kb-dashboard', path.basename(path.resolve(root)) + '.html')));
+  const out = path.resolve(expand(outArg || cfg.output || path.join(stateDir(), path.basename(path.resolve(root)) + '.html')));
   if (isInside(out, root)) fail(`output must be outside the repository (it would put a copy of your notes under version control): ${out}`);
   return out;
+}
+
+// 종합 화면 — 상세와 같은 탭 자료로 저장소 밖에 만든다. 실패해도 상세는 그대로다(사유 한 줄).
+// 반환: { file, lines }. file이 없으면 만들지 않은 것이다.
+function writeOverview({ root, cfg, out, tabs, pc, teams, me, detail }) {
+  try {
+    if (!hasOverview(cfg)) return { file: null, lines: [] };
+    const file = resolveOut(root, cfg, out).replace(/(\.html?)?$/i, '-overview.html');
+    const ov = cfg.overview || {};
+    // 이름·설명·고정 주소도 공유본과 같은 규칙으로 가린다(값만 가려지므로 이름을 값으로 옮긴 뒤에)
+    const raw = { projects: Object.entries(ov.projects || {}).map(([name, p]) => ({ name, alias: p.alias || '', desc: p.desc || '' })), pinned: ov.pinned || [] };
+    const view = { ...(cfg.share ? redactOrFail(raw, cfg.share.redact) : raw), newDays: ov.newDays == null ? 14 : ov.newDays, staleDays: ov.staleDays == null ? 3 : ov.staleDays };
+    const data = shapeOverview({ tabs, cfg, view, pc, teams, me, key: path.basename(path.resolve(root)), now: today(), stamp: stamp(), detail: pathToFileURL(detail).href,
+      judgeTodo, todoField: (fields, name) => todoField(fields, k => tkIs(k, name)) });
+    const t = T[cfg.lang];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, buildOverviewHtml(data, BASE_CSS, [t.textSize, [['m', t.sizeM], ['l', t.sizeL], ['xl', t.sizeXL]]]));
+    const a = aggregate(data, ''), k = a.kpi;
+    const nodesc = a.projects.filter(p => !p.desc).map(p => p.name);
+    return { file, data, lines: [`OVERVIEW ${file} projects=${a.projects.length} attention=${a.care.length} jobs=${k.jobs} bad=${k.bad} unchecked=${k.unk} agents=${k.agents} pinned=${a.pinned.length} new=${a.fresh.length}`,
+      ...(nodesc.length ? [`NODESC ${nodesc.slice(0, 10).join(', ')}${nodesc.length > 10 ? `, … (${nodesc.length})` : ''}`] : [])] };
+  } catch (e) { return { file: null, lines: [`OVERVIEW failed — ${String((e && e.message) || e).split('\n')[0]}`] }; }
+}
+
+// 설정의 overview만 고친다 — 나머지 키와 줄바꿈은 그대로 둔다.
+function editOverview(root, config, edit) {
+  const cfg = loadConfig(root, config);
+  const file = config ? path.resolve(config) : path.join(root, '.claude', 'kb-dashboard.json');
+  const src = fs.readFileSync(file, 'utf8');
+  const raw = JSON.parse(readText(file));
+  const before = JSON.stringify(raw);
+  raw.overview = { ...(raw.overview || {}) };
+  edit(raw.overview, cfg);
+  if (!Object.keys(raw.overview).length) delete raw.overview;
+  if (JSON.stringify(raw) === before) return { text: `SAME ${file}` };
+  fs.writeFileSync(file, (JSON.stringify(raw, null, 2) + '\n').replace(/\n/g, src.includes('\r\n') ? '\r\n' : '\n'));
+  return { text: [`OK ${file}`, ...(cfg.mode === 'shared' ? ['COMMIT this file before the next build — an uncommitted change stops the shared dashboard from publishing'] : [])].join('\n') };
+}
+export function pin({ root, config, url, off }) {
+  if (!/^https:\/\/\S+$/.test(String(url || ''))) fail('--url must be an https:// address');
+  return editOverview(root, config, (ov, cfg) => {
+    const list = ov.pinned || [];
+    if (off) { if (!list.includes(url)) fail(`not pinned: ${url}`); ov.pinned = list.filter(u => u !== url); if (!ov.pinned.length) delete ov.pinned; return; }
+    if (list.includes(url)) return;
+    // 이 PC에 받은 폴더와, 공유 모드면 다른 PC가 올린 목록에서 찾는다
+    const known = [...collect(root, cfg), ...(cfg.mode === 'shared' ? readPcs(sharePaths(root, cfg).pcsDir).map(p => p.target || {}) : [])].some(t => asArr(t.artifacts).some(a => a && a.url === url));
+    if (!known) fail(`this address is in no artifact list — record it first with add-artifact: ${url}`);
+    ov.pinned = [...list, url];
+  });
+}
+export function projectInfo({ root, config, name, desc, alias }) {
+  if (!name) return { text: JSON.stringify({ projects: (loadConfig(root, config).overview || {}).projects || {} }, null, 2) };
+  if (desc == null && alias == null) fail('project --name needs --desc or --alias (an empty value removes it)');
+  return editOverview(root, config, ov => {
+    const all = { ...(ov.projects || {}) };
+    const key = Object.keys(all).find(k => lower(k) === lower(name)) || String(name).trim();
+    const p = { ...(all[key] || {}) };
+    for (const [k, v] of [['alias', alias], ['desc', desc]]) if (v != null) { const x = String(v).replace(/[\r\n]+/g, ' ').trim(); if (x) p[k] = x; else delete p[k]; }
+    if (Object.keys(p).length) all[key] = p; else delete all[key];
+    if (Object.keys(all).length) ov.projects = all; else delete ov.projects;
+  });
 }
 
 function openFile(file) {
@@ -1719,7 +1809,7 @@ export function shareCheck({ root, config, noProbe, live, home, host = os.hostna
 }
 
 // 순서: 점검 → git pull --rebase → 생성 → 커밋 → 푸시. 동기화가 실패해도 페이지는 만든다(그때는 커밋·푸시하지 않는다).
-export function buildShared({ root, config, open, noProbe, live, home, noSync, beforePush, host = os.hostname() }) {
+export function buildShared({ root, config, out, open, noProbe, live, home, noSync, beforePush, host = os.hostname() }) {
   let cfg = loadConfig(root, config);
   needShared(cfg);
   const mine = minePc(root, cfg, host);
@@ -1752,33 +1842,39 @@ export function buildShared({ root, config, open, noProbe, live, home, noSync, b
     sync = r.state === 'failed' ? 'failed:' + r.kind : r.state;
     if (r.state === 'failed') lines.push(`SYNC ${r.kind} ${r.stage} — ${r.detail}`);
   }
-  if (open) openFile(indexAbs);
+  // 올린 뒤에 만든다 — 푸시가 밀려 다시 받았으면 그 자료까지 담긴다. 저장소 밖 파일이라 커밋에 섞이지 않는다.
+  let ovTabs = tabs;
+  try { ovTabs = sharedTabs(root, cfg, mineObj); } catch { /* 새로 받은 자료를 읽지 못하면 방금 만든 것으로 */ }
+  const ov = writeOverview({ root, cfg, out, tabs: ovTabs, me: mine.pc, detail: indexAbs });
+  if (open) openFile(ov.file || indexAbs);
   const sum = k => tabs.reduce((n, t) => n + asArr(t[k]).filter(x => !(k === 'todos' && x.archived)).length, 0);
   const tips = cfg.tipType ? tabs.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
   const items = tabs.flatMap(t => t.inventory);
   const inv = cfg.inventory ? ` inventory=${items.length} alerts=${items.filter(i => i.level === 'alert').length} unrecorded=${snap.live && snap.live.counts ? snap.live.counts.unrecorded || 0 : 0}` : '';
   const ag = snap.teams ? ` agents=${snap.teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${snap.teams.filter(tm => tm.agents.length).length}` : '';
   const code = ['pushed', 'nochange', 'skipped:no-sync'].includes(sync) ? 0 : 3;
-  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines, missingLine(cfg)].filter(Boolean).join('\n');
-  return { text, file: indexAbs, code, sync };
+  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n');
+  return { text, file: indexAbs, overview: ov.file, code, sync };
 }
 
 export function build({ root, config, out, json, open, noProbe, live, home, local, noSync, beforePush }) {
   const cfg = loadConfig(root, config);
-  if (cfg.mode === 'shared' && !local && !json) return buildShared({ root, config, open, noProbe, live, home, noSync, beforePush });
+  if (cfg.mode === 'shared' && !local && !json) return buildShared({ root, config, out, open, noProbe, live, home, noSync, beforePush });
   const targets = collect(root, cfg);
   const pc = assess(root, cfg, targets, { noProbe, live });
   const teams = gatherAgents(root, cfg, home);
   if (json) return { text: JSON.stringify({ title: cfg.title, lang: cfg.lang, targets, pc, teams }, null, 2) };
   const file = resolveOut(root, cfg, out);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc, teams));
+  // 공유 모드의 --local은 가리지 않은 본문 페이지다 — 종합 화면은 가린 자료로만 만들므로 건드리지 않는다.
+  const ov = cfg.mode === 'shared' ? { file: null, lines: [] } : writeOverview({ root, cfg, out, tabs: targets, pc, teams, detail: file });
+  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc, teams, { overview: ov.file ? pathToFileURL(ov.file).href : '' }));
   const sum = k => targets.reduce((n, t) => n + counts(t)[k], 0);
-  if (open) openFile(file);
+  if (open) openFile(ov.file || file);
   const tips = cfg.tipType ? targets.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
   const inv = pc ? ` inventory=${sum('inventory')} alerts=${pc.counts.alert} unrecorded=${pc.counts.unrecorded}` : '';
   const ag = teams ? ` agents=${teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${teams.filter(tm => tm.agents.length).length}` : '';
-  return { text: [`OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, missingLine(cfg)].filter(Boolean).join('\n'), file };
+  return { text: [`OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n'), file, overview: ov.file };
 }
 
 // 수준이 매겨진 줄과 미기록 후보 — 스킬의 「인벤토리」 절차가 쓴다.
@@ -1876,6 +1972,90 @@ export function check({ root, config }) {
   return { text: JSON.stringify({ ok: true, lang: cfg.lang, missingTargets: missing, missingRepos: resolveRepos(configuredRepos(cfg)).missing, targets: targets.map(t => ({ ...counts(t), tips: cfg.tipType ? t.records.filter(r => r.type === cfg.tipType).length : 0, warningList: t.warnings })) }, null, 2) };
 }
 
+// 종합 화면 검사 — 집계·필터·상태·이스케이프·설정 명령. 파일은 임시 폴더에만 쓴다.
+function overviewChecks({ ok, throws, tmp }) {
+  const keys = o => Object.keys(o).sort().join();
+  ok(keys(OT.ko) === keys(OT.en), 'overview text tables have the same keys');
+  ok(Object.keys(OT.ko).every(k => (OT.ko[k].match(/\{\w\}/g) || []).join() === (OT.en[k].match(/\{\w\}/g) || []).join()), 'overview texts use the same placeholders');
+  ok(shortRole('Checks the build. Then more') === 'Checks the build' && shortRole('화면을 점검한다 — 자세히') === '화면을 점검한다' && shortRole('e.g. x') === 'e.g. x', 'role is the first clause, whatever the style');
+  ok(jobKind({ live: 'task:a', kind: 'x' }) === 'job' && jobKind({ live: 'task:\\a', kind: 'x' }) === 'job' && jobKind({ live: 'task:\\Vendor\\a', kind: '예약작업' }) === ''
+    && jobKind({ live: '', kind: 'Cloud schedule' }) === 'cloud' && jobKind({ live: '', kind: '클라우드 예약' }) === 'cloud' && jobKind({ live: '', kind: '만료' }) === '' && jobKind({ live: 'hook:user#a.js', kind: 'hook' }) === '', 'job kinds in both languages');
+
+  const NOW = '2026-03-11'; // 수요일
+  const tf = (fields, name) => todoField(fields, k => tkIs(k, name));
+  const mk = (lang, over = {}) => {
+    const en = lang === 'en';
+    const c = { lang, title: 'kb', mode: 'local', share: null, targets: ['a', 'b'], todo: { file: 't.md', states: en ? ['todo', 'doing', 'hold', 'done'] : ['할일', '진행중', '보류', '완료'], done: en ? 'done' : '완료', dueKey: en ? 'due' : '기한', sinceKey: en ? 'since' : '대기' },
+      inventory: { file: 'i.md', warnDays: 30, waitDays: 14 }, artifacts: { file: 'l.md' }, agents: { repos: [] }, ...over };
+    const S = c.todo ? c.todo.states : [], P = en ? 'project' : '프로젝트', A = en ? 'added' : '등록', D = en ? 'done' : '완료';
+    const td = (l, archived = false) => ({ ...parseTodoLine(l, { states: S, done: S[3], dueKey: en ? 'due' : '기한', sinceKey: en ? 'since' : '대기' }, NOW), archived });
+    const iv = (l, x = {}) => ({ ...parseInventoryLine(l), flags: [], liveInfo: null, ...x });
+    const K = en ? 'kind' : '종류', X = en ? 'expires' : '만료';
+    const a = { name: 'a', artifacts: [{ title: 'new </script>', url: 'https://e.example/1', project: 'P1', date: '2026-03-01' }, { title: 'old', url: 'https://e.example/2', project: '', date: '2026-01-01' }, { title: 'bad', url: 'javascript:alert(1)', date: '2026-03-01' }],
+      todos: [td(`- [${S[1]}] left — right — ${P}:P1 · ${c.todo ? c.todo.dueKey : 'x'}:2026-03-10`), td(`- [${S[0]}] soon — ${P}:p1 · ${c.todo ? c.todo.dueKey : 'x'}:2026-03-18`), td(`- [${S[0]}] later — ${c.todo ? c.todo.dueKey : 'x'}:2026-03-19 · ${A}:2026-01-01`),
+        td(`- [${S[2]}] waiting — ${P}:p2 · ${c.todo ? c.todo.sinceKey : 'x'}:2026-02-01`), td(`- [${S[3]}] sun — ${D}:2026-03-08`, true), td(`- [${S[3]}] mon — ${D}:2026-03-09`), td(`- [${S[0]}] archived open`, true)],
+      inventory: [iv(`- fine — ${K}:x · live:task:fine · ${P}:P1`, { liveInfo: { last: '2026-03-11T09:00:00' } }), iv(`- broken — ${K}:x · live:task:broken`, { flags: [{ code: 'stale', level: 'alert', days: 9 }] }), iv(`- unread — ${K}:x · live:task:unread`),
+        iv(`- cloudy — ${K}:${en ? 'cloud schedule' : '클라우드예약'}`), iv(`- token — ${K}:key · ${X}:2026-03-21`, { flags: [{ code: 'soon', level: 'warn', days: 99 }] }), iv(`- vendor — ${K}:x · live:task:\\V\\x`)] };
+    const b = { name: 'b', artifacts: [{ title: 'dup', url: 'https://e.example/1', project: '', date: '2026-03-02' }], todos: [td(`- [${S[1]}] b one — ${P}:p3`)], inventory: [] };
+    const teams = [{ name: 'P1', key: 'p1', global: false, agents: [{ name: 'dev', description: 'Writes the code. More', model: 'opus', effort: '' }] }, { name: '', key: '', global: true, agents: [] }];
+    const pc = { unrecorded: { tasks: [{ task: { name: 'lost' }, flags: [{ code: 'failed', level: 'alert' }] }], hooks: [{ id: 'h' }] } };
+    return { cfg: c, tabs: [a, b], teams, pc };
+  };
+  const view = { projects: [{ name: 'p1', alias: 'One', desc: 'first' }], pinned: ['https://e.example/2'], newDays: 14, staleDays: 3 };
+  const shape = (m, v = view, x = {}) => shapeOverview({ ...m, view: v, now: NOW, stamp: NOW + ' 10:00', detail: 'file:///x.html', key: 'kb', judgeTodo, todoField: tf, ...x });
+  for (const lang of ['ko', 'en']) {
+    const d = shape(mk(lang)), r = aggregate(d, '');
+    ok(r.kpi.open === 5 && r.kpi.projects === 2 && r.kpi.states.map(s => s[1]).join() === '2,2,1', lang + ' overview: open todos by state (archived left out) ' + JSON.stringify(r.kpi));
+    ok(r.jobs.map(j => j.title + ':' + j.status).join() === 'broken:bad,unread:unk,fine:ok,cloudy:note', lang + ' overview: job states — unread is never called fine: ' + r.jobs.map(j => j.title + ':' + j.status).join());
+    ok(r.care.map(x => x.code + ':' + x.days).join() === 'aOver:-1,aJob:null,aJob:null,aDue:7,aExpire:10,aWait:38,aUnrec:2', lang + ' overview: attention order, dates judged today: ' + r.care.map(x => x.code + ':' + x.days).join());
+    const p = r.projects[0];
+    ok(p.name === 'P1' && p.alias === 'One' && p.desc === 'first' && p.open === 2 && p.jobs === 1 && p.agents === 1 && p.now === 'left — right' && p.due === -1, lang + ' overview: project card joins names in any case ' + JSON.stringify(p));
+    ok(r.loose && r.loose.open === 1 && r.projects.every(x => x.name) && r.projects.find(x => x.name === 'p2').desc === '', lang + ' overview: todos without a project get their own card, no invented description');
+    ok(r.weeks[6].n === 1 && r.weeks[7].n === 1, lang + ' overview: a week starts on Monday');
+    ok(r.pinned.map(a => a.title).join() === 'old' && r.fresh.map(a => a.url).join() === 'https://e.example/1', lang + ' overview: pinned, new, one entry per address, https only');
+    const fb = aggregate(d, 'b');
+    ok(fb.kpi.open === 1 && fb.jobs.length === 0 && fb.groups.length === 2 && fb.teams.length === 1, lang + ' overview: filter by folder');
+    const html = buildOverviewHtml(d, BASE_CSS, ['size', [['m', 'a']]]);
+    ok((html.match(/<script/g) || []).length === 3 && (html.match(/<\/script/g) || []).length === 3 && !/<link\b|@import|\bsrc=|url\(/i.test(html) && !html.includes('javascript:') && !/href="https?:/.test(html), lang + ' overview page: self-contained, data cannot close the script');
+    ok(html.includes(`<html lang="${lang}">`) && html.includes(OT[lang].care), lang + ' overview page language');
+  }
+  // 쓰지 않는 기능은 구획이 없다
+  const bare = { ...mk('ko', { inventory: null, artifacts: { outputsDir: 'o' }, agents: null }), teams: null, pc: null };
+  bare.tabs = [{ ...bare.tabs[0], name: 'kb' }];
+  const bh = buildOverviewHtml(shape(bare), '', ['size', []]);
+  ok(bh.includes('id="b-projects"') && !/id="b-(jobs|arts|teams)"/.test(bh) && !bh.includes('id="groups"'), 'unused features leave no section, one folder has no filter');
+  ok(!hasOverview({ todo: null, inventory: null, agents: null, artifacts: { outputsDir: 'x' } }), 'records-only knowledge base has no overview');
+  // 공유 — 오래된 PC·직원 합치기·가린 구획
+  const m = mk('ko', { mode: 'shared', share: { common: 'common' } });
+  const ag = (d, n = 'dev') => [{ name: 'P1', key: 'p1', global: false, agents: [{ name: n, description: d, model: '', effort: '' }] }];
+  m.tabs = [{ ...m.tabs[0], generatedAt: '2026-03-11 09:00', teams: ag('mine description'), pc: { unrecorded: { tasks: null, hooks: null } } }, { ...m.tabs[1], inventory: [m.tabs[0].inventory[0]], generatedAt: '2026-03-05 09:00', teams: [...ag('older description'), ...ag('only on b', 'ops')], pc: null }, { name: 'common', todos: [], inventory: [], artifacts: [], pc: null, teams: null }];
+  const sd = shape(m, view, { me: 'a', pc: null, teams: null }), sr = aggregate(sd, '');
+  ok(sr.care.some(x => x.code === 'aStale' && x.days === 6) && !sr.care.some(x => x.code === 'aUnrec') && sr.jobs.find(j => j.g === 'b').status === 'old', 'shared overview: a PC not updated lately is flagged, a withheld section stays out');
+  ok(sr.kpi.agents === 2 && sd.agents.find(a => a.name === 'dev').full === 'mine description' && sd.agents.find(a => a.name === 'dev').gs.join() === 'a,b' && aggregate(sd, 'a').kpi.agents === 1, 'shared overview: agents merged by name, this PC first');
+
+  // 설정 명령과 build
+  const R = path.join(tmp, 'ov'), cf = path.join(R, '.claude', 'kb-dashboard.json');
+  fs.mkdirSync(path.dirname(cf), { recursive: true });
+  const base = { lang: 'ko', targets: [], types: ['note'], todo: { file: 'todo.md', states: ['할일', '완료'], done: '완료' }, artifacts: { file: 'art.md' }, keep: 1 };
+  fs.writeFileSync(cf, JSON.stringify(base));
+  fs.writeFileSync(path.join(R, 'todo.md'), '---\ntype: todo\n---\n- [할일] one — 프로젝트:p\n');
+  fs.writeFileSync(path.join(R, 'art.md'), '---\ntype: artifact\n---\n- page — URL:https://e.example/p · 등록:2026-01-01\n');
+  const list = () => fs.readdirSync(R, { recursive: true }).map(String).sort().join();
+  const before = list(), outF = path.join(tmp, 'ov-out', 'kb.html');
+  const b = build({ root: R, out: outF, noProbe: true });
+  ok(b.overview === path.join(tmp, 'ov-out', 'kb-overview.html') && isFile(b.overview) && isFile(outF) && list() === before && /^OVERVIEW .*projects=1 /m.test(b.text) && /^NODESC p$/m.test(b.text), 'build makes both pages without new keys and adds no file to the repository: ' + b.text);
+  ok(fs.readFileSync(outF, 'utf8').includes('-overview.html"') && fs.readFileSync(b.overview, 'utf8').includes(pathToFileURL(outF).href), 'local pages link to each other');
+  throws(() => pin({ root: R, url: 'http://e.example/p' }), 'pin takes https only');
+  throws(() => pin({ root: R, url: 'https://e.example/none' }), 'pin needs a recorded address');
+  ok(pin({ root: R, url: 'https://e.example/p' }).text.startsWith('OK ') && pin({ root: R, url: 'https://e.example/p' }).text.startsWith('SAME '), 'pin once');
+  projectInfo({ root: R, name: 'P', desc: 'text', alias: 'x' }); projectInfo({ root: R, name: 'p', alias: '' });
+  const j = JSON.parse(readText(cf));
+  ok(j.keep === 1 && j.overview.pinned.length === 1 && JSON.stringify(j.overview.projects) === '{"P":{"desc":"text"}}', 'project keeps other keys and one entry per name: ' + JSON.stringify(j.overview));
+  pin({ root: R, url: 'https://e.example/p', off: true }); projectInfo({ root: R, name: 'p', desc: '' });
+  ok(JSON.stringify(JSON.parse(readText(cf))) === JSON.stringify(base), 'removing the last value leaves the config as it was');
+  for (const bad of [[], { projects: [] }, { projects: { a: 'x' } }, { pinned: 'x' }, { newDays: '3' }]) { fs.writeFileSync(cf, JSON.stringify({ ...base, overview: bad })); throws(() => loadConfig(R), 'bad overview config: ' + JSON.stringify(bad)); }
+}
+
 // 공유 모드 검사 — 걸러내기·실패 구분은 git 없이, 동기화는 임시 폴더의 bare 저장소와 두 클론으로 본다. git이 없으면 false.
 function shareChecks({ ok, throws, tmp }) {
   const cls = [['fatal: Authentication failed for \'https://github.com/x/y.git/\'', 'auth'],
@@ -1944,6 +2124,7 @@ function shareChecks({ ok, throws, tmp }) {
   ok(h1.includes('data-t="pc-a"') && h1.includes('data-t="common"') && !h1.includes('BODY-a-TEXT') && !h1.includes('BODY-common-TEXT'), 'shared page: PC tab and common tab, no note text');
   ok((h1.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(h1)
     && [...h1.matchAll(/href="([^"]*)"/g)].every(m => /^(https?:\/\/|\.\.\/)/.test(m[1])), 'shared page: self-contained, links are http(s) or repository-relative');
+  ok(b1.overview && !isInside(b1.overview, A) && G(A, 'status', '--porcelain').trim() === '' && !h1.includes('-overview.html') && !h1.includes('file:///'), 'shared overview is outside the repository, and the committed page does not link to it');
   // 두 번째 PC가 이어서
   const b2 = build({ root: B, noProbe: true });
   ok(b2.sync === 'pushed', 'second PC publishes: ' + b2.text);
@@ -1988,6 +2169,10 @@ function shareChecks({ ok, throws, tmp }) {
   wf(B, '.claude/kb-dashboard.json', JSON.stringify({ ...scfg, share: { common: 'common', redact: ['ghp_[A-Za-z0-9]+'] } })); G(B, 'commit', '-q', '-am', 'redact');
   const r2 = build({ root: B, noProbe: true });
   ok(r2.sync === 'pushed' && rd(B, 'dashboard/pcs/pc-b.json').includes('▒▒') && !rd(B, 'dashboard/pcs/pc-b.json').includes('ZZZZ'), 'share.redact masks before publishing');
+  wf(B, '.claude/kb-dashboard.json', JSON.stringify({ ...scfg, overview: { projects: { hush: { desc: 'QUIET-NAME plan' } } }, share: { common: 'common', redact: ['ghp_[A-Za-z0-9]+', 'quiet-name'] } }));
+  wf(B, 'b/todo.md', rd(B, 'b/todo.md') + '- [할일] about QUIET-NAME — 프로젝트:hush\n'); G(B, 'commit', '-q', '-am', 'hush');
+  const oh = fs.readFileSync(build({ root: B, noProbe: true }).overview, 'utf8');
+  ok(oh.includes('▒▒ plan') && oh.includes('about ▒▒') && !/quiet-name/i.test(oh) && !oh.includes('ZZZZ') && !oh.includes('BODY-'), 'overview: redacted text and descriptions stay redacted, no note text');
   // 자리 잡기
   fs.mkdirSync(path.join(A, 'c2'));
   pcAdd({ root: A, name: 'pc-c', dir: 'c2', kind: 'work', placeholder: true });
@@ -1996,7 +2181,7 @@ function shareChecks({ ok, throws, tmp }) {
     && rd(A, 'dashboard/index.html').includes(T.ko.pcNever), 'placeholder tab says it has not published yet');
   // 로컬 페이지는 공유 모드에서도 그대로
   const lo = path.join(tmp, 'share-local.html');
-  ok(build({ root: A, local: true, out: lo, noProbe: true }).text.startsWith('OK ') && fs.readFileSync(lo, 'utf8').includes('BODY-a-TEXT'), 'build --local keeps the full local page');
+  ok(build({ root: A, local: true, out: lo, noProbe: true }).text.startsWith('OK ') && !isFile(path.join(tmp, 'share-local-overview.html')) && fs.readFileSync(lo, 'utf8').includes('BODY-a-TEXT'), 'build --local keeps the full local page');
   const sc = JSON.parse(shareCheck({ root: A, noProbe: true }).text);
   ok(sc.sections && sc.review && Array.isArray(sc.secrets) && sc.pc === 'pc-a', 'share-check reports sections, strings to review and secrets');
   return true;
@@ -2029,6 +2214,7 @@ export function selftest() {
     w('a/old/done-2026.md', '---\ntype: todo\n---\n- [완료] archived one\n');
     w('a/out/2026-03-01-report.md', '# report\ntext\n');
     w('a/out/2026-03-02-page.html', '<html></html>');
+    w('b/artifacts.md', '---\ntype: artifact\n---\n- lost link — 용도:x\n');
     w('b/n.md', '---\ntype: note\n---\nB note\n');
 
     // 파싱
@@ -2042,6 +2228,14 @@ export function selftest() {
     ok(parseTodoLine('- [이상] fourth', tc).known === false, 'unknown state flagged');
     ok(parseTodoLine('- [진행중] second — 현황:a · b · c', tc).fields[0][1] === 'a · b · c', 'separator inside a value is kept');
     ok(parseTodoLine('plain line', tc) === null, 'non-todo line ignored');
+    // 제목 안의 「 — 」 — 첫 「키:값」 앞에서만 나눈다
+    for (const [body, title, nf] of [['A — B — project:x · 기한:2999-01-01', 'A — B', 2], ['A — B · C — project:x', 'A — B · C', 1], ['A — B — C — project:x', 'A — B — C', 1],
+      ['A — project:x · note:a — why:b', 'A', 2], ['A — memo', 'A', 1], ['A — memo · project:x · note:a — why:b', 'A', 3], ['A — https://e.example/x — project:x', 'A — https://e.example/x', 1], ['A', 'A', 0]]) {
+      const x = parseTodoLine('- [할일] ' + body, tc);
+      ok(x.title === title && x.fields.length === nf, 'title cut: ' + body + ' => ' + JSON.stringify(x));
+    }
+    ok(parseArtifactLine('- A — B — URL:https://e.example/1 · 등록:2026-01-01').title === 'A — B' && parseArtifactLine('- no url — 용도:x') === null, 'artifact title may contain a dash');
+    ok(parseInventoryLine('- A — B — 종류:만료 · 만료:2026-01-01').title === 'A — B', 'inventory title may contain a dash');
 
     // 렌더러
     const md = renderMarkdown('<script>alert(1)</script>\n\n[bad](javascript:alert(1)) [good](https://example.com/x)\n\n```\n<b>\n```\n');
@@ -2055,6 +2249,7 @@ export function selftest() {
     const targets = collect(root, cfg);
     ok(targets.length === 2 && targets[0].name === 'a' && targets[1].name === 'b', 'only existing targets become tabs');
     const A = targets[0];
+    ok(targets[1].warnings.some(x => x.why === 'badArt' && x.detail.startsWith('lost link')), 'artifact line without a URL is reported');
     ok(A.records.length === 2, 'records: classified files only (exclude, todo, artifacts, outputs, archive left out)');
     ok(A.warnings.some(x => x.why === 'noFm') && A.warnings.some(x => x.why === 'badType') && A.warnings.some(x => x.why === 'badState'), 'format warnings');
     ok(A.todos.filter(x => !x.archived).length === 5 && A.todos.filter(x => x.archived).length === 1, 'todos and archive');
@@ -2136,7 +2331,7 @@ export function selftest() {
     ok(pcb.unrecorded.tasks.map(u => u.task.name).join() === 'my-unrecorded', 'unrecorded: user-made tasks only');
     ok(pcb.unrecorded.hooks.map(h => h.id).join() === 'hook:user/Stop/*', 'unrecorded hooks: plugin hooks left out');
     const ib = build({ root, out: outFile, live: fakeLive });
-    ok(/ inventory=3 alerts=\d+ unrecorded=2$/.test(ib.text), 'build reports inventory counts: ' + ib.text);
+    ok(/ inventory=3 alerts=\d+ unrecorded=2$/m.test(ib.text), 'build reports inventory counts: ' + ib.text);
     const ih = fs.readFileSync(outFile, 'utf8');
     ok(ih.includes('data-v="inv"') && ih.includes('0x80070002') && ih.includes(T.ko.fVersioned) && ih.includes('my-unrecorded') && ih.includes(T.ko.invOther), 'inventory view: failed, versioned, unrecorded, other PC');
     ok(ih.includes(T.ko.fOverdue.replace('{n}', '')) || /\d+일 경과/.test(ih), 'expiry overdue shown');
@@ -2184,6 +2379,15 @@ export function selftest() {
     // set-todo
     const tcf = { ...ic, todo: { file: 'set.md', states: ['할일', '진행중', '보류', '완료'], done: '완료', dueKey: '기한' } };
     const st = a => setTodo({ root, cfg: tcf, target: 'a', ...a }).status;
+    {
+      const df = path.join(root, 'a', 'dash.md');
+      fs.writeFileSync(df, '---\ntype: todo\nupdated: 2026-01-01\n---\n\n- [할일] left — right — 프로젝트:x · 등록:2026-01-01\n');
+      const dcf = { ...tcf, todo: { ...tcf.todo, file: 'dash.md' } };
+      const r = setTodo({ root, cfg: dcf, target: 'a', title: 'left — right', project: 'x', state: '진행중' });
+      const got = fs.readFileSync(df, 'utf8');
+      ok(r.status === 'UPDATED' && got.includes('- [진행중] left — right — 프로젝트:x · 등록:2026-01-01\n') && got.split('left').length === 2, 'set-todo finds a title with a dash instead of adding a second line');
+      fs.rmSync(df);
+    }
     const setLines = () => fs.readFileSync(path.join(root, 'a/set.md'), 'utf8').split(/\r?\n/).filter(l => l.startsWith('- '));
     ok(st({ title: '초안', project: 'blog', state: '진행중', note: '목차' }) === 'ADDED' && new RegExp('^- \\[진행중\\] 초안 — 프로젝트:blog · 등록:' + today() + ' · 현황:목차$').test(setLines()[0]), 'set-todo adds a line: ' + setLines()[0]);
     fs.writeFileSync(path.join(root, 'a/set.md'), '---\r\ntype: 할일\r\nupdated: 2020-01-01\r\n---\r\n<!-- - [할일] 초안 — 예시 -->\r\n- [진행중] 초안 — 프로젝트:blog · 등록:2026-01-01 · 메모 한 줄 · 현황:목차 · 이어진 값 · 2026-01-05 확인:옛 것 · 2026-01-06 확인:또\r\n- [할일] 초안 — 프로젝트:site · 등록:2026-01-02');
@@ -2275,6 +2479,7 @@ export function selftest() {
     ok(!ah.includes('BODY-SECRET-PROMPT') && (ah.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(ah), 'agents page: no agent body, still self-contained');
     throws(() => { w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: [] })); loadConfig(root); }, 'agents must be an object');
     ok(Object.keys(IK.ko).sort().join() === Object.keys(IK.en).sort().join(), 'inventory key tables match');
+    overviewChecks({ ok, throws, tmp });
     const gitRan = shareChecks({ ok, throws, tmp });
     return `selftest OK (${n} checks${gitRan ? '' : ', share sync checks skipped: git not found'})`;
   } finally {
@@ -2327,10 +2532,12 @@ function main() {
     const r = addInventory({ root, cfg: loadConfig(root, o.config), target: o.target, title: o.title, kind: o.kind, pc: o.pc, live: o.live, fields: o.field || [] });
     return `${r.status} ${r.file}`;
   }
+  if (cmd === 'pin' || cmd === 'unpin') return pin({ root: needRoot(), config: o.config, url: o.url, off: cmd === 'unpin' }).text;
+  if (cmd === 'project') return projectInfo({ root: needRoot(), config: o.config, name: o.name, desc: o.desc, alias: o.alias }).text;
   if (cmd === 'watch-on') return watchOn(needRoot()).text;
   if (cmd === 'watch-off') return watchOff(needRoot()).text;
   if (cmd === 'watch-status') return watchStatus().text;
-  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|set-todo|repos|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
+  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|set-todo|pin|unpin|project|repos|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

@@ -136,6 +136,21 @@ The commands that write one-line records are in the dashboard skill's script. Lo
 
 If there is none, say that the dashboard skill is not installed.
 
+## Overview page
+
+Building the dashboard (`{{CMD_DASH}}`) opens an overview page with projects, things that need attention, unattended jobs, artifacts and agents on one page. When the user says one of these, use the commands of the script in "Dashboard script" (do not edit `overview` in `.claude/kb-dashboard.json` by hand).
+
+| The user says | Command |
+| --- | --- |
+| "Pin this artifact" / "Unpin it" | `node <script> pin --root <knowledge base> --url <URL>` / `unpin …` |
+| "Describe this project as …", "Call it …" | `node <script> project --root <knowledge base> --name "<project>" --desc "<one line>"` / `--alias "<name>"` |
+
+- **Never make up a description.** If you do not know, leave it empty and ask.
+- The config file is committed with the repository. Say that you changed it.
+<!--if:sync-->
+- The dashboard is not published while there are uncommitted changes. Ask whether to commit that file.
+<!--endif-->
+
 ## Writing principles — the reader is Claude, not a person
 
 The user does not read these files directly. They ask and get answers. So write **for search and recombination.**

@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 class Fail extends Error { constructor(msg, code = 2) { super(msg); this.code = code; } }
 const fail = (msg, code = 2) => { throw new Fail(msg, code); };
 
-const TEMPLATE_VERSION = 2; // 템플릿의 절·스킬 구성이 바뀌면 올린다(.claude/kb-init.json에 남는다)
+const TEMPLATE_VERSION = 3; // 템플릿의 절·스킬 구성이 바뀌면 올린다(.claude/kb-init.json에 남는다)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = path.join(HERE, '..', 'templates');
 const TEMPLATE_FILES = ['claude-root.md', 'claude-target.md', 'claude-local-example.md', 'readme.md',
@@ -763,12 +763,14 @@ export async function selftest() {
       && st15('skill:refresh') === 'COMMAND' && st15('skill:log') === 'MISSING' && st15('config:todo.dueKey') === 'MISSING' && st15('remote') === 'OPTIONAL', 'update on an unmarked knowledge base: differences only');
     throws(() => update({ root: r15, apply: 'section:할일 관리' }), 'update never overwrites an edited section');
     throws(() => update({ root: r15, apply: 'skill:refresh' }), 'update does not duplicate a command');
-    update({ root: r15, apply: 'row:산출물,type:정책,section:대시보드 스크립트,section:비밀 정보,skill:log,config:todo.dueKey' });
+    update({ root: r15, apply: 'row:산출물,type:정책,section:대시보드 스크립트,section:종합 화면,section:비밀 정보,skill:log,config:todo.dueKey' });
     const md15 = fs.readFileSync(path.join(r15, 'CLAUDE.md'), 'utf8');
     const cfg15 = JSON.parse(fs.readFileSync(path.join(r15, '.claude/kb-dashboard.json'), 'utf8'));
     ok(!/[^\r]\n/.test(md15) && md15.includes('| `절차` | 내 설명 |') && md15.includes('내 규칙') && md15.includes('내 원칙') && md15.indexOf('| `산출물`') < md15.indexOf('| `참고`')
       && md15.indexOf('## 대시보드 스크립트') < md15.indexOf('## 문서 작성 원칙') && md15.indexOf('## 비밀 정보') > md15.indexOf('## 문서 작성 원칙'), 'update adds in place and keeps the user\'s text and line endings');
     ok(cfg15.types.join() === '절차,정책,참고' && cfg15.custom === 1 && cfg15.todo.dueKey === '기한' && exists(path.join(r15, '.claude/skills/log/SKILL.md')) && fs.readFileSync(path.join(r15, '.claude/commands/refresh.md'), 'utf8') === 'mine\n', 'update keeps other config keys and files');
+    ok(md15.indexOf('## 대시보드 스크립트') < md15.indexOf('## 종합 화면') && md15.indexOf('## 종합 화면') < md15.indexOf('## 문서 작성 원칙') && md15.includes('pin --root') && !md15.includes('그 파일을 커밋할지 묻는다'), 'update adds the overview section in its place');
+    for (const [l, h] of [['ko', '## 종합 화면'], ['en', '## Overview page']]) { const c = tpl(l, 'claude-root.md'); ok(c.includes(h) && ['pin --root', 'unpin', 'project --root'].every(x => c.includes(x)), l + ' template tells how to pin and describe'); }
     const u15b = update({ root: r15 });
     ok(!u15b.items.some(i => ['row:산출물', 'type:정책', 'section:비밀 정보', 'skill:log'].includes(i.id)), 'applied items are gone from the next check');
     fs.appendFileSync(path.join(r7, 'CLAUDE.md'), '\n<!-- some-tool: note -->\n');
