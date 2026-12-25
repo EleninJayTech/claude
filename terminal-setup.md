@@ -8,7 +8,7 @@
 
 1. **순서**: 진단(읽기 전용) → 판정표 보고 → 항목별 승인 → 적용 → 검증 → 보고. 판정표 보고 전에 아무것도 바꾸지 않는다.
 2. **읽기 전용 점검 명령만 승인 없이 실행한다.** 설치·설정 변경·파일 수정은 항목마다 사용자에게 한 번 묻고 승인된 것만 한다. 일괄 승인("다 해줘")이 와도 아래 **승인 게이트**(§2)는 항목마다 따로 묻는다.
-3. **파일 전체를 덮어쓰지 않는다.** `settings.json`(Claude Code·Windows Terminal 둘 다)과 `$PROFILE`·`~/.tmux.conf`는 **고치기 전에 백업**하고, 기존 내용이 있으면 **필요한 키·블록만 합친다.** JSON은 엄격해서 주석과 끝 쉼표가 있으면 오류가 난다. `.bak-ccguide` 백업이 이미 있으면 **덮어쓰지 않는다**(처음 상태를 지킨다). 있으면 그대로 두고 보고에 적는다.
+3. **파일 전체를 덮어쓰지 않는다.** `settings.json`(Claude Code·Windows Terminal 둘 다)과 `$PROFILE`·`~/.tmux.conf`는 **고치기 전에 백업**하고, 기존 내용이 있으면 **필요한 키·블록만 합친다.** JSON은 엄격해서 주석과 끝 쉼표가 있으면 오류가 난다. `.bak-ccguide` 백업이 이미 있으면 **덮어쓰지 않는다**(처음 상태를 지킨다). 있으면 그대로 두고 보고에 적는다. `$PROFILE`·`~/.tmux.conf`를 이 문서가 새로 만들었으면 표식 파일 `.new-ccguide`를 옆에 남기고, 표식이 있는 파일은 백업하지 않는다(원래 없던 파일이다).
 4. 설치·설정 명령과 설정 조각은 **원문 그대로** 쓴다. 문서에 없는 명령으로 바꾸지 않는다. 막히면 §6으로 가고, 거기에도 없으면 멈추고 사용자에게 알린다.
 5. 각 단계의 **완료 조건**을 실행해 출력을 증거로 보고한다. 기대 출력이 아니면 다음 단계로 가지 않는다.
 6. **시크릿은 읽지 않는다**(`.env`·키·인증서). 이 문서의 어떤 단계도 필요로 하지 않는다.
@@ -265,7 +265,15 @@ psmux kill-session -t smoke
 
 ### S6. `~/.tmux.conf` 만들기
 
-psmux는 `~/.psmux.conf`, `~/.psmuxrc`, `~/.tmux.conf`, `~/.config/psmux/psmux.conf` 순으로 처음 찾은 파일 하나를 읽는다. macOS와 같은 파일을 쓰려고 `~/.tmux.conf`에 둔다. 파일이 이미 있으면 백업(`if (-not (Test-Path $HOME\.tmux.conf.bak-ccguide)) { Copy-Item $HOME\.tmux.conf $HOME\.tmux.conf.bak-ccguide }`) 후 **아래 줄만 합친다.** 없으면 이 내용으로 만든다.
+psmux는 `~/.psmux.conf`, `~/.psmuxrc`, `~/.tmux.conf`, `~/.config/psmux/psmux.conf` 순으로 처음 찾은 파일 하나를 읽는다. macOS와 같은 파일을 쓰려고 `~/.tmux.conf`에 둔다. 먼저 아래를 실행한다. 파일이 없으면 빈 파일과 표식을 만들고, 있으면 백업한다.
+
+```powershell
+$tc = "$HOME\.tmux.conf"
+if (!(Test-Path $tc)) { New-Item -ItemType File $tc | Out-Null; New-Item -ItemType File -Force "$tc.new-ccguide" | Out-Null }
+elseif (-not (Test-Path "$tc.bak-ccguide") -and -not (Test-Path "$tc.new-ccguide")) { Copy-Item $tc "$tc.bak-ccguide" }
+```
+
+새로 만든 파일이면 이 내용으로 채우고, 기존 내용이 있으면 **아래 줄만 합친다.**
 
 ```
 # prefix는 기본값 Ctrl+b 유지 (macOS와 동일)
@@ -299,7 +307,7 @@ bind T command-prompt -p "pane title:" "select-pane -T '%%'"
 - prefix는 `Ctrl+b`를 유지한다. `Ctrl+Space`·`Alt+hjkl`로 바꾸는 것은 권하지 않는다(PowerShell이 `Ctrl+Space`를 `MenuComplete`로, `Alt+h`를 `ShowParameterHelp`로 쓴다).
 - 완료 조건: `psmux new-session -d -s test`로 띄운 뒤 `psmux ls`에 `test`가 보이고, `~/.psmux/config-warnings.log`에 새 경고가 없다. 경고가 난 줄은 주석 처리한다. 확인 뒤 `psmux kill-session -t test`.
 - 실행 중인 세션은 설정을 다시 읽지 않는다: `psmux source-file $HOME\.tmux.conf`.
-- 되돌리기: 이 문서로 처음 만든 파일이면 지우고, 합쳤다면 `.bak-ccguide`로 돌린다.
+- 되돌리기: §7. `.bak-ccguide`가 있으면 그것으로 돌리고, 표식(`.new-ccguide`)이 있으면 지운다. 둘 다 없으면 그대로 둔다.
 
 ### S7. (단디 PC 전용) win-setup 진단
 
@@ -312,8 +320,8 @@ win-setup(03 §17)이 깔려 있으면 Claude 세션에서 `/win-setup 진단만
 ### S8. PowerShell 프로필에 별칭과 셸 통합 넣기
 
 ```powershell
-if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Force $PROFILE | Out-Null }
-else { if (-not (Test-Path "$PROFILE.bak-ccguide")) { Copy-Item $PROFILE "$PROFILE.bak-ccguide" } }
+if (!(Test-Path $PROFILE)) { New-Item -ItemType File -Force $PROFILE | Out-Null; New-Item -ItemType File -Force "$PROFILE.new-ccguide" | Out-Null }
+elseif (-not (Test-Path "$PROFILE.bak-ccguide") -and -not (Test-Path "$PROFILE.new-ccguide")) { Copy-Item $PROFILE "$PROFILE.bak-ccguide" }
 notepad $PROFILE
 ```
 
@@ -830,7 +838,7 @@ psmux attach -t $n
 - 완료 조건: 프로젝트 폴더에서 실행하면 세 칸이 뜨고, 다시 실행하면 붙기만 한다(사용자 확인).
 - 되돌리기: 만든 스크립트와 `psmux kill-session -t <폴더 이름>`.
 
-**c. yazi를 닫으면 그 폴더로 이동** — 프로필(S8)의 `function y { yazi @args }` 줄을 아래 함수로 **바꾼다**(프로필 백업 후). `q`로 나오면 셸이 마지막에 보던 폴더로 옮겨 간다. 옮기지 않고 나갈 때는 `Q`.
+**c. yazi를 닫으면 그 폴더로 이동** — 프로필(S8)의 `function y { yazi @args }` 줄을 아래 함수로 **바꾼다**(프로필 백업 후 — S8과 같이 백업이나 표식이 이미 있으면 만들지 않는다). `q`로 나오면 셸이 마지막에 보던 폴더로 옮겨 간다. 옮기지 않고 나갈 때는 `Q`.
 
 ```powershell
 function y {
@@ -978,17 +986,19 @@ set -as terminal-features 'xterm*:extkeys'
 
 ## 7. 되돌리기
 
-적용 전 상태로 돌린다. **지우기 전에 파일 내용을 사용자에게 보여 주고 승인받는다.** 프로필과 `.tmux.conf`는 이 문서로 처음 만든 파일일 때만 지운다(백업 `.bak-ccguide`가 있으면 그것으로 되돌린다).
+적용 전 상태로 돌린다. **지우기 전에 파일 내용을 사용자에게 보여 주고 승인받는다.** 프로필과 `.tmux.conf`는 백업 `.bak-ccguide`가 있으면 그것으로 되돌리고, 이 문서가 새로 만들었다는 표식 `.new-ccguide`가 있을 때만 지운다. 둘 다 없으면 건드리지 않는다. 되돌리거나 지우기 전의 파일은 `.before-restore`로 남는다. 표식을 남기기 전 판(2026-12-23 이전)으로 설치했다면 이 문서가 만든 파일도 표식이 없어 남으므로, 내용을 보여 주고 지울지 묻는다.
 
 ```powershell
 # Windows Terminal 설정 (S9에서 만든 백업)
 $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
 Copy-Item "$wt\settings.json.bak-ccguide" "$wt\settings.json" -Force
 
-# PowerShell 프로필과 psmux 설정 (이 문서로 처음 만든 경우만 — 백업이 있으면 백업을 되돌린다)
+# PowerShell 프로필과 psmux 설정 (백업이 있으면 복원, 이 문서가 만든 표식이 있으면 삭제, 둘 다 없으면 그대로)
 foreach ($f in $PROFILE, "$HOME\.tmux.conf") {
-  if (Test-Path "$f.bak-ccguide") { Copy-Item "$f.bak-ccguide" $f -Force }
-  elseif (Test-Path $f) { Remove-Item $f }   # 이 문서로 처음 만든 파일만
+  if (-not (Test-Path $f)) { continue }
+  if (Test-Path "$f.bak-ccguide") { Copy-Item $f "$f.before-restore"; Copy-Item "$f.bak-ccguide" $f -Force }
+  elseif (Test-Path "$f.new-ccguide") { Copy-Item $f "$f.before-restore"; Remove-Item $f, "$f.new-ccguide" }
+  else { "그대로 둠(이 문서가 만든 기록 없음): $f" }
 }
 
 # winget으로 설치한 도구
