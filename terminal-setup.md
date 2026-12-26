@@ -102,12 +102,17 @@ Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-appli
 
 ```powershell
 if (-not (Test-Path $HOME\.claude\settings.json.bak-ccguide)) { Copy-Item $HOME\.claude\settings.json $HOME\.claude\settings.json.bak-ccguide }
+
+# 이번 실행 시작 시점 사본 (S14가 비교한다)
+$snap = "$HOME\.claude\settings.json.run-ccguide-$(Get-Date -Format yyyyMMdd-HHmmss)"
+Copy-Item $HOME\.claude\settings.json $snap
 ```
 
-- 완료 조건: `Test-Path $HOME\.claude\settings.json.bak-ccguide` 가 `True`.
+- 완료 조건: `Test-Path $HOME\.claude\settings.json.bak-ccguide` 가 `True`이고, `Get-ChildItem $HOME\.claude\settings.json.run-ccguide-*`에 방금 만든 사본이 보인다.
+- 이번 실행 사본은 문서를 실행할 때마다 **키를 합치기 전에 한 번만** 만든다. 합친 뒤에 만들면 S14가 바뀐 것을 찾지 못한다.
 - 백업이 이미 있었으면 `(Get-Item $HOME\.claude\settings.json.bak-ccguide).LastWriteTime`이 이번 작업 이전인지 사용자에게 알린다.
-- 세션 안에서 `/dropin-check`(읽기 전용)로 최신 상태를 본다. 차이가 나오면 이 문서를 진행하기 전에 `/dropin-apply`를 먼저 권한다.
-- 백업은 S14의 대조와 되돌리기에 쓴다. 단디 PC가 아니어도 `settings.json`을 고칠 예정이면 같은 백업을 만든다(파일이 없으면 건너뛴다).
+- 세션 안에서 `/dropin-check`(읽기 전용)로 최신 상태를 본다. 차이가 나오면 이 문서를 진행하기 전에 `/dropin-apply`를 먼저 권한다. 적용했으면 이번 실행 사본을 그 뒤에 다시 만든다(S14는 가장 최근 사본을 읽는다).
+- `.bak-ccguide`는 되돌리기(§7)에서 설치 전 값을 찾을 때, 이번 실행 사본은 S14의 대조에 쓴다. 단디 PC가 아니어도 `settings.json`을 고칠 예정이면 둘 다 만든다(파일이 없으면 건너뛴다).
 
 ### S2. Claude Code 설치 방식 확인
 
@@ -751,18 +756,20 @@ New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Pr
 
 ### S14. 단디 구성이 그대로인지 확인 (단디 PC)
 
-S1의 백업과 지금 설정을 비교해, 단디가 쓰는 키가 바뀌지 않았는지 본다.
+S1에서 만든 이번 실행 사본과 지금 설정을 비교해, 단디가 쓰는 키가 바뀌지 않았는지 본다. 처음 백업(`.bak-ccguide`)과는 비교하지 않는다. 그 뒤에 더한 권한·훅까지 차이로 나온다.
 
 ```powershell
-$a = Get-Content $HOME\.claude\settings.json.bak-ccguide -Raw | ConvertFrom-Json
+$snap = Get-ChildItem $HOME\.claude\settings.json.run-ccguide-* | Sort-Object Name | Select-Object -Last 1
+"비교 기준: $($snap.Name)"   # 이번 실행에서 만든 시각인지 확인
+$a = Get-Content $snap.FullName -Raw | ConvertFrom-Json
 $b = Get-Content $HOME\.claude\settings.json -Raw | ConvertFrom-Json
 foreach ($k in 'permissions','hooks','attribution','autoMemoryEnabled') {
   "{0} same={1}" -f $k, (($a.$k | ConvertTo-Json -Depth 20 -Compress) -eq ($b.$k | ConvertTo-Json -Depth 20 -Compress))
 }
 ```
 
-- 완료 조건: 네 줄이 모두 `same=True`.
-- 하나라도 `False`면 키를 합치다가 덮어쓴 것이다. `Copy-Item $HOME\.claude\settings.json.bak-ccguide $HOME\.claude\settings.json -Force`로 되돌린 뒤 키만 다시 합친다.
+- 완료 조건: 비교 기준이 이번 실행에서 만든 사본이고, 네 줄이 모두 `same=True`.
+- 하나라도 `False`면 두 파일의 그 키를 사용자에게 보여 준다. 이번 작업이 바꾼 것이면 승인받아 **그 키만** 사본의 값으로 되돌린다(사본에 없던 키면 지운다). 그 사이 사용자나 다른 세션이 바꾼 것이면 그대로 둔다. 파일 전체를 사본이나 백업으로 덮지 않는다.
 - 새 터미널 탭에서 `claude`를 띄워 `[agent-guard]` 줄이 다시 보이는지, `/dropin-check` 결과가 이전과 같은지 본다.
 
 ### S15. (선택) 재부팅 대비
@@ -1011,8 +1018,10 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 
 - **도구**: Scoop(경로 A)으로 설치했으면 `scoop uninstall psmux yazi zoxide eza lazygit`, zip(경로 B)이면 `%LOCALAPPDATA%\Programs\cli` 폴더를 지우고 사용자 PATH에서 그 경로를 뺀다. .cmd 별칭도 그 폴더에 있다. 설치 전부터 있던 도구는 지우지 않는다.
 - **프로필**: S8에서 맨 위에 `if ($env:CLAUDECODE) { return }`를 넣었다면 그 줄도 함께 지운다.
-- **`~/.claude/settings.json`(단디 PC)**: S1에서 만든 백업으로 되돌린다 — `Copy-Item $HOME\.claude\settings.json.bak-ccguide $HOME\.claude\settings.json -Force`
-- **`~/.claude/settings.json`(단디 없음)**: 이 문서에서 더한 키(`autoUpdatesChannel`, `remoteControlAtStartup`, `teammateMode`, `preferredNotifChannel`, `env`의 Git Bash 경로, Notification 훅)만 지운다.
+- **`~/.claude/settings.json`**(단디 PC든 아니든 같다): **파일 전체를 백업으로 덮지 않는다.** 백업 뒤에 바뀐 권한·훅·플러그인 설정이 사라진다. `Copy-Item $HOME\.claude\settings.json $HOME\.claude\settings.json.before-restore`로 지금 파일의 사본을 남긴 뒤, 이 문서에서 더한 키(`autoUpdatesChannel`, `remoteControlAtStartup`, `teammateMode`, `preferredNotifChannel`, `env`의 Git Bash 경로, 단디 없는 PC에서 넣은 Notification 비프 훅)만 다룬다.
+  - `.bak-ccguide`에 없던 키는 지운다. 있던 키는 `.bak-ccguide`의 값으로 되돌린다.
+  - 지금 값이 이 문서가 넣은 값과 다르면 나중에 사용자가 바꾼 것이므로 그대로 두고 알린다.
+  - 끝나면 이번 실행 사본(`settings.json.run-ccguide-*`)은 사용자에게 알리고 지운다.
 - **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`, 바탕화면의 `Claude RC 선택.lnk`, `~/.claude/rc-servers.ps1`을 지운 뒤(예전 구성으로 돌아가려면 지우는 대신 백업 `rc-servers.ps1.bak-<날짜>`와 `~/.claude/rc-lnk-backup/`의 바로 가기를 되돌린다), 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
 - **Claude Code·Git·WSL**: 이 문서는 지우지 않는다.
 
