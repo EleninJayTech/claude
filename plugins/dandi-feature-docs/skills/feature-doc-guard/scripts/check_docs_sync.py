@@ -14,6 +14,41 @@ def git(*a):
 def norm(p):
     return p.replace("\\", "/").strip().strip("`")
 
+def blank_prose_brackets(seg):
+    """폴더·파일 이름 한 칸에서 짝이 맞지 않는 괄호를 공백으로 바꾼다."""
+    chars, opened = list(seg), []
+    for i, ch in enumerate(seg):
+        if ch in "([":
+            opened.append(i)
+        elif ch in ")]":
+            if opened and seg[opened[-1]] + ch in ("()", "[]"):
+                opened.pop()
+            else:
+                chars[i] = " "
+    for i in opened:
+        chars[i] = " "
+    return "".join(chars)
+
+def cell_paths(cell):
+    """인벤토리 셀에서 경로를 뽑는다. 라우트 이름의 괄호((shop), [slug])는 한 칸 안에서 짝이 맞고,
+    경로를 감싼 설명용 괄호·마크다운 링크는 `/` 를 건너 짝이 맞는다."""
+    cell = cell.replace("\\", "/")
+    # 이름 끝에 붙은 한글 괄호와 빈 괄호는 설명이다: src/auth/(로그인), login()
+    cell = re.sub(r"(?:\([^()/]*[가-힣][^()/]*\)|\[[^\[\]/]*[가-힣][^\[\]/]*\]|\(\))(?![/.A-Za-z0-9_])", " ", cell)
+    # 확장자 바로 뒤의 괄호·이음 기호에서 끊는다: src/a.py(login), src/a.py+src/b.py
+    cell = re.sub(r"(\.[A-Za-z0-9]+)(?:(?=\()|[+~](?=[\w.]))", r"\1 ", cell)
+    # 와일드카드가 든 이름은 그 상위 폴더로 읽는다: src/pages/Login*.tsx (굵게 표시 ** 는 제외)
+    cell = re.sub(r"/[\w.\-\[\]()+@$~]*(?:\*(?!\*)|\{)", "/ ", cell)
+    for tok in re.findall(r"[\w./\-\[\]()+@$~]+", cell):
+        for p in "/".join(blank_prose_brackets(s) for s in tok.split("/")).split():
+            # 뒤에 붙은 마침표·설명·조사를 뗀다: src/a.py에서, src/a.py@v2, src/auth/에서
+            p = re.sub(r"(\.[A-Za-z0-9]+)(?:@\w+|-?[가-힣]\w*)$", r"\1", p.rstrip("."))
+            p = re.sub(r"(?<=[A-Za-z0-9_/)\]])(?:에서|으로|[로에의을를은는이가와과])$", "", p)
+            if "/" in p:
+                yield p
+            else:
+                yield from (q for q in re.split(r"[\[\]()]", p) if re.search(r"\.[A-Za-z0-9]+$", q))
+
 def load_mapping():
     """{F-id: set(paths)}"""
     m = {}
@@ -27,7 +62,7 @@ def load_mapping():
             if not fid:
                 continue
             for c in cells:
-                for p in re.findall(r"[\w./\\-]+\.[A-Za-z0-9]+|[\w./\\-]+/", c):
+                for p in cell_paths(c):
                     m.setdefault(fid, set()).add(norm(p))
     for fn in os.listdir(DOCS) if os.path.isdir(DOCS) else []:
         if not re.match(r"F-\d{3,}_.*\.md$", fn):
