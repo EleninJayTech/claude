@@ -138,12 +138,13 @@ If there is none, say that the dashboard skill is not installed.
 
 ## Overview page
 
-Building the dashboard (`{{CMD_DASH}}`) opens an overview page with projects, things that need attention, unattended jobs, artifacts and agents on one page. When the user says one of these, use the commands of the script in "Dashboard script" (do not edit `overview` in `.claude/kb-dashboard.json` by hand).
+Building the dashboard (`{{CMD_DASH}}`) opens an overview page with projects, things that need attention, unattended jobs, artifacts, agents and skills on one page. When the user says one of these, use the commands of the script in "Dashboard script" (do not edit `overview` or `skills` in `.claude/kb-dashboard.json` by hand).
 
 | The user says | Command |
 | --- | --- |
 | "Pin this artifact" / "Unpin it" | `node <script> pin --root <knowledge base> --url <URL>` / `unpin …` |
 | "Describe this project as …", "Call it …" | `node <script> project --root <knowledge base> --name "<project>" --desc "<one line>"` / `--alias "<name>"` |
+| "I downloaded this skill", "I made this skill" | `node <script> skill --root <knowledge base> --name "<skill>" --origin installed` / `own` |
 
 - **Never make up a description.** If you do not know, leave it empty and ask.
 - The config file is committed with the repository. Say that you changed it.

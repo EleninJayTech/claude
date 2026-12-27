@@ -28,6 +28,9 @@
 | `inventory.repos` | 아니오 | `[]` | 남은 작업 트리를 볼 저장소 — 이름 또는 절대 경로(아래 「저장소 위치」). 지식 베이스 저장소 자신은 늘 본다 |
 | `inventory.probe` | 아니오 | `true` | `false`면 실물을 읽지 않고 기록만 보인다 |
 | `agents.repos` | 아니오 | `[]` | 「직원」 화면에 올릴 저장소 — 이름 또는 절대 경로(아래 「저장소 위치」). `agents`를 두면 지식 베이스 저장소 자신과 `~/.claude/agents/`는 늘 본다 |
+| `skills` | 아니오 | 켜짐 | 「스킬」 화면(아래 「스킬 화면」). 적지 않아도 만들고, `false`면 만들지 않는다 |
+| `skills.repos` | 아니오 | `[]` | 스킬을 볼 저장소를 더한다 — 이름 또는 절대 경로. 지식 베이스 자신과 `agents.repos`·`inventory.repos`의 저장소는 늘 본다 |
+| `skills.origins` | 아니오 | `{}` | 출처를 바로잡은 스킬. `{ "<스킬 이름>": "dandi" \| "own" \| "installed" }`. 인수 `스킬`이 쓴다 |
 | `artifacts.file` | 아니오 | 없음 | 게시 링크를 한 줄씩 적는 파일 이름(대상 폴더 안) |
 | `artifacts.outputsDir` | 아니오 | 없음 | 로컬 산출물 폴더. `.md`는 펼쳐 읽고 `.html`은 파일 링크로 건다. 파일명이 `YYYY-MM-DD-주제`면 날짜를 읽는다 |
 | `exclude` | 아니오 | `[]` | 훑지 않을 폴더·파일 **이름**(경로가 아니다). `.git`·`.claude`·`node_modules`는 늘 뺀다 |
@@ -42,7 +45,7 @@
 | `overview.newDays` | 아니오 | `14` | 등록한 지 이 일수 안의 아티팩트를 「이번에 볼 것」에 올린다 |
 | `overview.staleDays` | 아니오 | `3` | 공유 모드에서 마지막으로 올린 지 이 일수를 넘긴 PC를 「갱신 필요」로 본다 |
 
-`todo`·`artifacts`·`inventory`·`agents`를 통째로 빼면 그 화면을 만들지 않는다. `mode`가 `"shared"`가 아니면 `share`는 읽지 않는다.
+`todo`·`artifacts`·`inventory`·`agents`를 통째로 빼면 그 화면을 만들지 않는다(`skills`만 반대다 — `false`로 끈다). `mode`가 `"shared"`가 아니면 `share`는 읽지 않는다.
 
 ## 종합 화면
 `build`가 상세 페이지와 함께 만드는 한 장짜리 요약이다. 자세한 내용은 상세 페이지가 맡는다. `overview` 키가 하나도 없어도 만들어진다.
@@ -59,6 +62,7 @@
 | 무인 작업 | 인벤토리 | `실물:task:…`이 있는 줄(하위 폴더 작업 `task:\폴더\이름`은 빼되 이상이 있으면 「챙길 것」에 나온다), 종류가 `예약작업`·`클라우드예약`(en `scheduled task`·`cloud schedule`)인 줄 |
 | 아티팩트 | `artifacts.file` | 「늘 볼 것」(고정)과 「이번에 볼 것」. `봤음`은 그 브라우저에만 남는다. `https` 주소만 |
 | 직원 | `agents` | 팀별 이름·맡은 일 첫 구절·모델. 정의된 목록이고 지금 일하는 중인지는 알 수 없다 |
+| 스킬 | 더해진 스킬이 하나라도 있을 때(`skills: false`가 아니면) | 출처별 이름·하는 일 첫 구절. 공유 모드에서 PC가 둘 이상이면 있는 PC. 같은 스킬은 한 줄로 합친다 |
 
 무인 작업의 상태:
 
@@ -81,7 +85,7 @@
 이 명령은 커밋되는 설정 파일을 고친다. 공유 모드에서는 커밋해야 다음 `build`가 올라간다.
 
 ## 저장소 위치
-설정 파일은 모든 PC가 함께 쓰는데 저장소 경로는 PC마다 다르다. 그래서 설정의 `agents.repos`·`inventory.repos`에는 **저장소 이름**(폴더명)을 적고, 이 PC에서의 위치는 커밋되지 않는 `~/.claude/kb-dashboard/repos.json`(환경변수 `KB_DASHBOARD_HOME`이 있으면 그 폴더)에 둔다.
+설정 파일은 모든 PC가 함께 쓰는데 저장소 경로는 PC마다 다르다. 그래서 설정의 `agents.repos`·`inventory.repos`·`skills.repos`에는 **저장소 이름**(폴더명)을 적고, 이 PC에서의 위치는 커밋되지 않는 `~/.claude/kb-dashboard/repos.json`(환경변수 `KB_DASHBOARD_HOME`이 있으면 그 폴더)에 둔다.
 
 ```json
 { "app": "D:/work/app", "old-app": null }
@@ -194,6 +198,30 @@ hook 식별자(범위는 `user`·`project`·`local`, 매처가 없으면 `*`):
 - **인벤토리 줄 묶기**: 인벤토리 줄에 `프로젝트:<저장소 폴더명>`이 있으면 그 팀 아래에 그 줄이 함께 보인다(그 탭의 인벤토리 줄만). 자동인지 직접 하는 일인지는 그 줄의 `종류`가 말한다 — 스크립트가 나누지 않는다. 등록은 `add-inventory … --field "프로젝트:<폴더명>"`.
 - 직원도 묶인 줄도 없는 팀은 보이지 않는다. 직원 파일을 만들거나 고치지 않는다.
 
+## 스킬 화면
+PC마다 어떤 스킬이 더해져 있는지 잊지 않으려는 화면이다. 등록 없이 `build` 때마다 실물을 읽는다.
+
+| 읽는 곳 | 화면의 「있는 곳」 |
+| --- | --- |
+| `~/.claude/skills/*/SKILL.md` · `~/.claude/commands/**/*.md`(옛 형식) | 이 PC 전체 |
+| 지식 베이스 자신과 설정에 적은 저장소의 `.claude/skills/`·`.claude/commands/` | 저장소 |
+| 켜 둔 플러그인의 `skills/`·`commands/`(설치 위치는 `~/.claude/plugins/installed_plugins.json`, 켜짐은 `enabledPlugins`) | 플러그인 |
+| claude.ai 계정에서 내려온 스킬(`~/.claude/skills/synced/*/manifest.json`) | claude.ai 계정 |
+
+- **빼는 것**: Claude Code에 내장된 스킬(파일이 없다), claude.ai 동기화분 중 Anthropic이 주는 것(`source`가 `anthropic`으로 시작), 꺼 둔 플러그인, `.`으로 시작하는 폴더. 조직 관리 설정으로 배포된 스킬과 저장소 하위 폴더의 `.claude/skills/`는 보지 않는다.
+- **꺼내는 것**: 머리말의 `name`·`description`(300자까지)·`argument-hint`·`disable-model-invocation`·`user-invocable`과 파일 수정일. 본문은 꺼내지 않는다.
+- **부르는 쪽**: 나와 Claude / 나만(`disable-model-invocation: true`) / Claude만(`user-invocable: false`) / 꺼짐(`skillOverrides`의 `off`).
+- **출처**: 위에서부터 먼저 맞는 것.
+
+| 출처 | 판정 |
+| --- | --- |
+| 바로잡은 값 | `skills.origins`에 적힌 이름 |
+| 단디(`dandi`) | 단디가 만드는 스킬 이름(별칭 `dandi-…`·`…-dandi` 포함) · 마켓 `dandi`의 플러그인 · `/dandi-kb-dashboard:kb-init`으로 만든 지식 베이스의 기록 스킬(`log`·`find`·`report` 등) |
+| 설치(`installed`) | 그 밖의 플러그인 · 개인 폴더의 스킬 중 `npx skills` 설치 기록(`~/.agents/.skill-lock.json`)에 있는 것(받은 곳은 `소유자/저장소`·`https` 주소만 싣고 로컬 경로는 싣지 않는다) · 폴더에 `.git`이 있는 것 · claude.ai에서 받은 남의 플러그인 스킬 |
+| 직접 추가(`own`) | 나머지 — 직접 만든 것과, 내려받아 손으로 넣은 것. 둘을 가릴 근거가 파일에 없다 |
+
+단디 판정은 이름으로 한다 — 같은 이름의 스킬을 직접 만들었으면 단디로 나오니 `스킬 <이름> own`으로 바로잡는다.
+
 ## 공유 모드
 비공개 git 저장소 하나를 여러 PC가 함께 쓸 때, 모든 PC의 현황을 PC별 탭으로 한 장에 모아 그 저장소에 올린다. 기본은 로컬 모드(설정에 `mode`가 없음)이고, 그때의 동작은 위 그대로다.
 
@@ -221,7 +249,7 @@ dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 �
 | `hide` | 이 PC가 공유하지 않는 구획(아래 표). 기본 `["env","startup"]` |
 | `registered` | 등록한 날 |
 | `link` | 이 PC의 다른 폴더 세션이 이 저장소에 기록하도록 연결돼 있는지(`true`/`false` — 전역 `CLAUDE.md`·`rules/*.md`에 이 저장소의 경로가 있는지만 본다). 연결한 PC가 하나라도 있으면 탭 머리에 보인다 |
-| `generatedAt` · `target` · `live` · `teams` | 마지막으로 올린 시각과 데이터. 처음 올리기 전에는 없다 |
+| `generatedAt` · `target` · `live` · `teams` · `skills` | 마지막으로 올린 시각과 데이터. 처음 올리기 전에는 없다 |
 
 ### 공유본에 싣는 것 · 빼는 것
 
@@ -235,6 +263,7 @@ dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 �
 | 미기록 hook | 식별자·실행 파일 이름(명령 원문은 없다) |
 | 남은 작업 트리 | `<저장소 폴더명>/<작업 트리 폴더명>`·브랜치·마지막 커밋일(절대 경로는 뺀다) |
 | 직원 | 이름·설명(300자)·모델·effort |
+| 스킬 | 이름·설명(300자)·인수·출처·있는 곳(저장소 이름까지)·부르는 쪽·수정일. 설명이나 인수에 비밀 값 꼴이 있으면 멈추지 않고 **그 칸만 비운다** |
 
 `hide`에 넣으면 통째로 빠지는 구획:
 
@@ -243,10 +272,11 @@ dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 �
 | `env` | 사용자 환경변수 이름 | 뺀다 |
 | `startup` | 시작 앱·Run 키 이름 | 뺀다 |
 | `mcp` | MCP 서버 이름 | 싣는다 |
-| `plugins` | 플러그인·마켓·업데이트 채널·플러그인 hook | 싣는다 |
+| `plugins` | 플러그인·마켓·업데이트 채널·플러그인 hook. **스킬 화면의 플러그인 스킬도 빠진다** | 싣는다 |
 | `worktrees` | 남은 작업 트리 | 싣는다 |
 | `unrecorded` | 미기록 예약 작업·hook 이름(개수는 남는다) | 싣는다 |
-| `agents` | 직원 화면 전체 | 싣는다 |
+| `agents` | 직원 화면 전체. **스킬 화면도 함께 빠진다** | 싣는다 |
+| `skills` | 스킬 화면 전체 | 싣는다 |
 
 - `share.redact`의 정규식을 공유본의 모든 문자열에 적용한다(PC 데이터와 공용 탭 모두).
 - 가린 뒤에도 **비밀 값 꼴**이 남으면 아무것도 쓰지 않고 종료 코드 4로 멈춘다. 꼴: GitHub 토큰(`ghp_`·`gho_`·`ghu_`·`ghs_`·`ghr_`·`github_pat_`) · `sk-` 키 · AWS `AKIA` · Slack `xox?-` · `-----BEGIN … PRIVATE KEY-----` · JWT · `password|passwd|pwd|secret|token|api_key|비밀번호|암호|토큰` 뒤 `:`·`=`와 6자 이상. 출력에는 위치와 꼴 이름만 쓴다.
@@ -279,6 +309,7 @@ git은 대화형 입력을 끄고(`GIT_TERMINAL_PROMPT=false`·`GCM_INTERACTIVE=
 | `build --root R [--open] [--no-probe]` | 로컬 모드: 지금 그대로. 공유 모드: 위 순서 |
 | `build … --no-sync` | 공유 모드에서 git을 부르지 않고 만들기만 한다 |
 | `build … --local` | 모드와 무관하게 로컬 페이지(본문 포함, 저장소 밖) |
+| `skill --root R [--name N --origin dandi\|own\|installed\|auto]` | 이름이 없으면 스킬 목록 JSON, 있으면 그 스킬의 출처를 설정에 적는다(`auto`는 지운다) |
 | `mode --root R` | `{ mode, share, pc, pcs }` JSON |
 | `mode --root R --set shared [--common <폴더>] [--dir <폴더>]` | 설정에 `mode`·`share`를 쓴다(다른 키는 둔다). git 최상위가 아니면 거부 |
 | `mode --root R --set local` | `mode`만 `"local"`로. `share`·`dashboard/`는 둔다 |

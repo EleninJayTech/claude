@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // kb-dashboard — 마크다운 지식 베이스를 로컬 HTML 한 장으로 모아 본다(보기 전용).
-// 사용: node kb-dashboard.mjs <build|add-artifact|add-inventory|set-todo|pin|unpin|project|repos|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
+// 사용: node kb-dashboard.mjs <build|add-artifact|add-inventory|set-todo|pin|unpin|project|skill|repos|check|mode|pc-add|share-check|selftest> --root <저장소> [옵션]
 // 원칙: 저장소 규칙은 <저장소>/.claude/kb-dashboard.json만 믿는다 · 외부 패키지 없음(Node 18+) ·
 //       한 줄 기록(add-artifact·add-inventory·set-todo)과 설정의 overview(pin·unpin·project) 외에는 저장소에 쓰지 않는다 · 페이지는 저장소 밖에만 만든다 · 외부 리소스를 싣지 않는다.
 //       예외는 공유 모드(mode: "shared")다 — <저장소>/dashboard/ 두 파일만 쓰고 커밋·푸시한다(share.mjs).
@@ -13,6 +13,7 @@ import { probe, readClaude, worktrees, judgeTask, dateFlags, isUserTask, parseEv
 import { SHARE_SCHEMA, HIDE_KEYS, DEFAULT_HIDE, validPcName, runGit, classifyGit, getPcName, setPcName, readPcs, writePc, sanitize, redact,
   scanSecrets, reviewStrings, syncState, pullRebase, commitAndPush } from './share.mjs';
 import { OT, hasOverview, shapeOverview, aggregate, buildOverviewHtml, shortRole, jobKind } from './overview.mjs';
+import { gatherSkills as readSkills, parseSkillMeta, ORIGINS } from './skills.mjs';
 
 const MAX_BODY = 200000;
 const LONG_VALUE = 120;
@@ -47,6 +48,10 @@ const T = {
     agGlobalShort: '전역', agCards: '카드', agTable: '표', agViewAs: '보기 방식', agTeams: '팀', agMix: '모델 구성', agName: '이름', agModel: '모델',
     agEffort: '생각 깊이', agDesc: '맡은 일', agInherit: '기본값', agMore: '더 보기', agLess: '접기', agAuto: '이 팀의 자동화', unitP: '명',
     agHint: '각 저장소의 .claude/agents 아래 *.md 머리말(name·description·model·effort)만 읽습니다. 본문은 싣지 않습니다. 인벤토리 줄에 「프로젝트:<저장소 폴더명>」을 적으면 그 팀 아래에 함께 보입니다.',
+    sk: '스킬', skMix: '출처', skCall: '부르는 말', skWhere: '있는 곳', skWho: '부르는 쪽', skDate: '바뀐 날', skDesc: '하는 일', skFrom: '받은 곳', unitS: '개',
+    skO_dandi: '단디', skO_own: '직접 추가', skO_installed: '설치', skW_personal: '이 PC 전체', skW_project: '저장소', skW_plugin: '플러그인', skW_account: 'claude.ai 계정',
+    skC_both: '나와 Claude', skC_user: '나만', skC_claude: 'Claude만', skC_off: '꺼짐',
+    skHint: 'Claude가 기본으로 주는 스킬은 빼고, 머리말(이름·설명·인수)만 읽습니다. 본문은 싣지 않습니다. 단디 스킬은 이름으로, 설치한 스킬은 설치 기록으로 가립니다. 내려받은 파일을 손으로 넣은 것처럼 기록이 없는 스킬은 「직접 추가」로 나옵니다. 출처가 틀리면 Claude에게 말해 바로잡을 수 있습니다.',
     noBody: '공유 대시보드에는 본문을 싣지 않습니다. 저장소의 이 파일을 여십시오.', pcUpdated: '이 PC가 올린 시각',
     pcNever: '이 PC는 아직 대시보드를 올린 적이 없습니다.', sharedFoot: '공유 대시보드 — 보기 전용입니다. 각 PC에서 스킬을 호출할 때 그 PC의 탭이 갱신됩니다.',
     fShared: '스크립트 {n}개가 이 자리에 함께 걸림', fSameName: '이름이 같은 스크립트가 {n}개', dueSoon: '기한 임박',
@@ -77,6 +82,10 @@ const T = {
     agGlobalShort: 'Global', agCards: 'Cards', agTable: 'Table', agViewAs: 'View as', agTeams: 'Teams', agMix: 'Model mix', agName: 'Name', agModel: 'Model',
     agEffort: 'Effort', agDesc: 'Role', agInherit: 'default', agMore: 'More', agLess: 'Less', agAuto: 'Automation for this team', unitP: '',
     agHint: 'Reads only the frontmatter (name, description, model, effort) of *.md files under each repository\'s .claude/agents. The body is never included. An inventory line with "project:<repository folder name>" is shown under that team.',
+    sk: 'Skills', skMix: 'Origin', skCall: 'Command', skWhere: 'Location', skWho: 'Called by', skDate: 'Changed', skDesc: 'What it does', skFrom: 'Source', unitS: '',
+    skO_dandi: 'Dandi', skO_own: 'Added by hand', skO_installed: 'Installed', skW_personal: 'This PC', skW_project: 'Repository', skW_plugin: 'Plugin', skW_account: 'claude.ai account',
+    skC_both: 'you and Claude', skC_user: 'you only', skC_claude: 'Claude only', skC_off: 'off',
+    skHint: 'Skills that come with Claude are left out, and only the frontmatter (name, description, arguments) is read. The body is never included. Dandi skills are recognized by name and installed ones by their install record. A skill with no record, such as a downloaded file copied by hand, is listed as "Added by hand". If an origin is wrong, ask Claude to correct it.',
     noBody: 'The shared dashboard does not carry note text. Open this file in the repository.', pcUpdated: 'Last published by this PC',
     pcNever: 'This PC has not published to the dashboard yet.', sharedFoot: 'Shared dashboard — view-only. Each PC updates its own tab when the skill is called there.',
     fShared: '{n} scripts share this slot', fSameName: '{n} scripts have this name', dueSoon: 'Due soon',
@@ -150,6 +159,14 @@ export function loadConfig(root, configPath) {
     if (ag.repos != null) strArr(ag.repos, 'agents.repos', true);
     cfg.agents = { repos: [], ...ag };
   }
+  // 스킬 화면은 기본으로 켠다. 끄려면 "skills": false.
+  if (cfg.skills != null && cfg.skills !== false) {
+    const sk = cfg.skills;
+    if (typeof sk !== 'object' || Array.isArray(sk)) fail('config "skills" must be an object, or false to turn it off');
+    if (sk.repos != null) strArr(sk.repos, 'skills.repos', true);
+    if (sk.origins != null && (typeof sk.origins !== 'object' || Array.isArray(sk.origins) || Object.values(sk.origins).some(v => !ORIGINS.includes(v)))) fail(`config "skills.origins" must look like { "<skill name>": "${ORIGINS.join('|')}" }`);
+  }
+  cfg.skills = cfg.skills === false ? null : { ...cfg.skills, repos: (cfg.skills && cfg.skills.repos) || [], origins: (cfg.skills && cfg.skills.origins) || {} };
   if (cfg.overview != null) {
     const ov = cfg.overview;
     const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -295,7 +312,7 @@ export function resolveRepos(entries, map = readRepos()) {
   }
   return { found, missing };
 }
-const configuredRepos = cfg => [...((cfg.inventory && cfg.inventory.repos) || []), ...((cfg.agents && cfg.agents.repos) || [])];
+const configuredRepos = cfg => [...((cfg.inventory && cfg.inventory.repos) || []), ...((cfg.agents && cfg.agents.repos) || []), ...((cfg.skills && cfg.skills.repos) || [])];
 const missingLine = cfg => { const m = resolveRepos(configuredRepos(cfg)).missing; return m.length ? `REPOS not found on this PC: ${m.join(', ')} (repos --set <name>=<path>, or --absent <name>)` : ''; };
 
 export function reposCmd({ root, config, set, absent, unset }) {
@@ -360,6 +377,13 @@ export function gatherAgents(root, cfg, home = os.homedir()) {
   }
   teams.push({ name: '', key: '', global: true, agents: read(path.join(home, '.claude', 'agents')) });
   return teams;
+}
+
+// ---------- 스킬 — 지식 베이스 저장소와 설정에 적힌 모든 저장소, 그리고 이 PC의 것 ----------
+let testHome = null; // selftest가 이 PC의 실제 스킬을 읽지 않게 한다
+export function gatherSkills(root, cfg, home = testHome || os.homedir()) {
+  if (!cfg.skills) return null;
+  return readSkills({ home, repos: [{ name: path.basename(path.resolve(root)), path: path.resolve(root) }, ...resolveRepos(configuredRepos(cfg)).found], origins: cfg.skills.origins });
 }
 
 // ---------- 마크다운(부분 집합) → HTML. 먼저 이스케이프하고 그 위에 마크업을 입힌다. ----------
@@ -709,6 +733,7 @@ const ICON = {
   home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   todo: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',
   inv: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/>',
+  sk: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   ag: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',
   art: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   tip: '<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
@@ -938,6 +963,10 @@ nav{position:static;flex-direction:row;gap:var(--space-2);overflow-x:auto;scroll
 .stat.t-purple .ic{background:var(--purple-soft);color:var(--purple)}
 .m-opus{--mc:var(--purple);--ms:var(--purple-soft)}.m-sonnet{--mc:var(--brand);--ms:var(--brand-soft)}.m-haiku{--mc:var(--ok);--ms:var(--ok-soft)}
 .m-fable{--mc:var(--warn);--ms:var(--warn-soft)}.m-other{--mc:var(--m-other);--ms:var(--raised)}
+.m-dandi{--mc:var(--purple);--ms:var(--purple-soft)}.m-own{--mc:var(--brand);--ms:var(--brand-soft)}.m-installed{--mc:var(--ok);--ms:var(--ok-soft)}
+@media (min-width:768px){.ag-sum.sk-sum{grid-template-columns:auto minmax(0,1fr)}}
+.sk-t td.k{white-space:nowrap}.sk-t td:first-child{white-space:normal;min-width:170px}.sk-t td.d{min-width:320px}.sk-t td.d span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.sk-c{font-size:var(--fs-body-2);color:var(--ink2);overflow-wrap:anywhere}
 .ag-sum{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:var(--space-4);margin:0 0 var(--space-5)}
 .ag-k,.ag-mix{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-xl);padding:var(--space-5);box-shadow:var(--elevation-1)}
 .ag-k{display:grid;grid-template-columns:auto auto;grid-template-areas:"ic l" "ic v";column-gap:var(--space-3);align-items:center;min-width:150px}
@@ -1184,6 +1213,9 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
   const agentHtml = a => `<div class="todo" data-s><span class="badge">${esc(a.model || '—')}</span><span class="ttl">${esc(a.name)}</span>`
     + chipsOf(a.effort ? [kv('effort', a.effort)] : [])
     + (a.description ? `<div class="chips"><span>${esc(a.description)}</span></div>` : '') + `</div>`;
+  const skWhere = s => (s.where === 'project' ? `${t.skW_project}: ${s.repo}` : t['skW_' + s.where] || s.where);
+  const skillHtml = s => `<div class="todo" data-s><span class="badge">${esc(t['skO_' + s.origin] || s.origin)}</span><span class="ttl">${esc(s.call)}</span>`
+    + chipsOf([kv('', skWhere(s)), kv(t.skWho, t['skC_' + s.who] || s.who)]) + (s.description ? `<div class="chips"><span>${esc(s.description)}</span></div>` : '') + `</div>`;
   // 공유 모드의 탭은 PC마다 자기 실물 블록(tg.pc)·직원(tg.teams)을 갖는다. 키가 없으면(로컬 모드) 인수를 쓴다.
   // 공유하지 않기로 한 구획은 null로 온다 — 그 줄은 그리지 않는다.
   const invSharedOf = pc => {
@@ -1228,6 +1260,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
   };
   const sections = targets.map(tg => {
     const teamsT = 'teams' in tg ? tg.teams : teams;
+    const skillsT = 'skills' in tg ? tg.skills : opts.skills;
     const invShared = invSharedOf('pc' in tg ? tg.pc : pc);
     const hero = heroOf(tg);
     const recs = [...tg.records].sort(byDate);
@@ -1267,6 +1300,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
     }
     stats.push(stat(t.rec, recs.filter(r => r.type !== cfg.tipType).length, 'rec', false, 'rec', 'green'));
     if (teamsT) stats.push(stat(t.ag, teamsT.reduce((n, tm) => n + tm.agents.length, 0), 'ag', false, 'ag', 'purple'));
+    if (skillsT) stats.push(stat(t.sk, skillsT.length, 'sk', false, 'sk', 'blue'));
     if (cfg.artifacts) home.push(card(t.recentArt, arts.length, arts.slice(0, 5).map(artHtml), 'art'));
     if (cfg.tipType && tips.length) home.push(card(t.recentTip, tips.length, tips.slice(0, 5).map(r => row(r)), 'tip'));
     home.push(card(t.recentChange, recs.length, recs.slice(0, 10).map(r => row(r)), 'rec', 'wide'));
@@ -1350,6 +1384,30 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
       const h = (shown.length ? summary + tools + cardsView + tableView : `<p class="empty">${esc(t.none)}</p>`) + `<p class="hint">${esc(t.agHint)}</p>`;
       views.push(['ag', t.ag, agentRows.length, h]);
     }
+    // 스킬 — 출처(단디·직접 추가·설치)별 카드와 표. 거르기·보기 전환은 직원 화면과 같은 단추를 쓴다.
+    if (skillsT) {
+      const of = o => skillsT.filter(s => s.origin === o);
+      const have = ORIGINS.filter(o => of(o).length);
+      const oName = o => t['skO_' + o], who = s => t['skC_' + s.who] || s.who;
+      const tagO = s => `<span class="mdl m-${esc(s.origin)}">${esc(oName(s.origin))}</span>`;
+      const cardOf = s => `<article class="agc m-${esc(s.origin)}" data-m="${esc(s.origin)}"><div class="agc-id"><h4>${esc(s.call)}</h4><span class="agc-t">${esc(skWhere(s))}</span></div>`
+        + (s.hint ? `<span class="sk-c">${esc(s.hint)}</span>` : '')
+        + (s.description ? `<p class="agc-d">${esc(s.description)}</p>${s.description.length > 50 ? `<button type="button" class="agc-more" aria-expanded="false" data-more="${esc(t.agMore)}" data-less="${esc(t.agLess)}">${esc(t.agMore)}</button>` : ''}` : '')
+        + chipsOf([kv(t.skWho, who(s)), s.from && kv(t.skFrom, s.from), s.updated && kv(t.skDate, s.updated)].filter(Boolean)) + `</article>`;
+      const th = (k, label) => `<th scope="col" aria-sort="none"><button type="button" class="sort" data-k="${k}">${esc(label)}${ico('sort')}</button></th>`;
+      const h = (skillsT.length ? `<div class="ag-sum sk-sum"><div class="ag-k"><span class="ic">${ico('sk')}</span><span class="l">${esc(t.sk)}</span><span class="v">${skillsT.length}${t.unitS ? `<small>${esc(t.unitS)}</small>` : ''}</span></div>`
+        + `<div class="ag-mix"><span class="l">${esc(t.skMix)}</span><div class="mixbar" aria-hidden="true">${have.map(o => `<span class="m-${o}" style="flex:${of(o).length}"></span>`).join('')}</div>`
+        + `<ul class="legend">${have.map(o => `<li><i class="m-${o}"></i>${esc(oName(o))} <b>${of(o).length}</b></li>`).join('')}</ul></div></div>`
+        + `<div class="ag-tools"><div class="filters" role="group" aria-label="${esc(t.skMix)}"><button type="button" class="agf on" data-m="all">${esc(t.all)} <span class="n">${skillsT.length}</span></button>`
+        + have.map(o => `<button type="button" class="agf" data-m="${o}">${esc(oName(o))} <span class="n">${of(o).length}</span></button>`).join('') + `</div>`
+        + `<div class="seg" role="group" aria-label="${esc(t.agViewAs)}"><button type="button" class="agv on" data-agv="cards" aria-pressed="true">${ico('grid')}${esc(t.agCards)}</button><button type="button" class="agv" data-agv="table" aria-pressed="false">${ico('table')}${esc(t.agTable)}</button></div></div>`
+        + `<div class="ag-cards">${have.map(o => `<section class="ag-team"><h3 class="sec">${ico('sk')}${esc(oName(o))} <span class="n">${of(o).length}</span></h3><div class="agc-grid">${of(o).map(cardOf).join('')}</div></section>`).join('')}</div>`
+        + `<div class="ag-table" hidden><div class="tblbox"><table class="agt sk-t"><thead><tr>${th(0, t.skCall)}<th scope="col">${esc(t.skDesc)}</th>${th(2, t.skMix)}${th(3, t.skWhere)}${th(4, t.skWho)}${th(5, t.skDate)}</tr></thead><tbody>`
+        + skillsT.map(s => `<tr data-m="${esc(s.origin)}"><td class="k" data-o="${esc(s.call)}"><b>${esc(s.call)}</b></td><td class="d"><span title="${esc(s.description)}">${esc(s.description)}</span></td><td data-o="${ORIGINS.indexOf(s.origin)}">${tagO(s)}</td><td class="t" data-o="${esc(skWhere(s))}">${esc(skWhere(s))}</td>`
+          + `<td data-o="${esc(s.who)}">${esc(who(s))}</td><td class="k" data-o="${esc(s.updated)}">${esc(s.updated || '—')}</td></tr>`).join('')
+        + `</tbody></table></div></div>` : `<p class="empty">${esc(t.none)}</p>`) + `<p class="hint">${esc(t.skHint)}</p>`;
+      views.push(['sk', t.sk, skillsT.length, h]);
+    }
     // 아티팩트
     if (cfg.artifacts) {
       let h = '';
@@ -1389,7 +1447,7 @@ export function buildHtml(targets, cfg, generatedAt, pc = null, teams = null, op
         `<div class="warnrow"><code>${esc(w.path)}</code> — ${esc(t[w.why] || w.why)}${w.detail ? ` (${esc(w.detail)})` : ''}</div>`))]);
     }
     // 검색(전 항목을 미리 깔아 두고 페이지 JS가 가린다)
-    const all = [...recs.map(r => row(r)), ...outs.filter(o => o.record).map(outHtml), ...live.map(todoHtml), ...invItems.map(invHtml), ...agentRows, ...arts.map(artHtml), ...outs.filter(o => !o.record).map(outHtml)];
+    const all = [...recs.map(r => row(r)), ...outs.filter(o => o.record).map(outHtml), ...live.map(todoHtml), ...invItems.map(invHtml), ...agentRows, ...(skillsT || []).map(skillHtml), ...arts.map(artHtml), ...outs.filter(o => !o.record).map(outHtml)];
     const searchView = `<div class="view" data-v="search" hidden><h2>${ico('search')}${esc(t.searchPh)}</h2><p class="cnt" aria-live="polite" data-f="${esc(t.found)}"></p><p class="empty" hidden>${esc(t.noResult)}</p><div class="panel"><div class="list">${all.join('')}</div></div></div>`;
 
     const navOrder = [...views].sort((x, y) => (x[0] === 'home' ? -2 : x[0] === 'ag' ? -1 : 0) - (y[0] === 'home' ? -2 : y[0] === 'ag' ? -1 : 0));
@@ -1432,7 +1490,7 @@ function resolveOut(root, cfg, outArg) {
 
 // 종합 화면 — 상세와 같은 탭 자료로 저장소 밖에 만든다. 실패해도 상세는 그대로다(사유 한 줄).
 // 반환: { file, lines }. file이 없으면 만들지 않은 것이다.
-function writeOverview({ root, cfg, out, tabs, pc, teams, me, detail }) {
+function writeOverview({ root, cfg, out, tabs, pc, teams, skills, me, detail }) {
   try {
     if (!hasOverview(cfg)) return { file: null, lines: [] };
     const file = resolveOut(root, cfg, out).replace(/(\.html?)?$/i, '-overview.html');
@@ -1440,32 +1498,35 @@ function writeOverview({ root, cfg, out, tabs, pc, teams, me, detail }) {
     // 이름·설명·고정 주소도 공유본과 같은 규칙으로 가린다(값만 가려지므로 이름을 값으로 옮긴 뒤에)
     const raw = { projects: Object.entries(ov.projects || {}).map(([name, p]) => ({ name, alias: p.alias || '', desc: p.desc || '' })), pinned: ov.pinned || [] };
     const view = { ...(cfg.share ? redactOrFail(raw, cfg.share.redact) : raw), newDays: ov.newDays == null ? 14 : ov.newDays, staleDays: ov.staleDays == null ? 3 : ov.staleDays };
-    const data = shapeOverview({ tabs, cfg, view, pc, teams, me, key: path.basename(path.resolve(root)), now: today(), stamp: stamp(), detail: pathToFileURL(detail).href,
+    const data = shapeOverview({ tabs, cfg, view, pc, teams, skills, me, key: path.basename(path.resolve(root)), now: today(), stamp: stamp(), detail: pathToFileURL(detail).href,
       judgeTodo, todoField: (fields, name) => todoField(fields, k => tkIs(k, name)) });
     const t = T[cfg.lang];
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, buildOverviewHtml(data, BASE_CSS, [t.textSize, [['m', t.sizeM], ['l', t.sizeL], ['xl', t.sizeXL]]]));
     const a = aggregate(data, ''), k = a.kpi;
     const nodesc = a.projects.filter(p => !p.desc).map(p => p.name);
-    return { file, data, lines: [`OVERVIEW ${file} projects=${a.projects.length} attention=${a.care.length} jobs=${k.jobs} bad=${k.bad} unchecked=${k.unk} agents=${k.agents} pinned=${a.pinned.length} new=${a.fresh.length}`,
+    return { file, data, lines: [`OVERVIEW ${file} projects=${a.projects.length} attention=${a.care.length} jobs=${k.jobs} bad=${k.bad} unchecked=${k.unk} agents=${k.agents} skills=${k.skills} pinned=${a.pinned.length} new=${a.fresh.length}`,
       ...(nodesc.length ? [`NODESC ${nodesc.slice(0, 10).join(', ')}${nodesc.length > 10 ? `, … (${nodesc.length})` : ''}`] : [])] };
   } catch (e) { return { file: null, lines: [`OVERVIEW failed — ${String((e && e.message) || e).split('\n')[0]}`] }; }
 }
 
-// 설정의 overview만 고친다 — 나머지 키와 줄바꿈은 그대로 둔다.
-function editOverview(root, config, edit) {
+// 설정 파일의 한 부분만 고친다 — 나머지 키와 줄바꿈은 그대로 둔다.
+function editConfig(root, config, edit) {
   const cfg = loadConfig(root, config);
   const file = config ? path.resolve(config) : path.join(root, '.claude', 'kb-dashboard.json');
   const src = fs.readFileSync(file, 'utf8');
   const raw = JSON.parse(readText(file));
   const before = JSON.stringify(raw);
-  raw.overview = { ...(raw.overview || {}) };
-  edit(raw.overview, cfg);
-  if (!Object.keys(raw.overview).length) delete raw.overview;
+  edit(raw, cfg);
   if (JSON.stringify(raw) === before) return { text: `SAME ${file}` };
   fs.writeFileSync(file, (JSON.stringify(raw, null, 2) + '\n').replace(/\n/g, src.includes('\r\n') ? '\r\n' : '\n'));
   return { text: [`OK ${file}`, ...(cfg.mode === 'shared' ? ['COMMIT this file before the next build — an uncommitted change stops the shared dashboard from publishing'] : [])].join('\n') };
 }
+const editOverview = (root, config, edit) => editConfig(root, config, (raw, cfg) => {
+  raw.overview = { ...(raw.overview || {}) };
+  edit(raw.overview, cfg);
+  if (!Object.keys(raw.overview).length) delete raw.overview;
+});
 export function pin({ root, config, url, off }) {
   if (!/^https:\/\/\S+$/.test(String(url || ''))) fail('--url must be an https:// address');
   return editOverview(root, config, (ov, cfg) => {
@@ -1488,6 +1549,26 @@ export function projectInfo({ root, config, name, desc, alias }) {
     for (const [k, v] of [['alias', alias], ['desc', desc]]) if (v != null) { const x = String(v).replace(/[\r\n]+/g, ' ').trim(); if (x) p[k] = x; else delete p[k]; }
     if (Object.keys(p).length) all[key] = p; else delete all[key];
     if (Object.keys(all).length) ov.projects = all; else delete ov.projects;
+  });
+}
+
+// 스킬 출처 바로잡기 — 설정의 skills.origins만 고친다. auto면 바로잡은 것을 지운다.
+export function skillOrigin({ root, config, name, origin }) {
+  const cfg = loadConfig(root, config);
+  if (!cfg.skills) fail('config "skills" is off');
+  if (!name) return { text: JSON.stringify({ origins: cfg.skills.origins, skills: gatherSkills(root, cfg).map(({ call, origin: o, where, repo, from, who }) => ({ call, origin: o, where, repo, from, who })) }, null, 2) };
+  if (![...ORIGINS, 'auto'].includes(origin)) fail(`--origin must be one of: ${[...ORIGINS, 'auto'].join(', ')}`);
+  const key = String(name).trim().replace(/^\//, '');
+  return editConfig(root, config, raw => {
+    const sk = { ...(raw.skills || {}) }, all = { ...(sk.origins || {}) };
+    for (const k of Object.keys(all)) if (lower(k) === lower(key)) delete all[k];
+    if (origin !== 'auto') {
+      const known = [...gatherSkills(root, cfg), ...(cfg.mode === 'shared' ? readPcs(sharePaths(root, cfg).pcsDir).flatMap(p => asArr(p.skills)) : [])];
+      if (!known.some(s => s && [lower(s.name), lower(s.call).slice(1)].includes(lower(key)))) fail(`no skill has this name: ${key}`);
+      all[key] = origin;
+    }
+    if (Object.keys(all).length) sk.origins = all; else delete sk.origins;
+    if (Object.keys(sk).length) raw.skills = sk; else delete raw.skills;
   });
 }
 
@@ -1671,6 +1752,9 @@ function normTeams(T0) {
   return T0.map(tm => ({ name: asStr(tm.name), key: asStr(tm.key || tm.name).toLowerCase(), global: !!tm.global,
     agents: asArr(tm.agents).map(a => ({ name: asStr(a.name), description: asStr(a.description), model: asStr(a.model), effort: asStr(a.effort) })) }));
 }
+// 바로잡은 출처는 다른 PC가 올린 목록에도 적용한다
+const normSkills = (L, origins) => (Array.isArray(L) ? L.filter(s => s && typeof s === 'object' && asStr(s.call)).map(s => ({ name: asStr(s.name), call: asStr(s.call), description: asStr(s.description), hint: asStr(s.hint),
+  origin: (Object.entries(origins).find(([k]) => [lower(s.call).slice(1), lower(s.name)].includes(lower(k))) || [])[1] || (ORIGINS.includes(s.origin) ? s.origin : 'own'), where: asStr(s.where), repo: asStr(s.repo), from: asStr(s.from), who: asStr(s.who), updated: asStr(s.updated) })) : null);
 const secretFail = (list, prefix = '') => fail(`refusing to share: secret-like values found — ${list.slice(0, 10).map(x => `${prefix}${x.where} (${x.pattern})`).join(', ')}${list.length > 10 ? ', …' : ''}. Remove them, or add a pattern to "share.redact".`, 4);
 const redactOrFail = (v, patterns) => { try { return redact(v, patterns); } catch (e) { return fail(e.message); } };
 
@@ -1689,14 +1773,14 @@ function sharedTabs(root, cfg, override = null) {
   const ids = { n: 0 };
   const tabs = readPcs(pcsDir).filter(p => !p.bad).map(p => {
     const e = override && override.pc === p.pc ? override : p;
-    if (!e.target) return { name: e.pc, records: [], todos: [], artifacts: [], outputs: [], inventory: [], warnings: [], never: true, pc: null, teams: null };
-    return { ...normTarget(e.target, e.pc, ids), link: typeof e.link === 'boolean' ? e.link : null, generatedAt: asStr(e.generatedAt), pc: normLive(e.live), teams: normTeams(e.teams) };
+    if (!e.target) return { name: e.pc, records: [], todos: [], artifacts: [], outputs: [], inventory: [], warnings: [], never: true, pc: null, teams: null, skills: null };
+    return { ...normTarget(e.target, e.pc, ids), link: typeof e.link === 'boolean' ? e.link : null, generatedAt: asStr(e.generatedAt), pc: normLive(e.live), teams: normTeams(e.teams), skills: cfg.skills ? normSkills(e.skills, cfg.skills.origins) : null };
   }).sort((a, b) => Number(!!a.never) - Number(!!b.never)); // 아직 올린 적 없는 PC는 뒤로 — 페이지를 열면 데이터가 있는 탭부터 보인다
   const c = commonTab(root, cfg, ids);
   if (c) {
     if (c.secrets.length) secretFail(c.secrets, cfg.share.common + ':');
     if (cfg.inventory) applyAssessment([c.tab], cfg, null);
-    tabs.push({ ...c.tab, pc: null, teams: null });
+    tabs.push({ ...c.tab, pc: null, teams: null, skills: null });
   }
   return tabs;
 }
@@ -1714,10 +1798,13 @@ function snapshotMine(root, cfg, mine, { noProbe, live, home } = {}) {
   const c = cfg.share.common && isDir(path.join(root, cfg.share.common)) ? [scanTarget(root, cfg, cfg.share.common, { n: 0 })] : [];
   const pc = assess(root, cfg, [t, ...c], { noProbe, live });
   const teams = gatherAgents(root, cfg, home);
-  const s = sanitize({ target: t, live: pc, teams }, Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE);
+  const s = sanitize({ target: t, live: pc, teams, skills: gatherSkills(root, cfg, home) }, Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE);
   s.target.name = mine.pc;
   for (const it of s.target.inventory) it.target = mine.pc;
-  return redactOrFail(s, cfg.share.redact);
+  const r = redactOrFail(s, cfg.share.redact);
+  // 남이 쓴 스킬 설명 한 줄이 공유 전체를 막지 않게, 비밀 값 꼴이 든 설명·인수는 비우고 올린다(올라가지 않는 것은 같다)
+  for (const k of r.skills || []) for (const f of ['description', 'hint']) if (scanSecrets(k[f]).length) k[f] = '';
+  return r;
 }
 
 function minePc(root, cfg, host) {
@@ -1802,6 +1889,7 @@ export function shareCheck({ root, config, noProbe, live, home, host = os.hostna
     env: s ? n(s.env) : null, run: s ? n(s.run) : null, startup: s ? n(s.startup) : null, mcp: s ? n(s.mcp) : null,
     plugins: s ? n(s.plugins) : null, worktrees: s ? n(s.worktrees) : null,
     agents: snap.teams ? snap.teams.reduce((k, tm) => k + tm.agents.length, 0) : null,
+    skills: n(snap.skills),
   };
   const c = commonTab(root, cfg, { n: 0 });
   const secrets = [...scanSecrets(snap), ...(c ? c.secrets.map(x => ({ ...x, where: cfg.share.common + ':' + x.where })) : [])];
@@ -1833,7 +1921,7 @@ export function buildShared({ root, config, out, open, noProbe, live, home, noSy
   const snap = snapshotMine(root, cfg, header, { noProbe, live, home });
   const secrets = scanSecrets(snap);
   if (secrets.length) secretFail(secrets);
-  const mineObj = { ...header, link: linkState(root, home), generatedAt: stamp(), target: snap.target, live: snap.live, teams: snap.teams };
+  const mineObj = { ...header, link: linkState(root, home), generatedAt: stamp(), target: snap.target, live: snap.live, teams: snap.teams, skills: snap.skills };
   const tabs = sharedTabs(root, cfg, mineObj);
   writePc(pcsDir, mineObj);
   writeSharedIndex(root, cfg, tabs);
@@ -1853,7 +1941,7 @@ export function buildShared({ root, config, out, open, noProbe, live, home, noSy
   const inv = cfg.inventory ? ` inventory=${items.length} alerts=${items.filter(i => i.level === 'alert').length} unrecorded=${snap.live && snap.live.counts ? snap.live.counts.unrecorded || 0 : 0}` : '';
   const ag = snap.teams ? ` agents=${snap.teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${snap.teams.filter(tm => tm.agents.length).length}` : '';
   const code = ['pushed', 'nochange', 'skipped:no-sync'].includes(sync) ? 0 : 3;
-  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag} sync=${sync}`, ...lines, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n');
+  const text = [`OK ${indexAbs} pcs=${tabs.filter(t => 'generatedAt' in t || t.never).length} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}${snap.skills ? ` skills=${snap.skills.length}` : ''} sync=${sync}`, ...lines, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n');
   return { text, file: indexAbs, overview: ov.file, code, sync };
 }
 
@@ -1863,18 +1951,19 @@ export function build({ root, config, out, json, open, noProbe, live, home, loca
   const targets = collect(root, cfg);
   const pc = assess(root, cfg, targets, { noProbe, live });
   const teams = gatherAgents(root, cfg, home);
-  if (json) return { text: JSON.stringify({ title: cfg.title, lang: cfg.lang, targets, pc, teams }, null, 2) };
+  const skills = gatherSkills(root, cfg, home);
+  if (json) return { text: JSON.stringify({ title: cfg.title, lang: cfg.lang, targets, pc, teams, skills }, null, 2) };
   const file = resolveOut(root, cfg, out);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // 공유 모드의 --local은 가리지 않은 본문 페이지다 — 종합 화면은 가린 자료로만 만들므로 건드리지 않는다.
-  const ov = cfg.mode === 'shared' ? { file: null, lines: [] } : writeOverview({ root, cfg, out, tabs: targets, pc, teams, detail: file });
-  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc, teams, { overview: ov.file ? pathToFileURL(ov.file).href : '' }));
+  const ov = cfg.mode === 'shared' ? { file: null, lines: [] } : writeOverview({ root, cfg, out, tabs: targets, pc, teams, skills, detail: file });
+  fs.writeFileSync(file, buildHtml(targets, cfg, stamp(), pc, teams, { skills, overview: ov.file ? pathToFileURL(ov.file).href : '' }));
   const sum = k => targets.reduce((n, t) => n + counts(t)[k], 0);
   if (open) openFile(ov.file || file);
   const tips = cfg.tipType ? targets.reduce((n, t) => n + t.records.filter(r => r.type === cfg.tipType).length, 0) : 0;
   const inv = pc ? ` inventory=${sum('inventory')} alerts=${pc.counts.alert} unrecorded=${pc.counts.unrecorded}` : '';
   const ag = teams ? ` agents=${teams.reduce((n, tm) => n + tm.agents.length, 0)} teams=${teams.filter(tm => tm.agents.length).length}` : '';
-  return { text: [`OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}`, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n'), file, overview: ov.file };
+  return { text: [`OK ${file} records=${sum('records')} todos=${sum('todos')} artifacts=${sum('artifacts')} outputs=${sum('outputs')} tips=${tips} warnings=${sum('warnings')}${inv}${ag}${skills ? ` skills=${skills.length}` : ''}`, ...ov.lines, missingLine(cfg)].filter(Boolean).join('\n'), file, overview: ov.file };
 }
 
 // 수준이 매겨진 줄과 미기록 후보 — 스킬의 「인벤토리」 절차가 쓴다.
@@ -1970,6 +2059,83 @@ export function check({ root, config }) {
   const missing = cfg.targets.filter(t => !isDir(path.join(root, t)));
   const targets = collect(root, cfg);
   return { text: JSON.stringify({ ok: true, lang: cfg.lang, missingTargets: missing, missingRepos: resolveRepos(configuredRepos(cfg)).missing, targets: targets.map(t => ({ ...counts(t), tips: cfg.tipType ? t.records.filter(r => r.type === cfg.tipType).length : 0, warningList: t.warnings })) }, null, 2) };
+}
+
+// 스킬 검사 — 어디서 읽고 무엇을 빼는지, 출처·부르는 쪽 판정, 화면. testHome에 가짜 홈을 만든다.
+function skillChecks({ ok, throws, tmp }) {
+  const H = testHome, R = path.join(tmp, 'sk-kb'), P = path.join(tmp, 'sk-app');
+  const put = (base, rel, text) => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof text === 'string' ? text : JSON.stringify(text)); };
+  const sk = (name, extra = '') => `---\nname: ${name}\ndescription: does ${name}\n${extra}---\nBODY-SECRET-PROMPT\n`;
+  const pm = parseSkillMeta('---\r\nname: "a"\r\ndescription: >-\r\n  first: x\r\n\r\n  second # y\r\nargument-hint: "[a | b]"\r\ndisable-model-invocation: true  # note\r\n---\r\nname: body\r\n');
+  ok(pm.name === 'a' && pm.description === 'first: x second # y' && pm['argument-hint'] === '[a | b]' && pm['disable-model-invocation'] === 'true' && parseSkillMeta('# none').name === '', 'skill meta: folded text, quotes, comments, no frontmatter ' + JSON.stringify(pm));
+
+  put(H, '.claude/skills/wrap/SKILL.md', sk('wrap'));
+  put(H, '.claude/skills/mine/SKILL.md', sk('mine', 'disable-model-invocation: true\nargument-hint: "[x]"\n'));
+  put(H, '.claude/skills/leaky/SKILL.md', '---\ndescription: use token: abcdefghij\n---\n');
+  put(H, '.claude/skills/hidden/SKILL.md', sk('hidden'));
+  put(H, '.claude/skills/bg/SKILL.md', sk('bg', 'user-invocable: false\n'));
+  put(H, '.claude/skills/got/SKILL.md', sk('got'));
+  put(H, '.claude/skills/.trash/old/SKILL.md', sk('trashed'));
+  put(H, '.claude/commands/mine.md', 'same name as a skill');
+  put(H, '.claude/commands/team/ship.md', '---\ndescription: old form\n---\n');
+  put(H, '.agents/.skill-lock.json', { skills: { got: { source: 'someone/skills' } } });
+  put(H, '.claude/skills/synced/acc/manifest.json', { skills: [{ name: 'pdf', source: 'anthropic' }, { name: 'docs', source: 'anthropic-example' }, { name: 'veg', source: 'plugin', isOwn: true, description: 'mine on the web' }, { name: 'shared-one', source: 'plugin', isOwn: false }] });
+  put(H, '.claude/skills/synced/acc/pdf/SKILL.md', sk('pdf'));
+  const cache = v => path.join(H, '.claude', 'plugins', 'cache', v);
+  put(cache('m/tool/2'), 'skills/hud/SKILL.md', sk('hud')); put(cache('m/tool/1'), 'skills/oldhud/SKILL.md', sk('oldhud'));
+  put(cache('dandi/dandi-x/1'), 'skills/x/SKILL.md', sk('x')); put(cache('m/off/1'), 'skills/nope/SKILL.md', sk('nope'));
+  put(H, '.claude/plugins/installed_plugins.json', { version: 2, plugins: { 'tool@m': [{ installPath: cache('m/tool/2') }], 'dandi-x@dandi': [{ installPath: cache('dandi/dandi-x/1') }], 'off@m': [{ installPath: cache('m/off/1') }] } });
+  put(H, '.claude/settings.json', { enabledPlugins: { 'tool@m': true, 'dandi-x@dandi': true, 'off@m': false }, skillOverrides: { hidden: 'off' } });
+  put(R, '.claude/kb-init.json', {}); put(R, '.claude/skills/log/SKILL.md', sk('log')); put(R, '.claude/skills/own-kb/SKILL.md', sk('own-kb'));
+  put(P, '.claude/skills/log/SKILL.md', sk('log'));
+  // 교차 리뷰에서 나온 경우들 — 따로 만든 홈에서 본다
+  const H2 = path.join(tmp, 'sk-home2'), R2 = path.join(tmp, 'sk-app2'), c2 = v => path.join(H2, '.claude', 'plugins', 'cache', v);
+  put(H2, '.claude/outside/SKILL.md', sk('outside')); put(H2, '.claude/skills/loc/SKILL.md', sk('loc'));
+  put(H2, '.claude/skills/synced/a/manifest.json', { skills: [{ name: '', source: 'plugin' }, { name: '../../../outside', source: 'plugin' }, { name: 'both', source: 'plugin' }] });
+  put(H2, '.claude/skills/synced/a/both/SKILL.md', sk('both', 'user-invocable: false\ndisable-model-invocation: true\n'));
+  put(H2, '.agents/.skill-lock.json', { skills: { deploy: { source: 'x/y' }, loc: { source: 'C:\\Users\\someone\\s' } } });
+  put(R2, '.claude/skills/deploy/SKILL.md', sk('deploy'));
+  put(c2('a'), 'skills/check/SKILL.md', sk('check')); put(c2('b'), 'commands/check.md', 'x'); put(c2('c'), 'skills/z/SKILL.md', sk('z'));
+  put(H2, '.claude/plugins/installed_plugins.json', { plugins: { 'tool-tune@dandi': [{ installPath: c2('a') }], 'tool@mkt': [{ installPath: c2('b') }], 'foo@mkt': [{ installPath: c2('c') }] } });
+  put(H2, '.claude/settings.json', { enabledPlugins: { 'tool-tune@dandi': true, 'tool@mkt': true } });
+  put(R2, '.claude/settings.json', { enabledPlugins: { 'foo@mkt': true } }); put(R2, '.claude/settings.local.json', { enabledPlugins: { 'foo@mkt': false } });
+  const g2 = readSkills({ home: H2, repos: [{ name: 'app', path: R2 }] }), f2 = c => g2.find(s => s.call === c);
+  ok(g2.map(s => s.call).sort().join() === '/both,/deploy,/loc,/tool-tune:check,/tool:check', 'skills: odd account names skipped, a longer plugin name hides nothing, local settings turn a plugin off: ' + g2.map(s => s.call).join());
+  ok(f2('/both').who === 'off' && f2('/loc').origin === 'installed' && f2('/loc').from === '' && f2('/deploy').origin === 'own', 'skills: nobody can call, a local source path is not shown, the install record is for this PC\'s own folder only');
+  ok(sanitize({ skills: g2 }, ['plugins']).skills.map(s => s.call).sort().join() === '/both,/deploy,/loc', 'a PC that withholds plugins shares no plugin skills');
+  ok(normSkills([{ name: 'a', call: '/p:a', origin: 'own' }, { name: 'b', call: '/b', origin: 'own' }], { A: 'installed' }).map(s => s.origin).join() === 'installed,own', 'a corrected origin applies to what other PCs published');
+
+  const base = { lang: 'ko', targets: [], types: ['note'], artifacts: { file: 'art.md' } };
+  const cf = c => put(R, '.claude/kb-dashboard.json', c);
+  cf({ ...base, skills: { repos: [P] } });
+  const get = () => gatherSkills(R, loadConfig(R));
+  const by = Object.fromEntries(get().map(s => [`${s.repo}${s.call}`, s])), names = Object.keys(by).sort().join();
+  ok(names === ['/bg', '/dandi-x:x', '/got', '/hidden', '/leaky', '/mine', '/shared-one', '/team:ship', '/tool:hud', '/veg', '/wrap', 'sk-app/log', 'sk-kb/log', 'sk-kb/own-kb'].sort().join(), 'skills: personal, command, plugin in use, account and repository — nothing Anthropic ships, no trash, no old or disabled plugin: ' + names);
+  const o = k => by[k].origin;
+  ok(['/wrap', '/dandi-x:x', 'sk-kb/log'].every(k => o(k) === 'dandi') && ['/mine', 'sk-app/log', 'sk-kb/own-kb', '/veg', '/team:ship'].every(k => o(k) === 'own') && ['/got', '/tool:hud', '/shared-one'].every(k => o(k) === 'installed') && by['/got'].from === 'someone/skills', 'skills: origin by name, install record and place');
+  ok(by['/mine'].who === 'user' && by['/bg'].who === 'claude' && by['/hidden'].who === 'off' && by['/wrap'].who === 'both' && by['/mine'].hint === '[x]', 'skills: who can call');
+  ok(!JSON.stringify(get()).includes('BODY-SECRET-PROMPT') && !JSON.stringify(get()).includes(tmp.replace(/\\/g, '\\\\')), 'skills: no body, no local path');
+
+  skillOrigin({ root: R, name: '/Mine', origin: 'installed' });
+  ok(get().find(s => s.call === '/mine').origin === 'installed' && JSON.parse(readText(path.join(R, '.claude', 'kb-dashboard.json'))).skills.repos.length === 1, 'skill origin corrected, other keys kept');
+  skillOrigin({ root: R, name: 'mine', origin: 'auto' });
+  ok(get().find(s => s.call === '/mine').origin === 'own' && !loadConfig(R).skills.origins.mine, 'skill origin back to automatic');
+  throws(() => skillOrigin({ root: R, name: 'no-such', origin: 'own' }), 'skill origin needs a known skill');
+  throws(() => skillOrigin({ root: R, name: 'mine', origin: 'x' }), 'skill origin value checked');
+
+  const out = path.join(tmp, 'sk-out', 'kb.html'), b = build({ root: R, out, noProbe: true }), h = fs.readFileSync(out, 'utf8'), ov = fs.readFileSync(b.overview, 'utf8');
+  ok(/ skills=14$/m.test(b.text) && /^OVERVIEW .* skills=14 /m.test(b.text), 'build reports the number of skills: ' + b.text);
+  const view = h.slice(h.indexOf('<div class="view" data-v="sk"'), h.indexOf('<div class="view" data-v="art"'));
+  ok(view.includes('/tool:hud') && view.includes('/mine') && view.includes(T.ko.skHint) && (view.match(/<article/g) || []).length === 14 && (view.match(/<tr data-m/g) || []).length === 14, 'skills view: every skill as a card and a row');
+  ok(!h.includes('BODY-SECRET-PROMPT') && !ov.includes('BODY-SECRET-PROMPT') && ov.includes('id="b-skills"') && ov.includes('/tool:hud'), 'skills on both pages, body on neither');
+  cf({ ...base, skills: false });
+  const off = build({ root: R, out, noProbe: true });
+  ok(!off.text.includes(' skills=1') && !fs.readFileSync(out, 'utf8').includes('data-v="sk"') && !fs.readFileSync(off.overview, 'utf8').includes('id="b-skills"'), 'skills: false turns the view off');
+  for (const bad of [true, [], { repos: 'x' }, { origins: [] }, { origins: { a: 'x' } }]) { cf({ ...base, skills: bad }); throws(() => loadConfig(R), 'bad skills config: ' + JSON.stringify(bad)); }
+  cf({ ...base, skills: { origins: null, repos: null } });
+  ok(get().length === 13, 'skills: null values mean the default');
+  const list = get.call(null, cf(base));
+  ok(sanitize({ skills: list }, []).skills.length === 13 && sanitize({ skills: list }, ['skills']).skills === null && sanitize({ skills: list }, ['agents']).skills === null, 'a PC that withholds skills or agents shares no skills');
 }
 
 // 종합 화면 검사 — 집계·필터·상태·이스케이프·설정 명령. 파일은 임시 폴더에만 쓴다.
@@ -2182,6 +2348,9 @@ function shareChecks({ ok, throws, tmp }) {
   // 로컬 페이지는 공유 모드에서도 그대로
   const lo = path.join(tmp, 'share-local.html');
   ok(build({ root: A, local: true, out: lo, noProbe: true }).text.startsWith('OK ') && !isFile(path.join(tmp, 'share-local-overview.html')) && fs.readFileSync(lo, 'utf8').includes('BODY-a-TEXT'), 'build --local keeps the full local page');
+  const pj = JSON.parse(rd(A, 'dashboard/pcs/pc-a.json'));
+  ok(pj.skills.some(s => s.call === '/mine') && pj.skills.find(s => s.call === '/leaky').description === '' && !JSON.stringify(pj.skills).includes('abcdefghij') && !JSON.stringify(pj).includes('BODY-SECRET-PROMPT')
+    && rd(A, 'dashboard/index.html').includes('data-v="sk"'), 'shared: skills published, a secret-like description is left empty instead of stopping everything');
   const sc = JSON.parse(shareCheck({ root: A, noProbe: true }).text);
   ok(sc.sections && sc.review && Array.isArray(sc.secrets) && sc.pc === 'pc-a', 'share-check reports sections, strings to review and secrets');
   return true;
@@ -2192,6 +2361,7 @@ export function selftest() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-dashboard-'));
   const realState = process.env.KB_DASHBOARD_HOME;
   process.env.KB_DASHBOARD_HOME = path.join(tmp, 'state-0'); // 이 PC의 repos.json·watch.json을 읽지 않는다
+  testHome = path.join(tmp, 'skill-home'); // 이 PC의 실제 스킬을 읽지 않는다
   const root = path.join(tmp, 'repo');
   let n = 0;
   const ok = (cond, name) => { if (!cond) throw new Fail('selftest FAIL: ' + name, 1); n++; };
@@ -2331,7 +2501,7 @@ export function selftest() {
     ok(pcb.unrecorded.tasks.map(u => u.task.name).join() === 'my-unrecorded', 'unrecorded: user-made tasks only');
     ok(pcb.unrecorded.hooks.map(h => h.id).join() === 'hook:user/Stop/*', 'unrecorded hooks: plugin hooks left out');
     const ib = build({ root, out: outFile, live: fakeLive });
-    ok(/ inventory=3 alerts=\d+ unrecorded=2$/m.test(ib.text), 'build reports inventory counts: ' + ib.text);
+    ok(/ inventory=3 alerts=\d+ unrecorded=2 skills=\d+$/m.test(ib.text), 'build reports inventory counts: ' + ib.text);
     const ih = fs.readFileSync(outFile, 'utf8');
     ok(ih.includes('data-v="inv"') && ih.includes('0x80070002') && ih.includes(T.ko.fVersioned) && ih.includes('my-unrecorded') && ih.includes(T.ko.invOther), 'inventory view: failed, versioned, unrecorded, other PC');
     ok(ih.includes(T.ko.fOverdue.replace('{n}', '')) || /\d+일 경과/.test(ih), 'expiry overdue shown');
@@ -2454,7 +2624,7 @@ export function selftest() {
     ok(tA && tA.agents.map(a => a.name).join() === 'x-agent,y-agent' && tG.agents.map(a => a.name).join() === 'g-agent' && !tms.some(x => x.name === 'no-such-repo'), 'agents: subfolders read, README left out, missing repo skipped, global team');
     ok(!JSON.stringify(tms).includes('BODY-SECRET-PROMPT'), 'agent body is not read into the result');
     const ab = build({ root, out: outFile, live: fakeLive, home: fh });
-    ok(/ agents=3 teams=2$/m.test(ab.text) && /^REPOS .*no-such-repo/m.test(ab.text), 'build reports agent counts and the repository it could not find: ' + ab.text);
+    ok(/ agents=3 teams=2 skills=\d+$/m.test(ab.text) && /^REPOS .*no-such-repo/m.test(ab.text), 'build reports agent counts and the repository it could not find: ' + ab.text);
     // 저장소 위치 — 같은 설정, 경로가 다른 두 PC
     const prevKb = process.env.KB_DASHBOARD_HOME;
     process.env.KB_DASHBOARD_HOME = path.join(tmp, 'state-b');
@@ -2479,10 +2649,12 @@ export function selftest() {
     ok(!ah.includes('BODY-SECRET-PROMPT') && (ah.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(ah), 'agents page: no agent body, still self-contained');
     throws(() => { w('.claude/kb-dashboard.json', JSON.stringify({ ...icfg, agents: [] })); loadConfig(root); }, 'agents must be an object');
     ok(Object.keys(IK.ko).sort().join() === Object.keys(IK.en).sort().join(), 'inventory key tables match');
+    skillChecks({ ok, throws, tmp }); // 뒤의 공유 검사가 여기서 만든 스킬을 함께 올린다
     overviewChecks({ ok, throws, tmp });
     const gitRan = shareChecks({ ok, throws, tmp });
     return `selftest OK (${n} checks${gitRan ? '' : ', share sync checks skipped: git not found'})`;
   } finally {
+    testHome = null;
     if (realState == null) delete process.env.KB_DASHBOARD_HOME; else process.env.KB_DASHBOARD_HOME = realState;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -2534,10 +2706,11 @@ function main() {
   }
   if (cmd === 'pin' || cmd === 'unpin') return pin({ root: needRoot(), config: o.config, url: o.url, off: cmd === 'unpin' }).text;
   if (cmd === 'project') return projectInfo({ root: needRoot(), config: o.config, name: o.name, desc: o.desc, alias: o.alias }).text;
+  if (cmd === 'skill') return skillOrigin({ root: needRoot(), config: o.config, name: o.name, origin: o.origin }).text;
   if (cmd === 'watch-on') return watchOn(needRoot()).text;
   if (cmd === 'watch-off') return watchOff(needRoot()).text;
   if (cmd === 'watch-status') return watchStatus().text;
-  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|set-todo|pin|unpin|project|repos|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
+  fail('usage: node kb-dashboard.mjs <build|check|inventory|add-artifact|add-inventory|set-todo|pin|unpin|project|skill|repos|mode|pc-add|share-check|watch|watch-on|watch-off|watch-status|selftest> --root <repository> [--config <file>] [--out <file>] [--open] [--json] [--no-probe] [--local] [--no-sync]');
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {

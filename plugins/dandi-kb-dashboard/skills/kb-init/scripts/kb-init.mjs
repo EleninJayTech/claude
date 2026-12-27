@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 class Fail extends Error { constructor(msg, code = 2) { super(msg); this.code = code; } }
 const fail = (msg, code = 2) => { throw new Fail(msg, code); };
 
-const TEMPLATE_VERSION = 3; // 템플릿의 절·스킬 구성이 바뀌면 올린다(.claude/kb-init.json에 남는다)
+const TEMPLATE_VERSION = 4; // 템플릿의 절·스킬 구성이 바뀌면 올린다(.claude/kb-init.json에 남는다)
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TEMPLATES = path.join(HERE, '..', 'templates');
 const TEMPLATE_FILES = ['claude-root.md', 'claude-target.md', 'claude-local-example.md', 'readme.md',

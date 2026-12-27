@@ -19,6 +19,7 @@ export const OT = {
     failed: '실행 실패', stale: '멈춤', missing: '실물 없음', disabled: '꺼져 있음', noExe: '실행 파일 없음', noScript: '스크립트 없음', versioned: '버전이 든 경로', shared2: '여러 스크립트', sameName: '같은 이름 여럿',
     arts: '아티팩트', pinned: '늘 볼 것', fresh: '이번에 볼 것', noPin: '고정한 것이 없습니다', noFresh: '새로 볼 것이 없습니다', seen: '봤음', seenA: '{x} 봤음으로 표시', unsee: '봤음 {n}개 되돌리기', added: '{x} 등록',
     team: '직원', teamPick: '팀 고르기', global: '전역', teamJobs: '이 팀 저장소의 무인 작업', teamHint: '정의해 둔 목록입니다. 지금 일하는 중인지는 알 수 없습니다.', noTeam: '직원 파일이 없습니다', inherit: '기본값', where: '있는 PC',
+    skills: '스킬', o_dandi: '단디', o_own: '직접 추가', o_installed: '설치', skHint: 'Claude가 기본으로 주는 스킬은 뺐습니다. 부르는 쪽과 받은 곳은 상세에서 볼 수 있습니다.', noSkills: '더한 스킬이 없습니다', skPick: '출처 고르기', skOff: '꺼짐',
   },
   en: {
     page: 'Overview', all: 'All', openN: '{n} open todos', groups: 'Scope', detail: 'Open details', made: 'Built {x}', madeOld: 'This page was built {n}d ago. Dates and states may have changed, so rebuild the dashboard.',
@@ -34,6 +35,7 @@ export const OT = {
     failed: 'failed', stale: 'stopped', missing: 'not found', disabled: 'disabled', noExe: 'program missing', noScript: 'script missing', versioned: 'version-pinned path', shared2: 'several scripts', sameName: 'same name twice',
     arts: 'Artifacts', pinned: 'Always', fresh: 'New', noPin: 'Nothing pinned', noFresh: 'Nothing new', seen: 'Seen', seenA: 'Mark {x} as seen', unsee: 'Bring back {n} seen', added: 'added {x}',
     team: 'Agents', teamPick: 'Choose a team', global: 'Global', teamJobs: 'Unattended jobs in this repository', teamHint: 'This is the list of defined agents. It does not show whether one is working now.', noTeam: 'No agent files', inherit: 'default', where: 'On',
+    skills: 'Skills', o_dandi: 'Dandi', o_own: 'Added by hand', o_installed: 'Installed', skHint: 'Skills that come with Claude are left out. The details page shows who can call each one and where it came from.', noSkills: 'No added skills', skPick: 'Choose an origin', skOff: 'off',
   },
 };
 
@@ -60,7 +62,7 @@ export function jobKind(it) {
 
 // 재료 → 페이지에 싣는 자료. tabs는 상세 페이지와 같은 것, pc·teams는 로컬 모드의 이 PC 것이다.
 // view: { projects: [{ name, alias, desc }], pinned: [url], newDays, staleDays } — 공유 모드면 부르는 쪽이 가려서 넘긴다.
-export function shapeOverview({ tabs, cfg, view, pc = null, teams = null, me = '', key = '', now, stamp, detail = '', judgeTodo, todoField }) {
+export function shapeOverview({ tabs, cfg, view, pc = null, teams = null, skills = null, me = '', key = '', now, stamp, detail = '', judgeTodo, todoField }) {
   const shared = cfg.mode === 'shared';
   const common = shared && cfg.share ? cfg.share.common : null;
   const DAY = 86400000;
@@ -68,8 +70,8 @@ export function shapeOverview({ tabs, cfg, view, pc = null, teams = null, me = '
   const data = {
     lang: cfg.lang, title: cfg.title, key, today: now, stamp, detail, shared, newDays: view.newDays, staleDays: view.staleDays,
     states: cfg.todo ? cfg.todo.states.filter(s => s !== cfg.todo.done) : [], active: cfg.todo ? cfg.todo.active || cfg.todo.states[1] || cfg.todo.states[0] : '',
-    on: { todo: !!cfg.todo, inv: !!cfg.inventory, art: !!(cfg.artifacts && cfg.artifacts.file), team: !!cfg.agents },
-    info: view.projects, groups: [], todos: [], jobs: [], notes: [], unrec: [], arts: [], agents: [],
+    on: { todo: !!cfg.todo, inv: !!cfg.inventory, art: !!(cfg.artifacts && cfg.artifacts.file), team: !!cfg.agents, skills: false },
+    info: view.projects, groups: [], todos: [], jobs: [], notes: [], unrec: [], arts: [], agents: [], skills: [],
   };
   const invName = s => String(s || '');
   const addPc = (g, block) => {
@@ -87,6 +89,15 @@ export function shapeOverview({ tabs, cfg, view, pc = null, teams = null, me = '
       const hit = data.agents.find(x => x.team.toLowerCase() === team.toLowerCase() && x.name === a.name);
       if (hit) { if (g != null && !hit.gs.includes(g)) hit.gs.push(g); continue; }
       data.agents.push({ team, name: a.name, role: shortRole(a.description), full: a.description, model: a.model, gs: g == null ? null : [g] });
+    }
+  };
+  // 스킬도 같은 방식으로 합친다. 저장소 스킬은 저장소가 다르면 다른 스킬이다.
+  const addSkills = (g, list) => {
+    for (const s of list || []) {
+      const id = `${s.where}|${s.repo}|${s.call}`.toLowerCase();
+      const hit = data.skills.find(x => x.id === id);
+      if (hit) { if (g != null && !hit.gs.includes(g)) hit.gs.push(g); continue; }
+      data.skills.push({ id, call: s.call, repo: s.repo, origin: s.origin, off: s.who === 'off', role: shortRole(s.description), full: s.description, gs: g == null ? null : [g] });
     }
   };
 
@@ -119,8 +130,9 @@ export function shapeOverview({ tabs, cfg, view, pc = null, teams = null, me = '
   }
   if (shared) {
     const order = [...tabs].sort((a, b) => Number(b.name === me) - Number(a.name === me) || String(b.generatedAt || '').localeCompare(String(a.generatedAt || '')));
-    for (const tg of order) addTeams(tg.name, tg.teams);
-  } else { addPc(null, pc); addTeams(null, teams); }
+    for (const tg of order) { addTeams(tg.name, tg.teams); addSkills(tg.name, tg.skills); }
+  } else { addPc(null, pc); addTeams(null, teams); addSkills(null, skills); }
+  data.on.skills = data.skills.length > 0;
   return data;
 }
 
@@ -155,6 +167,9 @@ export function aggregate(data, pick) {
   }
   teams.sort((a, b) => Number(!a.name) - Number(!b.name) || b.agents.length - a.agents.length || a.name.localeCompare(b.name));
 
+  const skills = data.skills.filter(s => !pick || s.gs == null || s.gs.includes(pick)).sort((a, b) => a.call.localeCompare(b.call));
+  const origins = ['dandi', 'own', 'installed'].map(o => [o, skills.filter(s => s.origin === o).length]).filter(x => x[1]);
+
   // 프로젝트 = 열린 할일·무인 작업·직원 중 하나라도 있는 것. 이름은 대소문자를 가리지 않고 묶는다.
   const names = new Map();
   for (const n of [...open.map(t => t.project), ...jobs.map(j => j.project), ...teams.map(t => t.name)]) if (n && !names.has(low(n))) names.set(low(n), n);
@@ -178,10 +193,10 @@ export function aggregate(data, pick) {
   const arts = data.arts.filter(mine).filter(a => !urls.has(a.url) && urls.add(a.url));
   const cnt = s => jobs.filter(j => j.status === s).length;
   return {
-    groups, care, projects, loose, jobs, weeks, teams,
+    groups, care, projects, loose, jobs, weeks, teams, skills, origins,
     pinned: arts.filter(a => a.pin >= 0).sort((a, b) => a.pin - b.pin),
     fresh: arts.filter(a => a.pin < 0 && a.date && today - num(a.date) < data.newDays).sort((a, b) => b.date.localeCompare(a.date)),
-    kpi: { projects: projects.filter(p => p.active).length, open: open.length, states: data.states.map(s => [s, open.filter(t => t.state === s).length]), agents: agents.length, teams: teams.length,
+    kpi: { projects: projects.filter(p => p.active).length, open: open.length, states: data.states.map(s => [s, open.filter(t => t.state === s).length]), agents: agents.length, teams: teams.length, skills: skills.length,
       jobs: jobs.length, bad: cnt('bad'), warn: cnt('warn'), old: cnt('old'), unk: cnt('unk'), week: weeks[7].n, last: weeks[6].n },
   };
 }
@@ -212,7 +227,7 @@ function client(aggregate) {
   const refocus = box => { const b = box.querySelector('[aria-pressed="true"]'); if (b) b.focus(); };
   const set = (id, ...kids) => { const el = $(id); if (el) el.replaceChildren(...kids.flat(9).filter(Boolean)); };
   const many = D.groups.length > 1;
-  let pick = load('group', ''), team = load('team', null), more = false, seen;
+  let pick = load('group', ''), team = load('team', null), more = false, origin = load('origin', ''), moreSk = false, seen;
   try { seen = new Set(JSON.parse(load('seen', '[]'))); } catch (e) { seen = new Set(); }
   if (!many || !D.groups.some(g => g.name === pick)) pick = '';
   let A;
@@ -233,6 +248,7 @@ function client(aggregate) {
     set('kpis', D.on.todo && tile('folder', T.kProj, k.projects, T.uN, join(k.states.filter(s => s[1]).map(s => s[0] + ' ' + s[1])) || T.noOpen),
       D.on.inv && tile('bot', T.kJobs, k.jobs, T.uN, js ? h('span', { class: 'st ' + js[0] }, js[1]) : T.none),
       D.on.team && tile('team', T.kTeam, k.agents, T.uP, f(T.teamsN, k.teams)),
+      D.on.skills && tile('skill', T.skills, k.skills, T.uN, join(A.origins.map(o => T['o_' + o[0]] + ' ' + o[1])) || T.none),
       D.on.todo && tile('check', T.kWeek, k.week, T.uC, f(T.lastWeek, k.last), bars));
   }
   function drawCare() {
@@ -295,9 +311,20 @@ function client(aggregate) {
     set('team', meta && h('p', { class: 'team-s' }, meta),
       h('ul', { class: 'staff' }, cur.agents.map(a => h('li', { title: a.full }, h('div', null, h('b', null, a.name), h('span', { class: 'sub' }, a.role)), h('span', { class: 'mdl' }, a.model || T.inherit)))));
   }
+  function drawSkills() {
+    if (!$('skills')) return;
+    const LIMIT = 12, on = A.origins.some(o => o[0] === origin) ? origin : '';
+    const list = A.skills.filter(s => !on || s.origin === on), pcs = D.groups.filter(g => !g.common && !g.never).length;
+    $('n-skills').textContent = A.skills.length;
+    set('sk-tabs', A.origins.length > 1 && [['', A.skills.length], ...A.origins].map(o => h('button', { type: 'button', class: 'tab', 'aria-pressed': String(o[0] === on), onclick: () => { origin = o[0]; moreSk = false; save('origin', origin); drawSkills(); refocus($('sk-tabs')); } }, o[0] ? T['o_' + o[0]] : T.all, h('span', null, String(o[1])))));
+    set('skills', list.length ? h('ul', { class: 'staff' }, (moreSk ? list : list.slice(0, LIMIT)).map(s => h('li', { title: s.full },
+      h('div', null, h('b', null, s.call), h('span', { class: 'sub' }, s.role), s.gs && pcs > 1 && h('span', { class: 'sub' }, T.where + ': ' + s.gs.join(', '))), h('span', { class: 'mdl' }, s.off ? T.skOff : s.repo ? label(s.repo) : T['o_' + s.origin])))) : h('p', { class: 'empty' }, T.noSkills));
+    const b = $('sk-more');
+    b.hidden = list.length <= LIMIT; b.textContent = moreSk ? T.less : f(T.more, list.length - LIMIT); b.setAttribute('aria-expanded', String(moreSk));
+  }
   function draw() {
     A = aggregate(D, pick);
-    drawGroups(); drawKpi(); drawCare(); drawProjects(); drawJobs(); drawArts(); drawTeams();
+    drawGroups(); drawKpi(); drawCare(); drawProjects(); drawJobs(); drawArts(); drawTeams(); drawSkills();
     $('headline').textContent = A.kpi.bad ? f(T.hBad, A.kpi.bad) : A.care.length ? f(T.hCare, A.care.length) : T.hOk;
   }
   const day = new Date(D.today + 'T00:00:00');
@@ -309,6 +336,7 @@ function client(aggregate) {
   setSize(['m', 'l', 'xl'].includes(root.dataset.fs) ? root.dataset.fs : 'l');
   for (const b of sizes) b.addEventListener('click', () => { setSize(b.dataset.fs); try { localStorage.setItem('kbd-fs', b.dataset.fs); } catch (e) { /* 이번 화면에만 반영된다 */ } });
   if ($('pj-more')) $('pj-more').addEventListener('click', () => { more = !more; drawProjects(); });
+  if ($('sk-more')) $('sk-more').addEventListener('click', () => { moreSk = !moreSk; drawSkills(); });
   draw();
 }
 
@@ -316,6 +344,7 @@ const ICONS = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   bot: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',
+  skill: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',
 };
@@ -378,7 +407,7 @@ h2{font-size:var(--fs-headline);line-height:1.5;font-weight:800}h3{font-size:var
 #pinned .art{height:100%;padding:var(--space-3);border:1px solid var(--line);border-radius:var(--radius-md);background:var(--raised)}#pinned .empty{grid-column:1/-1}
 #fresh li{display:flex;align-items:center;gap:var(--space-2);border-top:1px solid var(--line)}#fresh li:first-child{border-top:0}#fresh .art{flex:1;min-width:0}
 .seen{display:inline-flex;align-items:center;gap:var(--space-1);flex:none;min-height:var(--touch);padding:0 var(--space-3);border-radius:var(--radius-md);color:var(--ink2);font-size:var(--fs-body-2);font-weight:600}.seen:hover{background:var(--raised);color:var(--ink)}
-#tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}#tabs:empty{display:none}
+#tabs,#sk-tabs{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-bottom:var(--space-3)}#tabs:empty,#sk-tabs:empty{display:none}
 .tab{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--touch);padding:0 var(--space-4);border:1px solid var(--field);border-radius:var(--radius-md);font-weight:600}.tab span{font-size:var(--fs-caption);color:var(--ink2)}
 .tab:hover{border-color:var(--brand)}.tab[aria-pressed="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-fill);font-weight:800}.tab[aria-pressed="true"] span{color:inherit}
 .team-s{margin-bottom:var(--space-2);font-size:var(--fs-body-2)}
@@ -426,6 +455,7 @@ ${hasCare ? box('care', t.care, hasProj ? 'c4' : 'c12', '<div id="care"></div>',
 ${on.inv ? box('jobs', t.jobs, on.art ? 'c7' : 'c12', '<div id="jobs"></div>', 'jobs') : ''}
 ${on.art ? box('arts', t.arts, `${on.inv ? 'c5' : 'c12'} arts`, `<h3>${esc(t.pinned)}</h3><ul id="pinned"></ul><h3>${esc(t.fresh)} <span class="n" id="n-fresh"></span></h3><ul id="fresh"></ul><button type="button" class="more" id="unsee" hidden></button>`) : ''}
 ${on.team ? box('teams', t.team, 'c12', `<div id="tabs" role="group" aria-label="${esc(t.teamPick)}"></div><div id="team"></div><p class="sub hint">${esc(t.teamHint)}</p>`, 'teams') : ''}
+${on.skills ? box('skills', t.skills, 'c12', `<div id="sk-tabs" role="group" aria-label="${esc(t.skPick)}"></div><div id="skills"></div><button type="button" class="more" id="sk-more" aria-controls="skills" hidden></button><p class="sub hint">${esc(t.skHint)}</p>`, 'skills') : ''}
 </main>
 </div>
 <script type="application/json" id="data">${JSON.stringify({ data, t }).replace(/</g, '\\u003c')}</script>

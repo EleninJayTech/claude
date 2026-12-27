@@ -5,9 +5,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 export const SHARE_SCHEMA = 1;
-export const HIDE_KEYS = ['env', 'startup', 'mcp', 'plugins', 'worktrees', 'unrecorded', 'agents'];
+export const HIDE_KEYS = ['env', 'startup', 'mcp', 'plugins', 'worktrees', 'unrecorded', 'agents', 'skills'];
 export const DEFAULT_HIDE = ['env', 'startup'];
-const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'registered', 'link', 'generatedAt', 'target', 'live', 'teams'];
+const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'registered', 'link', 'generatedAt', 'target', 'live', 'teams', 'skills'];
 
 const baseOf = p => String(p || '').replace(/"/g, '').split(/[\\/]/).filter(Boolean).pop() || '';
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
@@ -84,7 +84,7 @@ export function writePc(pcsDir, obj) {
 }
 
 // ---------- 공유본 걸러내기 ----------
-export function sanitize({ target, live, teams }, hide = DEFAULT_HIDE) {
+export function sanitize({ target, live, teams, skills = null }, hide = DEFAULT_HIDE) {
   const H = new Set(hide || []);
   const t = target ? {
     name: target.name,
@@ -119,7 +119,9 @@ export function sanitize({ target, live, teams }, hide = DEFAULT_HIDE) {
       counts: clone(live.counts || {}),
     };
   }
-  return { target: t, live: L, teams: H.has('agents') || !teams ? null : clone(teams) };
+  // 직원을 빼기로 한 PC는 스킬도 뺀다 — 저장소 이름과 하는 일이 드러나는 것은 같은데, 그 결정을 할 때는 스킬 구획이 없었다.
+  return { target: t, live: L, teams: H.has('agents') || !teams ? null : clone(teams), // 플러그인을 빼기로 한 PC는 플러그인 스킬도 뺀다 — 이름에 플러그인·마켓 이름이 들어 있다.
+    skills: H.has('skills') || H.has('agents') || !skills ? null : clone(H.has('plugins') ? skills.filter(s => s.where !== 'plugin') : skills) };
 }
 
 function mapStrings(v, fn) {
