@@ -71,11 +71,13 @@ if ($Temp) {
     $files = @(Get-ChildItem -LiteralPath $tempDir -Recurse -Force -File | Where-Object { $_.LastWriteTime -lt $cut })
     $tot = ($files | Measure-Object Length -Sum).Sum
     $fail = 0
+    # 파일을 지우면 폴더 시각이 바뀌므로 묵은 폴더 목록을 먼저 잡는다
+    $dirs = @(Get-ChildItem -LiteralPath $tempDir -Recurse -Force -Directory | Where-Object { $_.LastWriteTime -lt $cut } | Sort-Object FullName -Descending)
     foreach ($f in $files) {
         if (-not $f.FullName.StartsWith($tempDir)) { continue }
         try { [IO.File]::Delete($f.FullName) } catch { $fail++ }
     }
-    Get-ChildItem -LiteralPath $tempDir -Recurse -Force -Directory | Sort-Object FullName -Descending | ForEach-Object {
+    $dirs | ForEach-Object {
         if ($_.FullName.StartsWith($tempDir) -and -not (Get-ChildItem -LiteralPath $_.FullName -Force)) { try { [IO.Directory]::Delete($_.FullName) } catch {} }
     }
     '대상 {0} / {1}개, 잠겨서 못 지운 파일 {2}개' -f (GB $tot), $files.Count, $fail

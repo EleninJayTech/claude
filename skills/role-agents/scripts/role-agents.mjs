@@ -26,7 +26,6 @@ const MODELS = ['haiku', 'sonnet', 'opus'];            // 이 생성기가 쓰�
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 const COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
 const GROUPS = ['MGT', 'PLN', 'DSN', 'DEV', 'QA', 'OPS', 'GRW', 'SUP', 'RSC', 'PSY'];
-const SAVER = ['절약', 'saver'];
 
 const FIELD_KEYS = {
   ko: { '목적': 'purpose', '주요 업무': 'work', '입력': 'inputs', '산출물': 'outputs', '협업 팀': 'collab', '담당 아님': 'not', '참고': 'notes' },
@@ -152,8 +151,8 @@ export function parseRoles() {
     ({ name, ids: ids.split(',').map(s => s.trim()), display: { ko, en } }));
   const overlaps = tableRows(text, '## 02 로스터 겹침').map(([agent, ids, note]) =>
     ({ agent, ids: ids.split(',').map(s => s.trim()), note }));
-  const inner = new Map(tableRows(text, '## 팀 내부 역할').map(([name, id, key, ko, en, model, effort, tools, saver]) =>
-    [name, { name, id, key, display: { ko, en }, model, effort, tools: tools.split(',').map(x => x.trim()).filter(Boolean), keep: saver === '유지' }]));
+  const inner = new Map(tableRows(text, '## 팀 내부 역할').map(([name, id, key, ko, en, model, effort, tools]) =>
+    [name, { name, id, key, display: { ko, en }, model, effort, tools: tools.split(',').map(x => x.trim()).filter(Boolean) }]));
   const innerMerges = tableRows(text, '## 팀 내부 합본').map(([name, id, keys, ko, en]) =>
     ({ name, id, keys: keys.split(',').map(x => x.trim()), display: { ko, en } }));
   return { roles, merges, overlaps, inner, innerMerges };
@@ -303,9 +302,8 @@ export function build(A, unit, teams, R) {
   const members = unit.ids.map(id => teams.get(id));
   const roles = unit.ids.map(id => R.roles.get(id) ?? fail(`roles.md has no row for ${id}`));
   const merged = members.length > 1;
-  let model = maxOf(MODELS, roles.map(r => r.model));
+  const model = maxOf(MODELS, roles.map(r => r.model));
   const effort = maxOf(EFFORTS, roles.map(r => r.effort));
-  if (SAVER.includes(A.profile) && model === 'opus') model = 'sonnet';
   const code = roles.some(r => r.code);
   const color = roles[0].color;
   const skills = [...new Set(roles.flatMap(r => r.preload))].filter(s => A.preload.includes(s));
@@ -352,9 +350,8 @@ function buildInner(A, unit, teams, R) {
   const T = parseInner(A.lang).get(id) ?? fail(`teams.${A.lang}.md §7 has no ${id}`);
   const specs = unit.keys.map(k => [...R.inner.values()].find(r => r.id === id && r.key === k) ?? fail(`roles.md has no internal role ${id}/${k}`));
   const defs = unit.keys.map(k => T.roles.get(k) ?? fail(`teams.${A.lang}.md §7 ${id}: no role "${k}"`));
-  let model = maxOf(MODELS, specs.map(x => x.model));
+  const model = maxOf(MODELS, specs.map(x => x.model));
   const effort = maxOf(EFFORTS, specs.map(x => x.effort));
-  if (SAVER.includes(A.profile) && model === 'opus' && !specs.some(x => x.keep)) model = 'sonnet';
   const tools = [...new Set(specs.flatMap(x => x.tools))];
   const color = (R.roles.get(id) ?? fail(`roles.md has no row for ${id}`)).color;
 
@@ -543,7 +540,6 @@ export async function selftest() {
     for (const [id, t] of ik) {
       for (const k of t.roles.keys()) ok([...R.inner.values()].some(r => r.id === id && r.key === k), `roles.md row for §7 role: ${id}/${k}`);
       ok(exists(path.join(TEMPLATES, 'ko', `team-${id.toLowerCase()}.md`)) && exists(path.join(TEMPLATES, 'en', `team-${id.toLowerCase()}.md`)), `team template exists: ${id}`);
-      ok(R.inner.get(`${id.toLowerCase()}-verifier`)?.keep === true, `verifier kept on saver: ${id}`);
     }
     ok(R.innerMerges.every(m => m.keys.every(k => R.inner.has(`${m.id.toLowerCase()}-${k}`)) && !m.keys.includes('verifier')), 'internal merges are real and never include verifier');
 
@@ -577,7 +573,7 @@ export async function selftest() {
     ok(!/PLN-OPS 담당/.test(g.body) && !/PLN-STR 담당/.test(g.body), 'merge drops internal not-responsible items');
     ok(g.body.includes('**PLN-STR**') && g.body.includes('**PLN-OPS**'), 'merge lists member work');
     ok(plan(A({ size: 'small', merge: false, ids: ['PLN-STR', 'PLN-OPS'] })).agents.length === 2, 'merge:false keeps separate');
-    ok(plan(A({ profile: '절약', ids: ['PLN-STR'] })).agents[0].model === 'sonnet', 'saver profile lowers opus');
+    ok(plan(A({ profile: '절약', ids: ['PLN-STR'] })).agents[0].model === 'opus', 'saver profile keeps the judgement model');
     ok(plan(A({ profile: '절약', ids: ['PLN-STR'] })).agents[0].effort === 'high', 'saver profile keeps effort');
 
     // ⓚ RSC-DEC — 역할별 펼침, 소규모 합본, 검증은 합치지 않음, 도구, 절약 예외
@@ -590,7 +586,7 @@ export async function selftest() {
     ok(plan(A({ ids: ['RSC-DEC', 'PSY-INS'] })).agents.filter(a => a.name.endsWith('-verifier')).length === 2, 'two teams keep one verifier each');
     for (const id of ['RSC-DEC', 'PSY-INS']) {
       const sv = plan(A({ ids: [id], profile: '절약' })).agents, p = id.toLowerCase();
-      ok(sv.find(a => a.name === `${p}-verifier`).model === 'opus' && sv.find(a => a.name === `${p}-lead`).model === 'sonnet', `saver keeps verifier, lowers lead: ${id}`);
+      ok(sv.find(a => a.name === `${p}-verifier`).model === 'opus' && sv.find(a => a.name === `${p}-lead`).model === 'opus' && sv.length === 4, `saver keeps every role's model: ${id}`);
     }
     for (const lang of ['ko', 'en']) {
       const T = lang === 'ko' ? ko : en;

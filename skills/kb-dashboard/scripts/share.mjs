@@ -7,7 +7,13 @@ import { spawnSync } from 'node:child_process';
 export const SHARE_SCHEMA = 1;
 export const HIDE_KEYS = ['env', 'startup', 'mcp', 'plugins', 'worktrees', 'unrecorded', 'agents', 'skills'];
 export const DEFAULT_HIDE = ['env', 'startup'];
-const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'registered', 'link', 'generatedAt', 'target', 'live', 'teams', 'skills'];
+// 동의를 받아야 올리는 구획 — PC가 등록된 뒤에 생겨서 `hide`에 없다는 것이 동의가 아니다. PC 파일의 `show`에 있어야 싣는다.
+export const OPT_IN = ['skills'];
+export function hiddenOf(pc) {
+  const hide = Array.isArray(pc && pc.hide) ? pc.hide : DEFAULT_HIDE, show = Array.isArray(pc && pc.show) ? pc.show : [];
+  return [...new Set([...hide, ...OPT_IN.filter(k => !show.includes(k))])];
+}
+const PC_KEYS = ['schema', 'pc', 'host', 'dir', 'kind', 'hide', 'show', 'registered', 'link', 'generatedAt', 'target', 'live', 'teams', 'skills'];
 
 const baseOf = p => String(p || '').replace(/"/g, '').split(/[\\/]/).filter(Boolean).pop() || '';
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));

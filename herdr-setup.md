@@ -1,6 +1,6 @@
 # herdr 설치 — Claude Code가 읽고 진행하는 문서
 
-> 기준일 **2026-12-09** · herdr TUI **v0.9.5**(안정판) · Windows 11 + Windows Terminal + PowerShell 7 · PC 1대에서 설치·연동·복구·제거를 실측했다(Claude Code 2.1.337). H8(한국어 화면 구성)은 2026-12-11 공식 설정 문서(0.9.5)와 대조만 했다(실기 미확인).
+> 기준일 **2026-12-09** · herdr TUI **v0.9.5**(안정판) · Windows 11 + Windows Terminal + PowerShell 7 · PC 1대에서 설치·연동·복구·제거를 실측했다(Claude Code 2.1.337). 2026-12-28 되돌리기 정정(삭제 범위를 좁힌 뒤 재실측하지 않았다). H8(한국어 화면 구성)은 2026-12-11 공식 설정 문서(0.9.5)와 대조만 했다(실기 미확인).
 > **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다. 권장 구성이 아니라 선택지다** — 단디는 세션 유지에 agent view를 먼저 권하고(01 §D), 멀티플렉서의 기본은 psmux(`terminal-setup.md`)다. herdr는 여러 Claude 세션 중 누가 응답을 기다리는지 한눈에 봐야 할 때 psmux 자리에 대신 쓴다. 소개는 사람용 페이지 `pages/terminal.html#alt-herdr`(한국어 `pages/terminal.ko.html#alt-herdr`), 사용법 해설은 [herdr Windows 가이드](https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g)(사람용 보조 문서 — 열리지 않으면 이 문서와 공식 문서를 따른다). 한국어 입력기 사용자를 위한 화면·키 추천 구성과 알려진 문제는 사람용 안내서 [herdr 한국어 환경 안내](https://github.com/EleninJayTech/claude/blob/main/herdr-korean.md)(raw `https://raw.githubusercontent.com/EleninJayTech/claude/main/herdr-korean.md`)가 설명하고, 적용은 H8이 한다.
 > 호출: `https://raw.githubusercontent.com/EleninJayTech/claude/main/herdr-setup.md` 를 읽고 "이 PC에 herdr를 설치해 줘"라고 요청한다. 본문은 **프로젝트 밖 임시 폴더에 바이트 그대로** 받는다(`curl`/`Invoke-WebRequest` — WebFetch는 요약 도구라 쓰지 않는다).
 > 대상은 herdr TUI(`herdr` 명령)다. Herdr Desktop App(`herdr-core`·`hc` 명령)은 별개 프로그램이고 이 문서가 다루지 않는다.
@@ -33,7 +33,7 @@ Test-Path $HOME\.herdr, $env:LOCALAPPDATA\Programs\Herdr, $env:APPDATA\herdr, $e
 **단디 적용 여부**(프로젝트 폴더에서):
 
 ```powershell
-Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-applied' -ErrorAction SilentlyContinue
+Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^<!-- dropin-applied' -ErrorAction SilentlyContinue
 ```
 
 줄이 하나라도 나오면 **단디 적용 PC**다. §5의 경계 규칙을 따른다.
@@ -111,7 +111,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\herdr-install\ins
 ```
 
   - 공식 한 줄 `powershell -ExecutionPolicy Bypass -c "irm https://herdr.dev/install.ps1 | iex"`와 같은 스크립트다. 파일로 실행하는 쪽은 실행 전에 읽을 수 있다.
-- 완료 조건(PATH를 다시 읽은 셸에서): 출력 끝 `Herdr <버전> installed successfully.` · `herdr --version` → `herdr 0.9.5` · `herdr channel show` → `stable` · `(Get-FileHash (Get-Command herdr).Source).Hash`가 ①에서 푼 `herdr.exe`의 해시와 같다 · `Get-ScheduledTask | Where-Object TaskName -match herdr`·`Get-Service *herdr*` 없음.
+- 완료 조건(PATH를 다시 읽은 셸에서): 출력 끝 `Herdr <버전> installed successfully.` · `herdr --version`이 ①의 `$m.version`과 같다(작성 때 0.9.5) · `herdr channel show` → `stable` · `(Get-FileHash (Get-Command herdr).Source).Hash`가 ①에서 푼 `herdr.exe`의 해시와 같다 · `Get-ScheduledTask | Where-Object TaskName -match herdr`·`Get-Service *herdr*` 없음.
 - 되돌리기: §7 「본체」.
 
 ### H3. 동작 테스트 — 건너뛰지 않는다
@@ -132,7 +132,7 @@ herdr pane list --workspace w1
 ### H4. 설정 (`%APPDATA%\herdr\config.toml`)
 
 - 조건: 사용자가 고른 경우. 없어도 herdr는 동작한다.
-- 명령: 파일이 있으면 `Copy-Item config.toml config.toml.bak-herdr` 뒤 키만 합치고, 없으면 기본값 전체로 만든 뒤 아래 줄만 고친다.
+- 명령: 파일이 있으면 `if (-not (Test-Path "$env:APPDATA\herdr\config.toml.bak-herdr")) { Copy-Item "$env:APPDATA\herdr\config.toml" "$env:APPDATA\herdr\config.toml.bak-herdr" }`로 백업한 뒤 키만 합치고, 없으면 기본값 전체로 만든 뒤 아래 줄만 고친다.
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:APPDATA\herdr" | Out-Null
@@ -174,12 +174,12 @@ herdr integration status
 
 - 완료 조건: `claude: current (v<번호>)` · H7 대조에서 `hooks.SessionStart`에 항목 하나(`herdr-agent-state.ps1` 실행, matcher `^(startup|resume|clear|compact|fork)$`)만 늘고 다른 키는 그대로다. **herdr는 자체 백업을 만들지 않는다**(실측) — H1 백업이 유일한 백업이다.
 - 알릴 것: 복구는 **연동 설치 뒤 시작한 Claude 세션만** 된다(그 전에 띄운 칸은 빈 셸로 복원 — 실측). 계정별로 `CLAUDE_CONFIG_DIR`을 나눠 쓰면 폴더마다 따로 설치해야 하고, 다른 계정으로 복구될 수 있다(미확인 §8). herdr를 업데이트한 뒤에는 `herdr integration status`로 훅 버전을 확인한다.
-- 되돌리기: `herdr integration uninstall claude` — 실측에서 훅 파일이 지워지고 `settings.json`이 설치 전과 바이트까지 같았다. 다르면 H1 백업으로 되돌린다.
+- 되돌리기: `herdr integration uninstall claude` — 실측에서 훅 파일이 지워지고 `settings.json`이 설치 전과 바이트까지 같았다. 항목이 남아 있으면 `hooks.SessionStart`에서 `herdr-agent-state.ps1`을 부르는 항목만 지운다(H1 백업으로 파일 전체를 덮지 않는다 — 설치 뒤의 권한·훅이 사라진다).
 
 ### H6. (선택) herdr 스킬 — Claude가 herdr를 조작하게
 
 - 조건: 사용자가 Claude에게 옆 칸 띄우기·다른 에이전트 기다리기를 시키고 싶다.
-- 명령: `herdr --skill`의 출력(`---` frontmatter로 시작하는 `name: herdr` SKILL.md)을 `~/.claude/skills/herdr/SKILL.md`로 UTF-8 저장한다.
+- 명령: `herdr --skill`의 출력(`---` frontmatter로 시작하는 `name: herdr` SKILL.md)을 `~/.claude/skills/herdr/SKILL.md`로 UTF-8 저장한다. 그 파일이 이미 있으면 차이를 보이고 덮을지 묻는다(덮으면 `SKILL.md.bak-herdr`로 남긴다).
 
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\.claude\skills\herdr" | Out-Null
@@ -187,7 +187,7 @@ herdr --skill | Out-File -Encoding utf8 "$HOME\.claude\skills\herdr\SKILL.md"
 ```
 
 - 완료 조건: 파일 첫 줄 `---`, `name: herdr` 줄 존재. 스킬은 `HERDR_ENV=1`(herdr pane 안)일 때만 herdr 명령을 쓰게 한다. 저장한 스킬을 Claude가 실제로 부르는지는 **미확인**(§8).
-- 되돌리기: `~/.claude/skills/herdr` 폴더 삭제.
+- 되돌리기: 이 단계가 만든 폴더면 삭제, 원래 있던 스킬이면 `SKILL.md.bak-herdr`로 되돌린다.
 
 ### H7. 단디 구성이 그대로인지 확인 (단디 PC)
 
@@ -336,18 +336,22 @@ herdr server stop
 [IO.Directory]::Delete("$env:LOCALAPPDATA\Programs\Herdr\bin", $false)
 [IO.Directory]::Delete("$HOME\.herdr\packages\standalone\current", $false)
 # 4) 폴더 (Programs\Herdr 안에 다른 파일이 없는지 먼저 본다)
-Remove-Item "$env:LOCALAPPDATA\Programs\Herdr", "$HOME\.herdr", "$env:APPDATA\herdr" -Recurse -Force
+$cfg = "$env:APPDATA\herdr"
+if (Test-Path "$cfg\config.toml.bak-herdr") { Copy-Item "$cfg\config.toml.bak-herdr" "$HOME\herdr-config.toml.restore" }   # 원래 있던 설정은 폴더 밖으로 옮긴다
+Remove-Item "$env:LOCALAPPDATA\Programs\Herdr", "$HOME\.herdr\packages", $cfg -Recurse -Force
+if (Test-Path "$HOME\.herdr\worktrees\*") { "워크트리가 남아 있어 ~/.herdr를 지우지 않았다 — 미커밋 작업을 확인하고 사용자가 정리한다" }
+elseif (Test-Path "$HOME\.herdr") { Remove-Item "$HOME\.herdr" -Recurse -Force }
 # 5) 사용자 PATH에서 herdr 릴리스 폴더 항목만 뺀다 (종류·%변수% 표기를 보존)
 $k = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
 $raw = $k.GetValue('Path', $null, 'DoNotExpandEnvironmentNames'); $kind = $k.GetValueKind('Path')
 $k.SetValue('Path', (($raw.Split(';') | Where-Object { $_ -and $_ -notlike '*\.herdr\packages\standalone\*' }) -join ';'), $kind); $k.Close()
 ```
 
-- **확인**: 새 셸에서 `Get-Command herdr` 없음 · `Test-Path $HOME\.herdr, $env:LOCALAPPDATA\Programs\Herdr, $env:APPDATA\herdr` 모두 False · `Get-Process herdr` 없음 · `settings.json` 해시가 H1 값과 같음 · `Test-Path $HOME\.claude\hooks\herdr-agent-state.ps1` False. 이미 열린 터미널은 옛 PATH를 들고 있을 수 있다(폴더가 없어 실행은 안 된다 — 새로 열면 정리된다).
+- **확인**: 새 셸에서 `Get-Command herdr` 없음 · `Test-Path $HOME\.herdr, $env:LOCALAPPDATA\Programs\Herdr, $env:APPDATA\herdr` 모두 False(워크트리가 남았으면 `~/.herdr`만 True) · `Get-Process herdr` 없음 · `settings.json`에 `herdr-agent-state.ps1` 항목이 없음(설치 뒤 다른 설정을 바꾸지 않았다면 해시도 H1 값과 같다) · `Test-Path $HOME\.claude\hooks\herdr-agent-state.ps1` False. 이미 열린 터미널은 옛 PATH를 들고 있을 수 있다(폴더가 없어 실행은 안 된다 — 새로 열면 정리된다).
 - `%APPDATA%\herdr`에는 세션 기록(`session.json`·`session-snapshots\`)과 로그가 있다. 남길 것이 있으면 4) 전에 옮긴다.
-- **설정**(H4): 이 문서로 처음 만든 `config.toml`은 4)에서 함께 지워진다. 원래 있던 파일이면 `.bak-herdr`로 되돌린다.
-- **스킬**(H6): `Remove-Item $HOME\.claude\skills\herdr -Recurse`.
-- **백업**: 확인이 끝나면 `settings.json.bak-herdr`·`config.toml.bak-herdr`·`config.toml.bak-herdr-ko`를 사용자 승인 뒤 지운다. 임시 폴더 `$env:TEMP\herdr-install`도 지운다.
+- **설정**(H4): 이 문서로 처음 만든 `config.toml`은 4)에서 함께 지워진다. 원래 있던 파일이면 4)가 옮겨 둔 `~/herdr-config.toml.restore`를 `%APPDATA%\herdr\config.toml`로 되돌린다.
+- **스킬**(H6): H6이 만든 폴더면 `Remove-Item $HOME\.claude\skills\herdr -Recurse`, 원래 있던 스킬이면 `SKILL.md.bak-herdr`로 되돌린다.
+- **백업**: 확인이 끝나면 `settings.json.bak-herdr`·`~/herdr-config.toml.restore`를 사용자 승인 뒤 지운다. 임시 폴더 `$env:TEMP\herdr-install`도 지운다.
 - **Claude Code·Windows Terminal·psmux**: 이 문서는 지우지 않는다.
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다

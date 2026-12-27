@@ -429,7 +429,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
   <div class="coach warn"><span class="who">⚠️</span><div>
     <b>Leave &#9425; security on unless you are removing it deliberately</b>
     Turn it off and Claude may read <code class="i">.env</code> (your password file) by accident, leaving the contents in the transcript.
-    There is a reason &#9429; writes to your <em>personal</em> settings and not the project's &mdash; pinning effort in a project config
+    &#9429; is advice and writes no file. One piece of it: keep effort out of the project settings &mdash; pinning it in a project config
     <b>silently overrides whatever you chose with <code class="i">/effort</code></b>, and that file is committed to the whole team.
     &#9429; also covers <b>cache habits</b> &mdash; switching <code class="i">/model</code> or <code class="i">/effort</code> mid-task
     breaks the conversation cache, so everything after it is reprocessed at full price (some recent models keep the cache when only <code class="i">/effort</code> changes &mdash; switching <code class="i">/model</code> always breaks it). Batch such changes at the start of a session.
@@ -476,7 +476,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
     <summary><span class="id">03</span>Add-ons &mdash; status line, design skills, MCP, browser, feature docs, refactor, Korean UI guide, PC check-up, policy notes, session board, feature change log, Flutter app screen verification, operations kit, diff review tools, Windows PC set-up, knowledge base set, parallel-agent guard, per-agent model tuning, tool version check, business-team role agents, evidence-based research <span class="badge b-off">all optional</span></summary>
     <div class="acc-b">
       <ul>
-        <li><b>claude-hud</b> &mdash; a <b>status line</b> under the input box showing context and plan usage. Comes pre-checked on the thrift profile and on a parallel or role-team usage pattern &mdash; several agents at once use the allowance that many times faster. Needs <b>Node.js 22.18 or later</b>. Pick it and you also choose how to set up what it shows (walk through it interactively, take the author&rsquo;s recommended layout, or leave the defaults), and whether to add a <b>timer refresh</b> so countdowns keep moving between messages &mdash; without it, the line redraws only on events. The timer costs a redraw per open window, and on Windows Git Bash short intervals can throw errors, so there leave it out or use 30 seconds or more.</li>
+        <li><b>claude-hud</b> &mdash; a <b>status line</b> under the input box showing context and plan usage. Comes pre-checked on the thrift profile and on a parallel or role-team usage pattern &mdash; several agents at once use the allowance that many times faster. Needs <b>Node.js 22.18 or later</b>. Pick it and you also choose how to set up what it shows (walk through it interactively, take the author&rsquo;s recommended layout, or leave the defaults), and whether to add a <b>timer refresh</b> so countdowns keep moving between messages &mdash; without it, the line redraws only on events. The timer costs a redraw per open window.</li>
         <li><b>svg-design</b> &mdash; a rulebook for implementing SVG effects (hand-drawn, Gooey, glass, neon) correctly. For projects that build web screens.</li>
         <li><b>frontend-design</b> &mdash; an official Anthropic skill that steers away from UI that looks AI-generated.</li>
         <li><b>MCP servers</b> &mdash; connect external tools (GitHub, doc search, browser control). Starts unchecked. Pick it and you are asked separately which servers to attach and <b>where to register them</b> (team-shared <code class="i">.mcp.json</code> / your whole machine / just you, in this project).</li>
@@ -678,7 +678,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
 </div>
 
 <footer>
-  Dandi &middot; Install options course &middot; 2026-12-23<br>
+  Dandi &middot; Install options course &middot; 2026-12-28<br>
   The source of truth for each item is its own document (01&ndash;06). This page exists for people to learn from; it does not change the install procedure. Progress is stored only in this browser&rsquo;s localStorage.<br>
   저장소: github.com/EleninJayTech/claude ·
   <a href="../index.html">Guide</a> &middot; <a href="intro.html">Intro</a> &middot; <a href="demo.html">Walkthrough</a> &middot; <a href="options.html">Dictionary</a> &middot; <a href="skills.html">Skill catalog</a> &middot; <a href="terminal.html">Terminal intro</a><br>
@@ -745,8 +745,8 @@ var DOC01 = [
     ['CLAUDE.md             <span class="c"># project facts + record rules</span>','docs/PROJECT_PLAN.md  <span class="c"># roadmap</span>','docs/PROGRESS.md      <span class="c"># session log</span>','docs/DECISIONS.md     <span class="c"># decision log</span>','.gitattributes        <span class="c"># merge=union</span>','.gitignore            <span class="c"># excludes personal + isolated dirs</span>']],
   ['e','\u24d4 Project permissions','What may run without asking', true,
     ['.claude/settings.json  <span class="c"># allow / ask / deny</span>']],
-  ['f','\u24d5 effort bundle &amp; cache guidance','Reasoning depth bundled per model, plus habits that keep the cache', true,
-    ['~/.claude/settings.json  <span class="c"># modelSettings (per-model effort) — not written if your cheaper model already defaults to medium</span>']],
+  ['f','\u24d5 effort &amp; cache guidance','When to raise reasoning depth, plus habits that keep the cache (advice only)', true,
+    []],
   ['g','ⓖ In-work suggestions','Needs ⓒ. In a folder with an install record, when your work newly needs a drop-in item, a one-line suggestion → accept and /dropin-apply 추천 runs', true,
     ['~/.claude/CLAUDE.md  <span class="c"># ## 10. one in-work suggestion line</span>']]
 ];

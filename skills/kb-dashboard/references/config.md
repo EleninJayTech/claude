@@ -247,6 +247,7 @@ dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 �
 | `dir` | 그 PC가 맡는 폴더. **한 폴더는 한 PC만** 맡는다 |
 | `kind` | `work` 또는 `personal` |
 | `hide` | 이 PC가 공유하지 않는 구획(아래 표). 기본 `["env","startup"]` |
+| `show` | 물어본 뒤에만 싣는 구획 중 이 PC가 싣기로 한 것. 지금은 `skills` 하나다. 없으면 싣지 않는다 |
 | `registered` | 등록한 날 |
 | `link` | 이 PC의 다른 폴더 세션이 이 저장소에 기록하도록 연결돼 있는지(`true`/`false` — 전역 `CLAUDE.md`·`rules/*.md`에 이 저장소의 경로가 있는지만 본다). 연결한 PC가 하나라도 있으면 탭 머리에 보인다 |
 | `generatedAt` · `target` · `live` · `teams` · `skills` | 마지막으로 올린 시각과 데이터. 처음 올리기 전에는 없다 |
@@ -276,7 +277,7 @@ dashboard/pcs/<PC 이름>.json   PC 한 대의 등록 정보 + 마지막으로 �
 | `worktrees` | 남은 작업 트리 | 싣는다 |
 | `unrecorded` | 미기록 예약 작업·hook 이름(개수는 남는다) | 싣는다 |
 | `agents` | 직원 화면 전체. **스킬 화면도 함께 빠진다** | 싣는다 |
-| `skills` | 스킬 화면 전체 | 싣는다 |
+| `skills` | 스킬 화면 전체. `pc-add … --show skills`로 켠 PC만 싣는다 | 뺀다 |
 
 - `share.redact`의 정규식을 공유본의 모든 문자열에 적용한다(PC 데이터와 공용 탭 모두).
 - 가린 뒤에도 **비밀 값 꼴**이 남으면 아무것도 쓰지 않고 종료 코드 4로 멈춘다. 꼴: GitHub 토큰(`ghp_`·`gho_`·`ghu_`·`ghs_`·`ghr_`·`github_pat_`) · `sk-` 키 · AWS `AKIA` · Slack `xox?-` · `-----BEGIN … PRIVATE KEY-----` · JWT · `password|passwd|pwd|secret|token|api_key|비밀번호|암호|토큰` 뒤 `:`·`=`와 6자 이상. 출력에는 위치와 꼴 이름만 쓴다.
@@ -313,7 +314,7 @@ git은 대화형 입력을 끄고(`GIT_TERMINAL_PROMPT=false`·`GCM_INTERACTIVE=
 | `mode --root R` | `{ mode, share, pc, pcs }` JSON |
 | `mode --root R --set shared [--common <폴더>] [--dir <폴더>]` | 설정에 `mode`·`share`를 쓴다(다른 키는 둔다). git 최상위가 아니면 거부 |
 | `mode --root R --set local` | `mode`만 `"local"`로. `share`·`dashboard/`는 둔다 |
-| `pc-add --root R --name N --dir D --kind work\|personal [--hide a,b] [--placeholder] [--takeover]` | `pcs/N.json`의 머리를 쓰고 이 클론의 `kb-dashboard.pc`를 N으로 둔다. `--placeholder`는 자리만 잡고 git 설정을 건드리지 않는다. 다른 호스트가 가진 이름은 `--takeover`가 있어야 넘겨받는다 |
+| `pc-add --root R --name N --dir D --kind work\|personal [--hide a,b] [--show skills] [--placeholder] [--takeover]` | `pcs/N.json`의 머리를 쓰고 이 클론의 `kb-dashboard.pc`를 N으로 둔다. `--placeholder`는 자리만 잡고 git 설정을 건드리지 않는다. 다른 호스트가 가진 이름은 `--takeover`가 있어야 넘겨받는다 |
 | `share-check --root R` | 이 PC가 올릴 데이터를 만들어 보기만 한다. 구획 개수·훑어볼 문자열·비밀 값 위치 JSON |
 
 ## PC 폴더와 common
@@ -348,7 +349,7 @@ git은 대화형 입력을 끄고(`GIT_TERMINAL_PROMPT=false`·`GCM_INTERACTIVE=
 ```
 
 ## 기존 저장소를 공유 모드로 옮기기
-1. **대응 표** — 폴더 이름은 그대로 두고 PC 이름만 붙인다(예: `work` → `회사pc`, `home` → `jbs-pc`). 사용자가 표를 확인한 뒤 적용한다.
+1. **대응 표** — 폴더 이름은 그대로 두고 PC 이름만 붙인다(예: `work` → `회사pc`, `home` → `home-pc`). 사용자가 표를 확인한 뒤 적용한다.
 2. 폴더 이름까지 PC 이름으로 바꾸려면 `git mv <옛> <새>` → 기록 속 옛 경로 문자열을 찾아 몇 건인지 보이고 확인받아 고친다 → `pc-add --name <PC> --dir <새> …`.
 3. 한 폴더를 여러 PC가 쓰던 경우: 한 PC만 그 폴더를 맡고, 나머지 PC는 합류 절차(kb-init 「합류」)로 새 폴더를 받는다. 옛 폴더에 남은 그 PC 몫(인벤토리의 `PC:<그 호스트>` 줄, 그 PC에서 진행 중인 할일)을 옮길지 사용자가 정한다 — 옮길 줄을 보이고 확인받는다.
 4. PC마다: sparse-checkout을 쓰면 `git sparse-checkout add dashboard`. 다른 폴더 세션이 이 저장소에 기록하는 전역 규칙이 있으면 대상을 그 PC의 폴더로 맞춘다(폴더 이름을 그대로 두면 고칠 것이 없다).

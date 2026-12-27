@@ -121,13 +121,13 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-si
 <p class="lead">There is no reason to replace the terminal or the shell. Windows Terminal is updated steadily and ships with the PC. What is missing is sessions bound to a window and a way to resume remotely; the layers below fill exactly that.</p>
 <div class="layers">
   <div class="layer"><b>Claude Code agent view · Remote Control</b><span>Sessions survive closing the terminal; continue from a phone or browser</span><small>nothing to install</small></div>
-  <div class="layer"><b>psmux</b><span>tmux syntax as-is. Detach/attach, Claude reads and controls other panes, agent teams teammates open as panes</span><small>new</small></div>
+  <div class="layer"><b>psmux</b><span>tmux syntax as-is. Detach/attach, Claude reads and controls other panes</span><small>new</small></div>
   <div class="layer"><b>yazi · zoxide · eza · lazygit</b><span>File browser · folder jump · nicer listings · git UI. Aliases <code>y</code> <code>z</code> <code>ll</code> <code>lg</code></span><small>new</small></div>
   <div class="layer base"><b>Windows Terminal + PowerShell 7</b><span>Kept as is; only shell-integration marks, window restore and a dropdown shortcut are added</span><small>as is</small></div>
 </div>
 <ul class="plain">
   <li><b>psmux is optional.</b> If you only need sessions to stay alive, agent view (<code>claude --bg</code>) does it. For PCs where psmux is not an option, the Windows Terminal-only way is described below.</li>
-  <li><b>Moving to WSL2</b> is only worth it when you really need the Claude Code sandbox. Agent teams split views work natively inside psmux.</li>
+  <li><b>Moving to WSL2</b> is only worth it when you really need the Claude Code sandbox.</li>
   <li><b>WezTerm</b> has good external control but its stable release stalled in February 2024, so it is left out. <b>Ghostty</b> has no official Windows build.</li>
   <li><b>herdr</b> is another multiplexer that gathers session status in one sidebar. Its Windows binary is unsigned and it is still 0.9.x, so it stays out of the recommended setup and is <a href="#alt-herdr">introduced separately as an option</a>.</li>
   <li>This setup still gives you no screen rewind, no inline images and no iTerm2-style SSH file transfer.</li>
@@ -297,6 +297,7 @@ d----     -  -M  src
   <li><b>Keeping sessions alive</b>: Dandi’s doc 01 §D recommends agent view before a multiplexer. psmux is an optional layer on top.</li>
   <li><b>Worktree names</b>: Dandi numbers them like <code>.claude/worktrees/NNN-summary</code> and finds them with <code>/resume NNN</code>. The <code>my-app-2</code> in the 2×2 example above, or the automatic names from agent view, carry no number and cannot be found that way.</li>
   <li><b>Concurrent agents</b>: Dandi’s <a href="skills.html">agent-guard</a> limits parallel subagents to what the PC can take. Whether agent teams teammates opened as panes count toward that limit was not confirmed.</li>
+  <li><b>If you use role-based subagents</b>, open that work in a terminal outside psmux. psmux turns agent teams on in every pane, so named subagents such as Dandi’s document 02 roster can start as teammates and their results may never come back.</li>
   <li><b>Windows check-up</b>: the Windows Terminal default profile, PATH and Git are diagnosed by Dandi’s <code>/win-setup</code>. This page does not repeat that — see the <a href="skills.html">skill catalog</a>.</li>
   <li><b>lazygit</b>: installation and diff-tool setup are covered by §16 in the <a href="options.html">options dictionary</a>. This page only covers using it.</li>
 </ul>
@@ -317,7 +318,7 @@ d----     -  -M  src
   <li><b>herdr</b> — <a href="https://herdr.dev/tui/docs/0.9.3/windows-beta/">Windows support</a> · <a href="https://herdr.dev/tui/docs/0.9.3/integrations/">Integrations</a> · <a href="https://github.com/herdrdev/herdr/blob/master/CHANGELOG.md">CHANGELOG</a> · usage guide <a href="https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g">herdr Windows guide</a> (Korean). What could not be verified is listed in herdr-setup.md §8.</li>
 </ul>
 
-<footer>Dandi &middot; Terminal introduction &middot; 2026-12-11 &middot; An introduction page, not an install item. Installation and configuration are handled by the separate document terminal-setup.md.</footer>
+<footer>Dandi &middot; Terminal introduction &middot; 2026-12-28 &middot; An introduction page, not an install item. Installation and configuration are handled by the separate document terminal-setup.md.</footer>
 </div>
 <script>
 (function(){

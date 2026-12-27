@@ -1,6 +1,6 @@
 # Windows 터미널 구성 설치 — Claude Code가 읽고 진행하는 문서
 
-> 기준일 **2026-11-25** · 원본 「Claude Code Windows 터미널 따라하기」(통합본, 기준일 2026-11-24)의 설치·설정 단계를 Claude Code가 실행할 수 있게 옮겼다.
+> 기준일 **2026-11-25**(2026-12-28 되돌리기·단디 진단 정정) · 원본 「Claude Code Windows 터미널 따라하기」(통합본, 기준일 2026-11-24)의 설치·설정 단계를 Claude Code가 실행할 수 있게 옮겼다.
 > **단디 통합 설치(00 문서·`/dropin-apply`)에 들어가지 않는 독립 문서다.** 사용자가 이 문서를 가리키며 요청할 때만 진행한다. 소개와 사용법은 사람용 페이지 `pages/terminal.html`(한국어 `pages/terminal.ko.html`)이 맡는다.
 > 호출: `https://raw.githubusercontent.com/EleninJayTech/claude/main/terminal-setup.md` 를 읽고 "이 PC에 터미널 구성을 진행해 줘"라고 요청한다. 본문은 **프로젝트 밖 임시 폴더에 바이트 그대로** 받는다(`curl`/`Invoke-WebRequest` — WebFetch는 요약 도구라 쓰지 않는다).
 
@@ -53,7 +53,7 @@ $env:HTTPS_PROXY
 **단디 적용 여부**(프로젝트 폴더에서):
 
 ```powershell
-Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^dropin-applied' -ErrorAction SilentlyContinue
+Select-String -Path .\CLAUDE.md, $HOME\.claude\CLAUDE.md -Pattern '^<!-- dropin-applied' -ErrorAction SilentlyContinue
 ```
 
 줄이 하나라도 나오면 **단디 적용 PC**다. §5의 경계 규칙을 따른다.
@@ -265,7 +265,7 @@ psmux kill-session -t smoke
 ```
 
 - 완료 조건: `capture-pane` 출력에 `ok`가 보인다. Claude가 다른 페인을 읽고 명령을 보낼 때 쓰는 바로 그 경로다.
-- 실행이 거부되거나 출력이 비면 psmux를 포기하고 경로 C로 내려간다(S6·S8의 `tm`·S10 생략). `psmux kill-session -t smoke`로 테스트 세션을 정리한다.
+- 실행이 거부되거나 출력이 비면 psmux를 포기하고 경로 C로 내려간다(S6·S8의 `tm`·S12·S15·S17 a·b 생략). `psmux kill-session -t smoke`로 테스트 세션을 정리한다.
 - 되돌리기: 테스트 세션은 위 마지막 줄이 정리한다.
 
 ### S6. `~/.tmux.conf` 만들기
@@ -384,7 +384,7 @@ function prompt {
 }
 ```
 
-**단디 PC**: 프로필 **맨 위**에 `if ($env:CLAUDECODE) { return }` 한 줄을 먼저 둔다. Claude Code가 띄운 셸에는 `CLAUDECODE=1`이 있어서, 훅(단디 `/compact` 게이트는 PowerShell로 돈다)이나 Claude의 셸이 프로필을 불러와도 `ls` 재정의·`prompt`·zoxide 초기화가 끼지 않는다. **훅이 프로필을 불러오는지는 확인하지 못했다(미확인).** 불러오지 않는다면 이 줄은 아무 영향이 없다.
+**단디 PC**: 이 문서가 붙이는 블록 **바로 앞**에 `if ($env:CLAUDECODE) { return }` 한 줄을 둔다(프로필 맨 위에 두면 사용자가 원래 잡아 둔 PATH·프록시 설정까지 건너뛴다). Claude Code가 띄운 셸에는 `CLAUDECODE=1`이 있어서, 훅(단디 `/compact` 게이트는 PowerShell로 돈다)이나 Claude의 셸이 프로필을 불러와도 `ls` 재정의·`prompt`·zoxide 초기화가 끼지 않는다. **훅이 프로필을 불러오는지는 확인하지 못했다(미확인).** 불러오지 않는다면 이 줄은 아무 영향이 없다.
 
 **프로필이 실행되지 않는 회사 PC(실행 정책 강제)**: 프로필 대신 별칭을 .cmd 파일로 만들어 PATH에 둔다. zoxide의 `z`는 셸 함수가 필요해 이 방식으로는 쓸 수 없다. (경로 B는 `$dst`가 이미 PATH에 있다. 다른 경로면 그 폴더를 `$dst`로 바꾸고 PATH에 있는지 확인한다.)
 
@@ -546,11 +546,12 @@ agent view(`←`)를 열면 Claude Code가 자신을 다시 실행하면서 래�
 
 사용: `tm`으로 psmux에 들어가 `claude`를 실행하고 “팀을 꾸려서 프론트·백엔드·테스트를 나눠 맡겨 줘”처럼 팀을 요청한다. 팀원마다 페인이 생긴다. 페인은 `Ctrl+b` `q`로 번호를 보고, `Ctrl+b` `z`로 하나만 크게 본다.
 
+- **02 로스터나 03 §22 역할 에이전트를 쓰는 PC에는 이 단계를 제시하지 않는다** — §5 「02 로스터」 행.
 - `-p`(print) 모드에서는 페인이 생기지 않는다. 대화형 실행에서만 된다.
-- 모델이 팀원 대신 **worktree 에이전트**를 고르면 페인 없이 안 보이게 돈다. 프로젝트 `CLAUDE.md`에 “병렬 작업은 worktree 격리 대신 팀원(teammate)으로”라고 적어 두면 따르는 편이지만 보장은 아니다(이 줄은 사용자가 원할 때만 제안한다).
+- 모델이 팀원 대신 **worktree 에이전트**를 고르면 페인 없이 안 보이게 돈다.
 - 팀원마다 Claude 세션이 하나씩 늘어 구독 사용량도 그만큼 쓴다.
 - 마우스 휠은 Windows 11 빌드 22523 이상에서 Claude Code 페인에 전달된다. 그보다 낮은 빌드에서는 휠이 Claude 화면에 닿지 않는다.
-- **단디 PC**: `teammateMode`는 단디가 정하지 않는 키다. 이 키 하나만 합친다. 팀원 페인도 같은 PC의 Claude라 단디 훅과 스킬이 적용된다. **팀원을 agent-guard가 서브에이전트로 세는지는 확인하지 못했다(미확인)** — 팀 규모는 시작 줄의 N 이하로 둔다. psmux 래퍼는 프로필이 `claude` 함수를 이미 정의했으면 끼지 않는다. 단디 프로필 맨 위 `if ($env:CLAUDECODE) { return }`와는 충돌하지 않는다.
+- **단디 PC**: `teammateMode`는 단디가 정하지 않는 키다. 이 키 하나만 합친다. 팀원 페인도 같은 PC의 Claude라 단디 훅과 스킬이 적용된다. **팀원을 agent-guard가 서브에이전트로 세는지는 확인하지 못했다(미확인)** — 팀 규모는 시작 줄의 N 이하로 둔다. psmux 래퍼는 프로필이 `claude` 함수를 이미 정의했으면 끼지 않는다. S8의 `if ($env:CLAUDECODE) { return }`와는 충돌하지 않는다.
 - 완료 조건: `settings.json`에서 `teammateMode`가 `tmux`로 읽힌다(`(Get-Content $HOME\.claude\settings.json -Raw | ConvertFrom-Json).teammateMode`).
 - 되돌리기: 합친 키만 지운다.
 
@@ -712,7 +713,8 @@ Start-Service sshd
 Set-Service -Name sshd -StartupType Automatic
 Get-NetFirewallRule -Name OpenSSH-Server-In-TCP
 
-# SSH 접속 시 기본 셸을 PowerShell 7로
+# SSH 접속 시 기본 셸을 PowerShell 7로 (앞 줄이 내는 원래 값을 적어 둔다 — 되돌릴 때 쓴다. 비어 있으면 없던 것)
+(Get-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -ErrorAction SilentlyContinue).DefaultShell
 New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Program Files\PowerShell\7\pwsh.exe" -PropertyType String -Force
 ```
 
@@ -951,9 +953,10 @@ set -as terminal-features 'xterm*:extkeys'
 | lazygit(03 §16 diff 검수 도구) | 같은 도구를 설치한다(S4) | §16이 적용돼 있으면 건너뛴다. 이 문서는 lazygit 설정 파일을 만들지 않는다 |
 | browser-check(03 §5) | 겹침 없음 — 브라우저 관찰 규칙이고 터미널과 무관 | 처리 없음 |
 | agent-guard(03 §19) | agent view 세션·agent teams 팀원이 동시 에이전트 수를 늘린다. 팀원을 세는지는 미확인 | S11·S12에 N 이하로 두라고 안내. `/agent-guard`로 상태 확인 |
+| 02 로스터·03 §22 역할 에이전트 | psmux가 페인마다 `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`을 넣어(S12를 고르지 않아도) agent teams가 켜진다. 02는 켜지 않는다 — 이름 붙은 서브에이전트가 팀원으로 떠 결과가 돌아오지 않는다 | 로스터를 쓰는 작업은 psmux 밖 터미널에서 열라고 안내한다. psmux 쪽에서 끄는 옵션은 미확인(§8) |
 | session-board(03 §12) | 백그라운드 세션이 같은 폴더에서 돈다 | S11에서 `/session-board` 안내 |
 | 워크트리 번호 규칙(단디 §F-1) | agent view·`--spawn worktree`가 붙이는 자동 이름은 번호가 없다 | `/resume NNN`으로 못 찾는다고 안내(S11·S13) |
-| 단디 PreCompact 훅(PowerShell) | `$PROFILE`을 불러오는지 미확인 | 프로필 맨 위 `if ($env:CLAUDECODE) { return }`(S8) |
+| 단디 PreCompact 훅(PowerShell) | `$PROFILE`을 불러오는지 미확인 | 이 문서 블록 앞의 `if ($env:CLAUDECODE) { return }`(S8) |
 | 세션 유지 수단 | 단디 01 §D는 멀티플렉서보다 agent view를 먼저 권한 | psmux는 그 위에 얹는 선택으로 둔다. S5 실패 시 경로 C |
 | herdr(다른 멀티플렉서) | prefix가 psmux와 같은 `Ctrl+b`다 | 겹쳐 쓰지 않는다. herdr는 별도 문서 `herdr-setup.md`가 맡는 선택지다 |
 | 통합 설치(00·`/dropin-apply`) | 이 문서는 기록(`dropin-applied`)을 남기지 않는다 | 독립 문서다. 적용 여부는 사용자가 이 요청으로 판단한다 |
@@ -998,7 +1001,10 @@ set -as terminal-features 'xterm*:extkeys'
 ```powershell
 # Windows Terminal 설정 (S9에서 만든 백업)
 $wt = "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState"
-Copy-Item "$wt\settings.json.bak-ccguide" "$wt\settings.json" -Force
+if (Test-Path "$wt\settings.json.bak-ccguide") {
+  Copy-Item "$wt\settings.json" "$wt\settings.json.before-restore"   # S9 뒤에 더한 프로필·색상은 이 사본에서 옮긴다
+  Copy-Item "$wt\settings.json.bak-ccguide" "$wt\settings.json" -Force
+}
 
 # PowerShell 프로필과 psmux 설정 (백업이 있으면 복원, 이 문서가 만든 표식이 있으면 삭제, 둘 다 없으면 그대로)
 foreach ($f in $PROFILE, "$HOME\.tmux.conf") {
@@ -1016,13 +1022,13 @@ winget uninstall --id eza-community.eza -e
 winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼고
 ```
 
-- **도구**: Scoop(경로 A)으로 설치했으면 `scoop uninstall psmux yazi zoxide eza lazygit`, zip(경로 B)이면 `%LOCALAPPDATA%\Programs\cli` 폴더를 지우고 사용자 PATH에서 그 경로를 뺀다. .cmd 별칭도 그 폴더에 있다. 설치 전부터 있던 도구는 지우지 않는다.
-- **프로필**: S8에서 맨 위에 `if ($env:CLAUDECODE) { return }`를 넣었다면 그 줄도 함께 지운다.
+- **도구**: Scoop(경로 A)으로 설치했으면 `scoop uninstall psmux yazi zoxide eza lazygit`, zip(경로 B)이면 `%LOCALAPPDATA%\Programs\cli`에서 이 문서가 넣은 실행 파일과 .cmd 별칭만 지우고, 폴더가 비었을 때만 폴더와 사용자 PATH의 그 경로를 뺀다. 설치 전부터 있던 도구는 지우지 않는다.
+- **프로필**: S8에서 `if ($env:CLAUDECODE) { return }`를 넣었다면 그 줄도 함께 지운다.
 - **`~/.claude/settings.json`**(단디 PC든 아니든 같다): **파일 전체를 백업으로 덮지 않는다.** 백업 뒤에 바뀐 권한·훅·플러그인 설정이 사라진다. `Copy-Item $HOME\.claude\settings.json $HOME\.claude\settings.json.before-restore`로 지금 파일의 사본을 남긴 뒤, 이 문서에서 더한 키(`autoUpdatesChannel`, `remoteControlAtStartup`, `teammateMode`, `preferredNotifChannel`, `env`의 Git Bash 경로, 단디 없는 PC에서 넣은 Notification 비프 훅)만 다룬다.
   - `.bak-ccguide`에 없던 키는 지운다. 있던 키는 `.bak-ccguide`의 값으로 되돌린다.
   - 지금 값이 이 문서가 넣은 값과 다르면 나중에 사용자가 바꾼 것이므로 그대로 두고 알린다.
   - 끝나면 이번 실행 사본(`settings.json.run-ccguide-*`)은 사용자에게 알리고 지운다.
-- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`, 바탕화면의 `Claude RC 선택.lnk`, `~/.claude/rc-servers.ps1`을 지운 뒤(예전 구성으로 돌아가려면 지우는 대신 백업 `rc-servers.ps1.bak-<날짜>`와 `~/.claude/rc-lnk-backup/`의 바로 가기를 되돌린다), 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
+- **원격**(S13): Remote Control은 `/rc`를 끄고 `remoteControlAtStartup` 키를 지운다. 방법 1-1을 썼다면 Windows Terminal 창 `rc`의 탭을 각각 Ctrl+C로 끝내고, 시작프로그램 폴더(`shell:startup`)의 `Claude RC 서버.lnk`, 바탕화면의 `Claude RC 선택.lnk`, `~/.claude/rc-servers.ps1`을 지운 뒤(예전 구성으로 돌아가려면 지우는 대신 백업 `rc-servers.ps1.bak-<날짜>`와 `~/.claude/rc-lnk-backup/`의 바로 가기를 되돌린다), 각 폴더에 남아 있는 `.claude/worktrees/` 워크트리·브랜치는 병합 여부를 확인하고 사용자가 정리한다. OpenSSH Server를 깔았다면 관리자 PowerShell에서 `Stop-Service sshd; Set-Service -Name sshd -StartupType Disabled`로 멈추고, 기본 셸을 S13에서 적어 둔 값으로 되돌리며(없던 것이면 `Remove-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell`), `administrators_authorized_keys`에 넣은 키를 사용자가 지운다. 서버를 제거하려면 `Remove-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0`(이 되돌리기 명령은 문서 본문과 대조하지 못했다 — 미확인).
 - **Claude Code·Git·WSL**: 이 문서는 지우지 않는다.
 
 ## 8. 미확인 목록 — 마지막 보고에 그대로 싣는다
@@ -1030,6 +1036,7 @@ winget uninstall --id JesseDuffield.lazygit -e   # 원래 쓰던 것이면 빼�
 - RDP 연결 끊기·로그아웃 때 psmux 세션이 유지되는지
 - TPM(tmux 플러그인 관리자) 호환
 - agent-guard가 agent teams 팀원을 서브에이전트로 세는지
+- psmux가 `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`을 넣지 않게 하는 옵션
 - quakeMode 키 문자열 ``win+` ``
 - 경로 B의 lazygit zip 패턴
 - 단디 훅이 PowerShell 프로필을 불러오는지

@@ -429,7 +429,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
   <div class="coach warn"><span class="who">⚠️</span><div>
     <b>ⓑ 보안은 일부러 빼는 경우가 아니면 그대로 두세요</b>
     끄면 Claude가 실수로 <code class="i">.env</code>(비밀번호 파일)를 읽고 그 내용이 대화에 남을 수 있습니다.
-    ⓕ가 프로젝트가 아니라 <em>내 PC 개인 설정</em>에 쓰는 것도 이유가 있습니다 — 프로젝트 설정에 effort를 박으면
+    ⓕ는 파일을 쓰지 않는 안내입니다. effort를 프로젝트 설정에 넣지 말라는 것도 그중 하나입니다 — 거기 박으면
     <b>내가 <code class="i">/effort</code>로 고른 값을 경고 없이 덮어쓰고</b>, 그 파일은 커밋돼 팀 전원에게 강제됩니다.
     ⓕ는 <b>캐시 습관</b>도 함께 안내합니다 — 작업 중 <code class="i">/model</code>·<code class="i">/effort</code>를 바꾸면
     대화 캐시가 깨져 그 뒤 전부를 정가로 다시 처리합니다(일부 최신 모델은 <code class="i">/effort</code>를 바꿔도 캐시가 유지됩니다 — <code class="i">/model</code> 전환은 예외 없이 깹니다). 바꿀 일이 있으면 세션 시작에 몰아서 하세요.
@@ -476,7 +476,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
     <summary><span class="id">03</span>확장 기능 — 상태 표시줄·디자인 스킬·MCP·브라우저·기능 문서·코드 리팩터링·한국 UI 기준·PC 점검·정책 기록·세션 보드·기능 변경 기록·Flutter 앱 화면 검증·운영 키트·diff 검수 도구·Windows PC 정비·지식 베이스 세트·병렬 에이전트 제한·에이전트별 모델 배정·도구 버전 점검·업무팀 역할 에이전트·근거 기반 후보 조사 <span class="badge b-off">전부 선택</span></summary>
     <div class="acc-b">
       <ul>
-        <li><b>claude-hud</b> — 입력창 아래 <b>상태 표시줄</b>. 컨텍스트·요금제 사용량이 보입니다. 절약 프로필이거나 사용 형태가 병렬·조직이면 기본 체크로 나옵니다 — 에이전트 여럿을 동시에 돌리면 한도도 그만큼 빨리 씁니다. <b>Node.js 22.18 이상</b>이 필요합니다. 고르면 표시 구성을 어떻게 할지(대화형으로 고르기 / 작성자 추천 구성 / 기본값 유지)와, 메시지 사이에도 카운트다운이 흐르게 하는 <b>타이머 갱신</b>을 넣을지도 함께 묻습니다 — 안 넣으면 이벤트가 있을 때만 다시 그립니다. 타이머는 열어 둔 창 수만큼 다시 그리는 비용이 들고, Windows Git Bash에서는 간격이 짧으면 오류가 날 수 있어 거기서는 빼거나 30초 이상으로 둡니다.</li>
+        <li><b>claude-hud</b> — 입력창 아래 <b>상태 표시줄</b>. 컨텍스트·요금제 사용량이 보입니다. 절약 프로필이거나 사용 형태가 병렬·조직이면 기본 체크로 나옵니다 — 에이전트 여럿을 동시에 돌리면 한도도 그만큼 빨리 씁니다. <b>Node.js 22.18 이상</b>이 필요합니다. 고르면 표시 구성을 어떻게 할지(대화형으로 고르기 / 작성자 추천 구성 / 기본값 유지)와, 메시지 사이에도 카운트다운이 흐르게 하는 <b>타이머 갱신</b>을 넣을지도 함께 묻습니다 — 안 넣으면 이벤트가 있을 때만 다시 그립니다. 타이머는 열어 둔 창 수만큼 다시 그리는 비용이 듭니다.</li>
         <li><b>svg-design</b> — SVG 시각효과(손그림·Gooey·유리·네온)를 제대로 구현하게 하는 규칙집. 웹 화면 프로젝트용.</li>
         <li><b>frontend-design</b> — Anthropic 공식 스킬. "AI가 만든 티가 나는 UI"를 피하게 합니다.</li>
         <li><b>MCP 서버</b> — 외부 도구 연결(GitHub·문서 검색·브라우저 조작). 기본은 꺼져 있습니다. 고르면 어떤 서버를 붙일지와 <b>어디에 등록할지</b>(팀 공유 <code class="i">.mcp.json</code> / 내 PC 전체 / 이 프로젝트에서 나만)를 따로 물어봅니다.</li>
@@ -678,7 +678,7 @@ footer{max-width:1120px;margin:0 auto;padding:0 24px 60px;color:var(--ink-soft);
 </div>
 
 <footer>
-  단디 · 설치 옵션 학습 코스 · 2026-12-23<br>
+  단디 · 설치 옵션 학습 코스 · 2026-12-28<br>
   각 항목의 정본은 해당 하위 문서(01~06)입니다. 이 페이지는 사람이 배우기 위한 안내이며, 설치 절차 자체를 바꾸지 않습니다. 진행도는 이 브라우저의 localStorage에만 저장됩니다.<br>
   저장소: github.com/EleninJayTech/claude ·
   <a href="../index.ko.html">사용법</a> · <a href="intro.ko.html">소개 영상</a> · <a href="demo.ko.html">설치 시연</a> · <a href="options.ko.html">옵션 사전</a> · <a href="skills.ko.html">스킬 카탈로그</a> · <a href="terminal.ko.html">터미널 소개</a><br>
@@ -745,8 +745,8 @@ var DOC01 = [
     ['CLAUDE.md             <span class="c"># 프로젝트 사실 + 기록 규칙</span>','docs/PROJECT_PLAN.md  <span class="c"># 로드맵</span>','docs/PROGRESS.md      <span class="c"># 세션 로그</span>','docs/DECISIONS.md     <span class="c"># 결정 로그</span>','.gitattributes        <span class="c"># merge=union</span>','.gitignore            <span class="c"># 개인 설정·격리 폴더 제외</span>']],
   ['e','ⓔ 프로젝트 권한','무엇을 묻지 않고 실행해도 되는지', true,
     ['.claude/settings.json  <span class="c"># allow / ask / deny</span>']],
-  ['f','ⓕ effort 묶음 · 캐시 가이드','모델마다 추론 강도를 묶어 두기 + 캐시 깨지 않는 습관', true,
-    ['~/.claude/settings.json  <span class="c"># modelSettings (모델별 강도) — 하위 모델 기본값이 이미 medium이면 쓰지 않음</span>']],
+  ['f','ⓕ effort · 캐시 가이드','추론 강도를 언제 올릴지 + 캐시 깨지 않는 습관 (안내만)', true,
+    []],
   ['g','ⓖ 작업 중 추천','ⓒ가 있어야 합니다. 적용 기록이 있는 폴더에서 작업이 드롭인 항목이 필요한 상태에 새로 걸리면 한 줄 추천 → 수락하면 /dropin-apply 추천', true,
     ['~/.claude/CLAUDE.md  <span class="c"># ## 10. 작업 중 추천 한 줄</span>']]
 ];

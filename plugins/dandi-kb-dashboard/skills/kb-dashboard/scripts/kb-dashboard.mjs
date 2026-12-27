@@ -10,7 +10,7 @@ import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { probe, readClaude, worktrees, judgeTask, dateFlags, isUserTask, parseEvery, everyOfTask } from './inventory.mjs';
-import { SHARE_SCHEMA, HIDE_KEYS, DEFAULT_HIDE, validPcName, runGit, classifyGit, getPcName, setPcName, readPcs, writePc, sanitize, redact,
+import { SHARE_SCHEMA, HIDE_KEYS, DEFAULT_HIDE, OPT_IN, hiddenOf, validPcName, runGit, classifyGit, getPcName, setPcName, readPcs, writePc, sanitize, redact,
   scanSecrets, reviewStrings, syncState, pullRebase, commitAndPush } from './share.mjs';
 import { OT, hasOverview, shapeOverview, aggregate, buildOverviewHtml, shortRole, jobKind } from './overview.mjs';
 import { gatherSkills as readSkills, parseSkillMeta, ORIGINS } from './skills.mjs';
@@ -1798,7 +1798,7 @@ function snapshotMine(root, cfg, mine, { noProbe, live, home } = {}) {
   const c = cfg.share.common && isDir(path.join(root, cfg.share.common)) ? [scanTarget(root, cfg, cfg.share.common, { n: 0 })] : [];
   const pc = assess(root, cfg, [t, ...c], { noProbe, live });
   const teams = gatherAgents(root, cfg, home);
-  const s = sanitize({ target: t, live: pc, teams, skills: gatherSkills(root, cfg, home) }, Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE);
+  const s = sanitize({ target: t, live: pc, teams, skills: gatherSkills(root, cfg, home) }, hiddenOf(mine));
   s.target.name = mine.pc;
   for (const it of s.target.inventory) it.target = mine.pc;
   const r = redactOrFail(s, cfg.share.redact);
@@ -1845,7 +1845,7 @@ export function modeCmd({ root, config, set, common, dir }) {
   return { text: `OK mode ${set} ${file}` };
 }
 
-export function pcAdd({ root, config, name, dir, kind, hide, placeholder, takeover, host = os.hostname() }) {
+export function pcAdd({ root, config, name, dir, kind, hide, show, placeholder, takeover, host = os.hostname() }) {
   const cfg = loadConfig(root, config);
   needShared(cfg);
   if (!validPcName(name)) fail('--name must be 1-40 characters without \\ / < > : " | ? *, not starting with "." or ending with "." or a space');
@@ -1868,8 +1868,14 @@ export function pcAdd({ root, config, name, dir, kind, hide, placeholder, takeov
     const badKey = hides.find(h => !HIDE_KEYS.includes(h));
     if (badKey) fail(`--hide accepts: ${HIDE_KEYS.join(', ')} (got ${badKey})`);
   }
-  const obj = same ? { ...same, host, dir, kind, hide: hides }
-    : { schema: SHARE_SCHEMA, pc: name, host: placeholder ? '' : host, dir, kind, hide: hides, registered: today() };
+  let shows = same && Array.isArray(same.show) ? same.show : undefined;
+  if (show != null) {
+    shows = String(show).split(',').map(s => s.trim()).filter(Boolean);
+    const badKey = shows.find(h => !OPT_IN.includes(h));
+    if (badKey) fail(`--show accepts: ${OPT_IN.join(', ')} (got ${badKey})`);
+  }
+  const obj = same ? { ...same, host, dir, kind, hide: hides, show: shows }
+    : { schema: SHARE_SCHEMA, pc: name, host: placeholder ? '' : host, dir, kind, hide: hides, show: shows, registered: today() };
   const file = writePc(pcsDir, obj);
   if (!placeholder) { try { setPcName(root, name); } catch (e) { fail(e.message); } }
   return { text: `OK pc ${name} dir=${dir} kind=${kind} host=${obj.host || '-'} ${file}` };
@@ -1893,7 +1899,7 @@ export function shareCheck({ root, config, noProbe, live, home, host = os.hostna
   };
   const c = commonTab(root, cfg, { n: 0 });
   const secrets = [...scanSecrets(snap), ...(c ? c.secrets.map(x => ({ ...x, where: cfg.share.common + ':' + x.where })) : [])];
-  return { text: JSON.stringify({ pc: mine.pc, dir: mine.dir, hide: Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE, sections, review: reviewStrings(snap), secrets }, null, 2) };
+  return { text: JSON.stringify({ pc: mine.pc, dir: mine.dir, hide: hiddenOf(mine), sections, review: reviewStrings(snap), secrets }, null, 2) };
 }
 
 // 순서: 점검 → git pull --rebase → 생성 → 커밋 → 푸시. 동기화가 실패해도 페이지는 만든다(그때는 커밋·푸시하지 않는다).
@@ -1901,7 +1907,7 @@ export function buildShared({ root, config, out, open, noProbe, live, home, noSy
   let cfg = loadConfig(root, config);
   needShared(cfg);
   const mine = minePc(root, cfg, host);
-  const header = { schema: SHARE_SCHEMA, pc: mine.pc, host, dir: mine.dir, kind: mine.kind, hide: Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE, registered: mine.registered || today() };
+  const header = { schema: SHARE_SCHEMA, pc: mine.pc, host, dir: mine.dir, kind: mine.kind, hide: Array.isArray(mine.hide) ? mine.hide : DEFAULT_HIDE, show: Array.isArray(mine.show) ? mine.show : undefined, registered: mine.registered || today() };
   const { dirRel, pcsDir, indexAbs, indexRel } = sharePaths(root, cfg);
   const myRel = `${dirRel}/pcs/${mine.pc}.json`;
   const regen = () => writeSharedIndex(root, loadConfig(root, config));
@@ -2231,7 +2237,7 @@ function shareChecks({ ok, throws, tmp }) {
     ['git@github.com: Permission denied (publickey).', 'auth'], ['CONFLICT (content): Merge conflict in dashboard/index.html', 'conflict'],
     ['fatal: bad object', 'other'], ['remote: Repository not found.', 'auth'], ['error: RPC failed; curl 56', 'network']];
   ok(cls.every(([e, k]) => classifyGit(e, false) === k) && classifyGit('', true) === 'network', 'git failures are classified');
-  ok(validPcName('회사pc') && validPcName('jbs-pc') && !validPcName('a/b') && !validPcName('.x') && !validPcName('') && !validPcName('x.') && !validPcName('x'.repeat(41)), 'PC name rule');
+  ok(validPcName('회사pc') && validPcName('home-pc') && !validPcName('a/b') && !validPcName('.x') && !validPcName('') && !validPcName('x.') && !validPcName('x'.repeat(41)), 'PC name rule');
   const input = {
     target: { name: 'a', records: [{ id: 'r1', path: 'a/x.md', type: 'note', title: 't', project: '', tags: [], updated: '2026-01-01', html: '<p>BODY-TEXT</p>', truncated: false }],
       todos: [], artifacts: [], outputs: [{ title: 'o', date: '2026-01-01', path: 'a/out/o.html', href: 'file:///C:/Users/someone/x.html', record: null }], inventory: [], warnings: [] },
@@ -2286,11 +2292,14 @@ function shareChecks({ ok, throws, tmp }) {
   // 첫 PC
   const b1 = build({ root: A, noProbe: true });
   ok(b1.sync === 'pushed' && b1.code === 0, 'first PC publishes: ' + b1.text);
+  ok(!JSON.parse(rd(A, 'dashboard/pcs/pc-a.json')).skills && JSON.parse(shareCheck({ root: A, noProbe: true }).text).hide.includes('skills'), 'skills stay on this PC until it opts in');
+  throws(() => pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal', show: 'env' }), '--show accepts only opt-in sections');
   const h1 = rd(A, 'dashboard/index.html');
   ok(h1.includes('data-t="pc-a"') && h1.includes('data-t="common"') && !h1.includes('BODY-a-TEXT') && !h1.includes('BODY-common-TEXT'), 'shared page: PC tab and common tab, no note text');
   ok((h1.match(/<script/g) || []).length === 1 && !/<link\b|@import|\bsrc=|url\(/i.test(h1)
     && [...h1.matchAll(/href="([^"]*)"/g)].every(m => /^(https?:\/\/|\.\.\/)/.test(m[1])), 'shared page: self-contained, links are http(s) or repository-relative');
   ok(b1.overview && !isInside(b1.overview, A) && G(A, 'status', '--porcelain').trim() === '' && !h1.includes('-overview.html') && !h1.includes('file:///'), 'shared overview is outside the repository, and the committed page does not link to it');
+  pcAdd({ root: A, name: 'pc-a', dir: 'a', kind: 'personal', show: 'skills' });
   // 두 번째 PC가 이어서
   const b2 = build({ root: B, noProbe: true });
   ok(b2.sync === 'pushed', 'second PC publishes: ' + b2.text);
@@ -2684,7 +2693,7 @@ function main() {
   if (cmd === 'selftest') return selftest();
   if (cmd === 'build') return build({ root: needRoot(), config: o.config, out: o.out, json: o.json, open: o.open, noProbe: o.noProbe, local: o.local, noSync: o.noSync });
   if (cmd === 'mode') return modeCmd({ root: needRoot(), config: o.config, set: o.set, common: o.common, dir: o.dir }).text;
-  if (cmd === 'pc-add') return pcAdd({ root: needRoot(), config: o.config, name: o.name, dir: o.dir, kind: o.kind, hide: o.hide, placeholder: o.placeholder, takeover: o.takeover }).text;
+  if (cmd === 'pc-add') return pcAdd({ root: needRoot(), config: o.config, name: o.name, dir: o.dir, kind: o.kind, hide: o.hide, show: o.show, placeholder: o.placeholder, takeover: o.takeover }).text;
   if (cmd === 'share-check') return shareCheck({ root: needRoot(), config: o.config, noProbe: o.noProbe }).text;
   if (cmd === 'check') return check({ root: needRoot(), config: o.config }).text;
   if (cmd === 'inventory') return inventoryReport({ root: needRoot(), config: o.config, json: o.json }).text;

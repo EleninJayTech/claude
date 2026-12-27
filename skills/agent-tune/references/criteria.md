@@ -38,11 +38,11 @@
 | 성격 | 불변 | 보통 | 가벼움 |
 | --- | --- | --- | --- |
 | 탐색·판단(분류·트리아지·요구 확정) | `opus` / `high` | `opus` / `medium` | `sonnet` / `medium` |
-| 분석·설계 | `opus` / `xhigh`(난도 높음) · `opus` / `high`(그 밖) | `sonnet` / `medium`(난도 높음이면 `opus` / `high`) | `sonnet` / `low` |
+| 분석·설계 | `opus` / `high` | `sonnet` / `medium`(난도 높음이면 `opus` / `high`) | `sonnet` / `low` |
 | 정형 실행(spec 있는 구현·변환) | `sonnet` / `high` | `sonnet` / `medium` | `haiku` / `medium` |
 | 검증·테스트(실행·대조 보고) | `opus` / `high`(최종 리뷰) | `haiku` / `low` | `haiku` / `low` |
 | 문서·요약 | `sonnet` / `medium` | `sonnet` / `low` | `haiku` / `low` |
-- 단디 02 로스터 기본값과 같은 축이다(triage `opus`/`high` · spec-writer `opus`/`high` · analyst-hard `opus`/`xhigh` · implementer `sonnet`/`medium` · reviewer `opus`/`high` · parity-tester `haiku`/`low` · surveyor `sonnet`/`medium`). 02 로스터 이름의 에이전트는 그 값에서 출발한다.
+- 단디 02 로스터 기본값과 같은 축이다(triage `opus`/`high` · spec-writer `opus`/`high` · analyst-hard `opus`/`high` · implementer `sonnet`/`medium` · reviewer `opus`/`high` · parity-tester `haiku`/`low` · surveyor `sonnet`/`medium`). 02 로스터 이름의 에이전트는 그 값에서 출발한다.
 - 위 effort가 그 모델에서 지원되지 않으면(0)의 model-config 조회) 지원되는 바로 아래 단계로 적고 근거에 쓴다.
 - `model:`은 별칭으로 적는다. 현재 파일이 전체 ID를 쓰면 의도일 수 있으니 유지를 기본으로 묻는다. `inherit`은 메인 세션 모델을 따른다는 뜻이라 메인이 바뀌면 같이 바뀐다 — 그대로 둘지 묻는다.
 - 같은 계열 별칭은 부모가 그 계열의 다른 버전이면 부모 버전으로 돈다 — 버전 고정이 필요하면 전체 ID를 쓴다.

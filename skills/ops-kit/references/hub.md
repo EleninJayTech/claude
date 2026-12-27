@@ -67,8 +67,8 @@ const APPS = [
       { label: "호스팅 콘솔", url: "https://<콘솔 주소>", account: "<계정 이름>", where: "<여기서 확인하는 것>" },
     ],
     runbooks: [
-      { label: "배포 런북", url: "<게시 URL 또는 docs/status/deploy-runbook.html>" },
-      { label: "운영 런북", url: "<게시 URL 또는 docs/status/ops-runbook.html>" },
+      { label: "배포 런북", url: "<게시 URL 또는 ./deploy-runbook.html>" },
+      { label: "운영 런북", url: "<게시 URL 또는 ./ops-runbook.html>" },
     ],
     ops: { health: "켜짐 (YYYY-MM-DD~)", lastBackupRehearsal: "YYYY-MM-DD", limitsCheckedAt: "YYYY-MM-DD" },
   },
@@ -119,7 +119,7 @@ document.getElementById("records").innerHTML =
 ```
 
 - 링크 URL은 `safeUrl`로 `http(s)`·상대 경로만 허용한다(배열에 실수로 `javascript:`가 들어가도 실행되지 않게).
-- 게시한 런북이 있으면 `runbooks`에 게시 URL을, 없으면 원본 상대 경로를 넣는다.
+- 게시한 런북이 있으면 `runbooks`에 게시 URL을, 없으면 허브 파일 기준 상대 경로(`./deploy-runbook.html`)를 넣는다 — 허브도 `docs/status/` 안에 있어 저장소 기준 경로를 쓰면 링크가 깨진다.
 - `RECORDS`에는 `## 기록 지도` 표의 종류를 **전부** 한 항목씩 넣는다(있으면 `found: true`와 값, 없으면 `found: false`).
 
 ## 검증

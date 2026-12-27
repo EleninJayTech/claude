@@ -415,7 +415,6 @@
 - Tools: researchers and the verifier need web search and page fetching. The synthesizer gets no web tools — that closes the path for unverified information into the report.
 - Match the number of parallel researchers to the PC's concurrent agent limit (the number agent-guard announces at session start, otherwise 2) and run them in waves. The verifier and synthesizer run after research, so they do not add to the concurrent count.
 - Keep verdict values and the verification steps on the same axis as the verification prompt of evidence-research (03 §23, `templates/verify.md` — match, mismatch, failed to open, missing evidence and so on). That skill judges candidates with filters over several stages; this team picks the data for one decision question, so the order of work differs.
-- The verifier's model is not lowered even on the saver profile (`roles.md`).
 - Even when built together with the psychology team (PSY-INS), each team keeps its own verifier — this team checks data sources and figures while the psychology team checks whether studies exist, replicated, their effect sizes and samples, so the checks differ, and each team must stand on its own when built alone. When the psychology team hands a research-heavy question to this team, the caller makes that link.
 
 ### PSY-INS Psychological insight

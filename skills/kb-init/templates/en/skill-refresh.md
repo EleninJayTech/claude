@@ -59,7 +59,7 @@ With several repositories you may use one read-only subagent per repository. Giv
 <!--if:artifacts-->
 4. Add published pages whose URL is not in `{{ART_FILE}}` with `node <dashboard script> add-artifact …` (the command skips a URL that is already there).
 <!--endif-->
-5. In a git repository, `git add` only the edited files by path and ask whether to commit; with a remote, ask about pushing too. Never force. If the connection file has an `After recording:` value, follow it instead of asking.
+5. In a git repository, `git add` only the edited files by path and ask whether to commit; with a remote, ask about pushing too. Never force.
 
 ## 5. Report
 - One line: `finished N, updated N, no change N, cannot check N, new N`. Give titles for finished and new, reasons for cannot check.

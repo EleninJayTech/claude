@@ -121,13 +121,13 @@ footer{margin-top:64px;padding-top:20px;border-top:1px solid var(--line);font-si
 <p class="lead">터미널과 셸을 바꿀 이유는 없다. Windows Terminal은 꾸준히 갱신되고 PC에 기본으로 깔려 있다. 부족한 것은 세션이 창에 묶인다는 점과 원격에서 이어받을 수단이고, 아래 층이 그 둘을 채운다.</p>
 <div class="layers">
   <div class="layer"><b>Claude Code agent view · Remote Control</b><span>터미널을 닫아도 세션 유지, 휴대폰·브라우저에서 이어 작업</span><small>설치 없음</small></div>
-  <div class="layer"><b>psmux</b><span>tmux 문법 그대로. detach/attach, Claude가 다른 칸을 읽고 제어, agent teams 팀원을 칸으로 띄움</span><small>새로 설치</small></div>
+  <div class="layer"><b>psmux</b><span>tmux 문법 그대로. detach/attach, Claude가 다른 칸을 읽고 제어</span><small>새로 설치</small></div>
   <div class="layer"><b>yazi · zoxide · eza · lazygit</b><span>파일 탐색 · 폴더 점프 · 보기 좋은 목록 · git 화면. 별칭 <code>y</code> <code>z</code> <code>ll</code> <code>lg</code></span><small>새로 설치</small></div>
   <div class="layer base"><b>Windows Terminal + PowerShell 7</b><span>그대로 두고 셸 통합 마크·창 배치 복원·드롭다운 단축키만 더한다</span><small>지금 그대로</small></div>
 </div>
 <ul class="plain">
   <li><b>psmux는 선택 사항</b>이다. 세션을 살려 두는 일만 필요하면 agent view(<code>claude --bg</code>)로도 된다. psmux를 쓸 수 없는 PC를 위해 Windows Terminal 패널만으로 쓰는 방법을 아래 따로 뒀다.</li>
-  <li><b>WSL2로 옮기는 것</b>은 Claude Code 샌드박스가 꼭 필요할 때만 권한다. agent teams 분할 화면은 psmux 안에서 네이티브로 된다.</li>
+  <li><b>WSL2로 옮기는 것</b>은 Claude Code 샌드박스가 꼭 필요할 때만 권한다.</li>
   <li><b>WezTerm</b>은 외부 제어는 좋지만 정식 릴리스가 2024년 2월에 멈춰 있어 기본 구성에서 뺐다. <b>Ghostty</b>는 공식 Windows 버전이 없다.</li>
   <li><b>herdr</b>는 세션 상태를 모아 보여 주는 다른 멀티플렉서다. 서명 없는 실행 파일이고 0.9.x 단계라 추천 구성에는 넣지 않고 <a href="#alt-herdr">선택지로 따로 소개한다</a>.</li>
   <li>이 구성으로도 화면 되감기, 터미널 안 이미지 표시, iTerm2식 SSH 파일 전송은 생기지 않는다.</li>
@@ -297,6 +297,7 @@ d----     -  -M  src
   <li><b>세션 유지</b>: 단디의 운영 문서(01 §D)는 멀티플렉서보다 agent view를 먼저 권한다. psmux는 그 위에 얹는 선택 사항이다.</li>
   <li><b>워크트리 이름</b>: 단디는 <code>.claude/worktrees/NNN-요약</code>처럼 번호를 붙이고 <code>/resume NNN</code>으로 찾는다. 위 2×2 예시의 <code>my-app-2</code>나 agent view가 붙이는 자동 이름은 번호가 없어 그 방법으로 찾지 못한다.</li>
   <li><b>동시 에이전트 수</b>: 단디의 <a href="skills.ko.html">agent-guard</a>가 PC 사양에 맞춰 동시에 돌 서브에이전트 수를 제한한다. agent teams 팀원을 칸으로 띄웠을 때 팀원이 그 수에 포함되는지는 확인하지 못했다.</li>
+  <li><b>역할별 서브에이전트를 쓴다면</b> 그 작업은 psmux 밖 터미널에서 연다. psmux가 칸마다 agent teams를 켜서, 단디 02 로스터처럼 이름 붙은 서브에이전트가 팀원으로 뜨고 결과가 돌아오지 않을 수 있다.</li>
   <li><b>Windows 점검</b>: Windows Terminal 기본 프로필, PATH, Git 같은 PC 상태는 단디의 <code>/win-setup</code>이 진단한다. 이 페이지는 그 내용을 되풀이하지 않는다 — <a href="skills.ko.html">스킬 카탈로그</a> 참고.</li>
   <li><b>lazygit</b>: 설치와 diff 도구 설정은 설치 옵션 사전의 <a href="options.ko.html">§16 diff 검수 도구</a>가 다룬다. 여기서는 쓰는 요령만 둔다.</li>
 </ul>
@@ -317,7 +318,7 @@ d----     -  -M  src
   <li><b>herdr</b> — <a href="https://herdr.dev/tui/docs/0.9.3/windows-beta/">Windows support</a> · <a href="https://herdr.dev/tui/docs/0.9.3/integrations/">Integrations</a> · <a href="https://github.com/herdrdev/herdr/blob/master/CHANGELOG.md">CHANGELOG</a> · 사용법 해설 <a href="https://claude.ai/artifact/BDYyPv4ktpaqZwbwHEhs1g">herdr Windows 가이드</a>. 확인하지 못한 것은 herdr-setup.md §8에 있다.</li>
 </ul>
 
-<footer>단디(Dandi) &middot; 터미널 소개 &middot; 2026-12-11 &middot; 설치 항목이 아닌 소개 페이지다. 설치·설정은 별도 문서 terminal-setup.md가 맡는다.</footer>
+<footer>단디(Dandi) &middot; 터미널 소개 &middot; 2026-12-28 &middot; 설치 항목이 아닌 소개 페이지다. 설치·설정은 별도 문서 terminal-setup.md가 맡는다.</footer>
 </div>
 <script>
 (function(){

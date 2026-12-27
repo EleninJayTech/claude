@@ -107,7 +107,7 @@ The skills the installer copies (feature docs, refactor, kr-ui-guide, kr-ui-styl
 - **The work survives the session.** What was done and why is written to files, so the next session picks up from the record instead of from memory.
 - **A beginner can get there alone.** Every choice you meet during setup is explained at beginner level, in English and Korean.
 
-**What Dandi is not** — not code (documents only; no build, no tests), not a replacement or wrapper for Claude Code (it decides how to combine the official features and defers to the official docs where they are authoritative), and not an install-everything bundle (you pick what you need).
+**What Dandi is not** — not an application (it is documents first — some of the skills you pick bundle scripts and hooks that run on your PC), not a replacement or wrapper for Claude Code (it decides how to combine the official features and defers to the official docs where they are authoritative), and not an install-everything bundle (you pick what you need).
 
 ---
 

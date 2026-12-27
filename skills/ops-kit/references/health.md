@@ -54,6 +54,7 @@ jobs:
       - name: decide
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}   # checkout이 없어 gh가 대상 저장소를 알 수 없다
           NOW: ${{ steps.probe.outcome }}
         run: |
           # 직전 완료 실행들의 결론(이번 실행 제외)으로 연속 실패·복구를 판정한다
