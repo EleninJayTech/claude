@@ -19,6 +19,8 @@ allowed-tools: Bash(git log *) Bash(git tag *) Bash(git describe *) Bash(git rev
 3. **git log** — `git log 시작..끝 --oneline --no-merges`. 문서 이력에 없는 커밋은
    "문서 미반영" 으로 따로 모은다 (릴리스 노트에는 넣되, `/feature-docs sync` 필요를 보고).
 4. **테스트 리포트** — `docs/features/test_reports/` 에 구간 내 리포트가 있으면 마지막 결과 요약을 가져온다.
+   마지막은 파일 이름순이 아니라 리포트의 "실행 일시" 로 고른다. 범위가 "전체" 인 것을 먼저 쓰고,
+   그 뒤에 실행한 부분 범위 리포트는 범위와 함께 덧붙인다. 전체 리포트가 없으면 부분 범위임을 밝힌다.
 
 ## 작성 규칙
 - 기능 단위로 묶는다. 커밋 나열이 아니다. 같은 기능의 여러 커밋은 한 항목으로 합친다.
@@ -52,7 +54,8 @@ allowed-tools: Bash(git log *) Bash(git tag *) Bash(git describe *) Bash(git rev
 - 의존성 업데이트, 빌드 스크립트 정리
 
 ## 테스트
-마지막 리포트 2026-09-07: 전체 42 / 통과 40 / 실패 2 (TC-F007-03, TC-F012-02)
+마지막 전체 리포트 2026-09-07: 전체 42 / 통과 40 / 실패 2 (TC-F007-03, TC-F012-02)
+이후 부분 실행 2026-09-08 (범위: TC-F007-03): 통과 1
 
 ## 문서 미반영 커밋 (sync 필요)
 - 9a8b7c6 feat: ...
