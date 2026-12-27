@@ -2096,11 +2096,11 @@ function skillChecks({ ok, throws, tmp }) {
   put(H2, '.agents/.skill-lock.json', { skills: { deploy: { source: 'x/y' }, loc: { source: 'C:\\Users\\someone\\s' } } });
   put(R2, '.claude/skills/deploy/SKILL.md', sk('deploy'));
   put(c2('a'), 'skills/check/SKILL.md', sk('check')); put(c2('b'), 'commands/check.md', 'x'); put(c2('c'), 'skills/z/SKILL.md', sk('z'));
-  put(H2, '.claude/plugins/installed_plugins.json', { plugins: { 'tool-tune@dandi': [{ installPath: c2('a') }], 'tool@mkt': [{ installPath: c2('b') }], 'foo@mkt': [{ installPath: c2('c') }] } });
-  put(H2, '.claude/settings.json', { enabledPlugins: { 'tool-tune@dandi': true, 'tool@mkt': true } });
+  put(H2, '.claude/plugins/installed_plugins.json', { plugins: { 'tool-long@dandi': [{ installPath: c2('a') }], 'tool@mkt': [{ installPath: c2('b') }], 'foo@mkt': [{ installPath: c2('c') }] } });
+  put(H2, '.claude/settings.json', { enabledPlugins: { 'tool-long@dandi': true, 'tool@mkt': true } });
   put(R2, '.claude/settings.json', { enabledPlugins: { 'foo@mkt': true } }); put(R2, '.claude/settings.local.json', { enabledPlugins: { 'foo@mkt': false } });
   const g2 = readSkills({ home: H2, repos: [{ name: 'app', path: R2 }] }), f2 = c => g2.find(s => s.call === c);
-  ok(g2.map(s => s.call).sort().join() === '/both,/deploy,/loc,/tool-tune:check,/tool:check', 'skills: odd account names skipped, a longer plugin name hides nothing, local settings turn a plugin off: ' + g2.map(s => s.call).join());
+  ok(g2.map(s => s.call).sort().join() === '/both,/deploy,/loc,/tool-long:check,/tool:check', 'skills: odd account names skipped, a longer plugin name hides nothing, local settings turn a plugin off: ' + g2.map(s => s.call).join());
   ok(f2('/both').who === 'off' && f2('/loc').origin === 'installed' && f2('/loc').from === '' && f2('/deploy').origin === 'own', 'skills: nobody can call, a local source path is not shown, the install record is for this PC\'s own folder only');
   ok(sanitize({ skills: g2 }, ['plugins']).skills.map(s => s.call).sort().join() === '/both,/deploy,/loc', 'a PC that withholds plugins shares no plugin skills');
   ok(normSkills([{ name: 'a', call: '/p:a', origin: 'own' }, { name: 'b', call: '/b', origin: 'own' }], { A: 'installed' }).map(s => s.origin).join() === 'installed,own', 'a corrected origin applies to what other PCs published');
