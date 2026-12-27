@@ -38,7 +38,15 @@ SKILL.md 의 "0. 프로젝트 자동 탐지" 를 수행하고 결과를 `docs/fe
   사용자에게 "새 세션에서 `/dandi-feature-docs:feature-docs init` 을 다시 실행하면 이어서 한다" 고 알린다.
 
 ### 3단계: 통합 문서와 CLAUDE.md
-- `VERSION.md` (template.md 형식)
+- `VERSION.md` (template.md 형식). 증분이라 파일이 이미 있으면 새로 쓰지 않고 아래만 고친다.
+  - `repo_commit` 은 그대로 둔다. sync 가 이 커밋부터 변경분을 찾으므로, 현재 커밋으로 올리면
+    그 사이 바뀐 기존 기능이 sync 대상에서 빠진다. `repo_branch`·`repo_tag`·`app_version` 등
+    나머지 값도 그대로 둔다 (갱신은 sync 의 일).
+  - `docs_version` 을 +0.1 올리고 `feature_count` 를 다시 센다.
+  - `history` 에 한 행을 덧붙인다. 커밋 열은 현재 커밋, 내용은
+    `증분 추가: F-xxx, F-yyy (작성 커밋 <해시>)`.
+  - 새 기능 문서의 `verified_commit` 에는 현재 커밋을 적는다.
+- 아래 세 파일도 이미 있으면 새로 쓰지 않고 기존 내용에 새 기능분을 덧붙인다.
 - `01_screen_flow.md`: 화면 이동 관계를 mermaid 로
 - `02_data_model.md`: 기능이 다루는 주요 데이터와 상태
 - `03_test_index.md`: 전체 TC ID 목록, 권장 실행 순서, 케이스 간 의존성
