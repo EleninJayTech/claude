@@ -1,6 +1,6 @@
 # Claude Code 통합 구성 — 범용 마스터 (드롭인 적용)
 
-> **문서 버전: v1.132** · 최종 갱신: **2026-12-27** · **최근 재검증: 2026-12-27** · 기준: Claude Code v2.1.358 (Opus 5.6 · Sonnet 5.6 · Haiku 5.5 · Fable 5.2)
+> **문서 버전: v1.133** · 최종 갱신: **2026-12-27** · **최근 재검증: 2026-12-27** · 기준: Claude Code v2.1.358 (Opus 5.6 · Sonnet 5.6 · Haiku 5.5 · Fable 5.2)
 >
 > | 버전 | 날짜 | 변경 내용 |
 > | --- | --- | --- |
@@ -26,6 +26,7 @@
 > | v1.130 | 2026-12-21 | §D-1 폴더 생성 명령의 첫 줄을 사용자 이름 자리표시자로 고정한 `cd` 대신 `Set-Location $HOME`으로 — 자리표시자가 남거나 프로필 폴더가 다른 PC에서 `cd`가 실패하면 뒤 줄이 설치 대상 프로젝트 안에 `.claude/skills/`를 만들었다 · 블록 아래에 글로벌 스킬 폴더는 항상 `~/.claude/skills/`라는 한 줄. **목표(R43)**: 1 — 문서대로 따라 하면 글로벌 구성이 어긋나지 않고 깔린다 |
 > | v1.131 | 2026-12-22 | §K 「hooks 안 도는 듯」 행의 매처 확인을 `auto`/`compact` 두 값 열거에서 §D-3 블록 대조로 — 두 값만 적혀 §D-3이 설치하는 `clear`와 선택 확장 `startup`·`manual`이 확인 대상에서 빠졌다. 설치 항목·산출물 불변 |
 > | v1.132 | 2026-12-27 | 전면 재검증(v2.1.358) — Opus 5.6·Sonnet 5.6 반영(§D-6 기본 effort·지원 단계·`modelSettings` 이전 세대 키는 붙지 않는다) · §D-7 캐시(effort 예외 모델·버전, 업그레이드 뒤 비싼 것은 새 대화의 첫 턴, 단독 deny) · §J-1 auto는 작업 디렉터리 밖을 묻지 않고 읽는다·서드파티 모델 하한·자체 분류 요청 종료(2027-02-16) · §J 샌드박스는 보안 경계가 아니다·자격증명 기본 가림·MCP 도구 파라미터 규칙·`history.jsonl` 삭제 · §D 서두 `CLAUDE_CODE_GIT_BASH_PATH` JSON 이스케이프와 범위 지정 `Bash` deny · §D-6 절약 항목에서 advisor 제거. 설치 항목 불변. **목표(R43)**: 5 — 당일 공식 조회 · 1 — 폐기되는 기능을 권하지 않는다 |
+> | v1.133 | 2026-12-27 | 확장 후보 승인 반영(`/reverify`) — **§D-3 기본 블록에서 `PreCompact` `auto` 경고 훅을 뺐다**(exit 0의 stderr라 Claude에도 화면에도 닿지 않았다 — 압축 뒤 복구 안내는 `SessionStart` `compact` 훅이 맡는다). 이미 깔린 PC는 재적용 때 그 항목만 지우고 `manual` 게이트는 남긴다. **목표(R43)**: 1 — 효과 없는 구성을 깔지 않는다 |
 > ※ 갱신 시: 이 표에 한 줄 추가 + 하단 "문서 정보" 날짜 수정 + §L 재검증 체크리스트 수행.
 
 > **사용법**: 이 파일을 아무 프로젝트 루트(또는 `docs/`)에 넣고 Claude에게
@@ -155,8 +156,6 @@ New-Item -ItemType Directory -Path .claude/skills/scope -Force
     ]
   },
   "hooks": {
-    "PreCompact": [ { "matcher": "auto", "hooks": [
-      { "type": "command", "command": "echo \"[PreCompact] auto-compact 발동 - 기록 안 된 결정이 있었다면 압축 후 즉시 /wrap. 다음엔 한도 전에 /wrap > /clear > /resume 권장\" 1>&2", "async": true } ] } ],
     "SessionStart": [ { "matcher": "compact", "hooks": [
       { "type": "command", "command": "echo 'compact 후 컨텍스트 복구: docs/PROGRESS.md 최상단과 docs/PROJECT_PLAN.md를 다시 읽고 현재 상태를 재확인하라. 압축 전 미기록 결정이 있었다면 먼저 /wrap을 안내하라.'" } ] },
       { "matcher": "clear", "hooks": [
@@ -167,10 +166,11 @@ New-Item -ItemType Directory -Path .claude/skills/scope -Force
 > 🔴 **deny 현행 동작**: ① Read/Edit deny는 파일 도구 + Bash 안의 인식되는 파일 명령(`cat`/`head`/`tail`/`sed` 등)까지 적용. Read deny는 같은 경로 **Edit·Write도 차단**(편집 v2.1.208+·쓰기 v2.1.228+, NotebookEdit만 미포함). ② `cat`·`ls`·`head`·`grep` 등은 작업 디렉터리 안에서 **기본 무프롬프트 읽기전용 내장 명령**(목록 비설정)이라, 특정 명령에 프롬프트를 강제하려면 위처럼 ask/deny 규칙이 필요. ③ python/node 스크립트가 파일을 직접 여는 **서브프로세스 우회는 여전히 가능** → **근본은 시크릿을 레포에서 분리**(§C-7), OS 수준 차단은 샌드박스(§J). ④ **PowerShell 툴 규칙은 별칭을 자동 정규화** — `PowerShell(Get-Content *)` 하나로 `gc`·`type`·별칭까지 매칭(대소문자 무관). `Bash(...)` 문자열 매칭엔 정규화가 없으므로 Git Bash 병용 환경은 기존 3종(type/Get-Content/gc)도 유지. ⑤ deny는 **집합**이라 배열 순서는 무관하다(실물과 순서가 달라도 차이 아님). ⑥ 경로 규칙 참고: 맨 파일명은 gitignore 의미로 **모든 깊이에 매칭**(`Read(.env)` ≡ `Read(**/.env)`), Windows 경로는 POSIX 정규화(`//c/**/.env`). **앵커는 슬래시 개수가 정한다** — `path`·`./path`·`**/x`는 **작업 디렉터리**, `/path`(슬래시 **하나**)는 **그 설정 파일의 위치**, `//path`는 파일시스템 루트, `~/path`는 홈이다. 함정은 슬래시 하나다: 사용자 설정의 `Read(/secrets/**)`는 절대 경로처럼 보이지만 실제로는 `~/.claude/secrets/**`를 막는다. 위 목록이 `**/`로 시작하는 것은 작업 디렉터리 기준으로 그 프로젝트를 덮기 위해서이고, **상위 디렉터리나 다른 프로젝트까지** 덮으려면 `//**/` 형태가 필요하다. hooks 매처는 **`|` 또는 `,`로 나열한 정확 문자열, 그 밖의 문자가 섞이면 정규식** — 철자 엄격(`SessionStart`=`startup`·`resume`·`clear`·`compact`·`fork`, `PreCompact`=`auto`·`manual`).
 > 🟡 `includeCoAuthoredBy`는 deprecated → `attribution` 객체(`commit`·`pr`·`sessionUrl`)로 대체. 빈 문자열 `""` = 표기 숨김이되, **전부 없애려면 `sessionUrl: false`까지 필요**(기본 true — 클라우드·Remote Control 세션에서 `Claude-Session` 트레일러가 붙는다). 축약형 `"attribution": false`(v2.1.281+)는 **쓰지 않는다** — 구버전 CLI는 그 값을 담은 settings 파일을 **통째로 건너뛰어** 같은 파일의 deny까지 잃는다(공식도 여러 버전이 읽는 파일엔 객체형을 권한다).
 > 테마(dark/light)는 settings.json `theme` 키로도 정할 수 있으나 개인 취향 키라 위 블록엔 넣지 않는다 — 세션에서 **`/config`**(또는 `/theme`)로 설정.
-> 선택 확장(실사용 예): `SessionStart`에 `"startup"` 매처(새 세션 시작 시 안내 한 줄 — 예: `echo '[시스템] 통합 워크스페이스 초기화 완료'`), `PreCompact`에 `"manual"` 매처(`/compact` 선행 `/wrap` 게이트 — exit 2로 압축을 실제 차단, 판정은 `docs/**/PROGRESS.md` 변경 유무) — 위 예시와 같은 자리에 추가해 쓸 수 있다(`manual` 게이트는 코드가 길어 아래에 따로 싣는다).
+> 선택 확장(실사용 예): `SessionStart`에 `"startup"` 매처(새 세션 시작 시 안내 한 줄 — 예: `echo '[시스템] 통합 워크스페이스 초기화 완료'`), `PreCompact`에 `"manual"` 매처(`/compact` 선행 `/wrap` 게이트 — exit 2로 압축을 실제 차단, 판정은 `docs/**/PROGRESS.md` 변경 유무) — 위 블록의 `hooks`에 추가해 쓸 수 있다(`manual` 게이트는 코드가 길어 아래에 따로 싣는다).
+> **재적용 때 지울 것**: v1.132까지 기본으로 깔던 `PreCompact` `auto` 경고 훅(명령이 `echo "[PreCompact] auto-compact 발동`으로 시작) — exit 0의 stderr라 Claude에도 화면에도 닿지 않는다. 그 항목만 지우고 같은 배열의 `manual` 게이트·사용자 훅은 남긴다(배열이 비면 `PreCompact` 키도 지운다).
 > 🔴 **위 블록이 유일한 정본이다** — §D-2와 같은 이유(설치 결과는 가진 저장소와 무관하게 같아야 한다). 구성 성격 키(`permissions.deny`·`hooks`·`attribution`·`autoMemoryEnabled`)는 **여기서 완결된다**. `global-config/settings.json`(개발 저장소 전용 사설 백업)은 설치 소스가 아니며, 거기에만 있는 deny 항목은 **그 PC의 개인·업무 경로**라 애초에 배포 대상이 아니다(사내 시크릿 폴더 패턴 등 — 공개 저장소에 올리면 조직을 특정하는 식별자가 된다). 그러므로 **미러가 더 길다고 이 블록이 부족한 것이 아니다** — 부족한 것은 여기에 채우고, 개인 경로는 각 PC의 `settings.json`에 직접 추가한다.
 
-**선택 확장 — `PreCompact` `manual` 게이트**(Windows 전용 — `"shell": "powershell"`. macOS·Linux엔 병합하지 않는다: 실행할 수 없는 셸을 부른다). `/compact`를 직접 실행할 때 `/wrap` 흔적(`docs/**/PROGRESS.md`가 미커밋 변경이나 직전 커밋에 있음 — 비-git 폴더면 오늘 수정)이 없으면 exit 2로 막고, 5분 안에 다시 실행하면 통과시킨다. 쓰려면 위 블록 `hooks.PreCompact` 배열에 이 항목을 더한다:
+**선택 확장 — `PreCompact` `manual` 게이트**(Windows 전용 — `"shell": "powershell"`. macOS·Linux엔 병합하지 않는다: 실행할 수 없는 셸을 부른다). `/compact`를 직접 실행할 때 `/wrap` 흔적(`docs/**/PROGRESS.md`가 미커밋 변경이나 직전 커밋에 있음 — 비-git 폴더면 오늘 수정)이 없으면 exit 2로 막고, 5분 안에 다시 실행하면 통과시킨다. 쓰려면 위 블록 `hooks`에 `PreCompact` 배열을 두고(없으면 만든다) 이 항목을 더한다:
 
 ```json
 {
@@ -606,7 +606,7 @@ CLAUDE.local.md
 | `/resume`·`/wrap` 자동완성 안 뜸 | IDE 재시작 / 폴더·파일명 / `SKILL.md`의 `name:` |
 | `/` 자동완성에 같은 명령이 2개 | 구형 `commands/<이름>.md`와 `skills/<이름>/`이 함께 있음(실행은 스킬 쪽) — **commands 쪽 삭제**(스킬이 정본, §F-2 주의) |
 | IntelliJ에서 Claude 안 열림 | 플러그인 설치 후 **완전 재시작** / `Ctrl+Esc` |
-| hooks 안 도는 듯 | 매처 철자가 §D-3 블록과 정확히 같은지(`PreCompact`·`SessionStart`의 `matcher` 값) · `disableAllHooks: true`·`--safe-mode` 켜짐 여부(hook·커스텀 상태줄이 전부 멈춘다) |
+| hooks 안 도는 듯 | 매처 철자가 §D-3 블록과 정확히 같은지(`SessionStart`, `manual` 게이트를 골랐으면 `PreCompact`까지의 `matcher` 값) · `disableAllHooks: true`·`--safe-mode` 켜짐 여부(hook·커스텀 상태줄이 전부 멈춘다) |
 | `/resume`가 진행 중 작업 못 찾음 | 미커밋+다른 브랜치라서 — skill이 `git status` 먼저 보는지 / **`/wrap` 후 커밋** 습관화 |
 | 같은 PROGRESS Git 충돌 | `.gitattributes` merge=union 있는지 / append 전용인지 |
 | A-1인데 일부 repo 못 읽음 | **상위 폴더**에서 `claude` 실행했는지 |
@@ -664,5 +664,5 @@ Claude Code는 매주 바뀐다. 6개월마다 30분:
 ## 핵심 출처 🟢
 IDE 통합·`--add-dir`(ide-integrations·large-codebases) / permissions·deny 한계 / hooks / skills / memory·auto-memory — 모두 `code.claude.com/docs` 및 `docs.anthropic.com`.
 
-**문서 정보** — 통합 마스터(범용) **v1.132**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
+**문서 정보** — 통합 마스터(범용) **v1.133**. 변경 이력은 최상단 버전 표 참조(유래: 8개 소스 통합 초판 — 최상단 병합 행).
 최종 갱신: 2026-12-27 · 최근 재검증: 2026-12-27 / 참조: Claude Code v2.1.358, Opus 5.6·Sonnet 5.6(v2.1.354+) · Haiku 5.5(v2.1.293+) · Fable 5.2(v2.1.321+).
