@@ -99,6 +99,11 @@ def main():
             return 0
         if "[skip-doc]" in cmd:
             return 0
+    # 훅은 세션의 현재 폴더에서 돈다 — 하위 폴더에서도 저장소 루트 기준으로 본다
+    try:
+        os.chdir(git("rev-parse", "--show-toplevel"))
+    except (OSError, subprocess.CalledProcessError):
+        pass
     if not os.path.isdir(DOCS):
         return 0
     staged = [norm(p) for p in git("diff", "--cached", "--name-only").splitlines()]

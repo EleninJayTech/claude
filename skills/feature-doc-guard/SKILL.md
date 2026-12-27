@@ -31,14 +31,16 @@ allowed-tools: Bash(python *) Bash(python3 *) Bash(git diff *) Bash(git rev-pars
    (기존 훅은 보존, 같은 항목이 이미 있으면 더하지 않는다). 이러면 Claude 가 `git commit` 을 실행하기 직전에도 검사하고, 누락이면 그 호출을 막는다.
    ```json
    {
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell",
      "hooks": [{
        "type": "command",
-       "command": "python .claude/hooks/check_docs_sync.py --staged --only-on-commit"
+       "command": "python \"${CLAUDE_PROJECT_DIR}/.claude/hooks/check_docs_sync.py\" --staged --only-on-commit"
      }]
    }
    ```
    `--only-on-commit` 은 stdin 으로 들어오는 도구 입력에 `git commit` 이 포함될 때만 검사한다.
+   경로를 `${CLAUDE_PROJECT_DIR}` 로 적는 이유: 훅은 세션의 현재 폴더에서 돌아, 하위 폴더로 `cd` 한 뒤에는 상대 경로의 스크립트를 찾지 못하고
+   python 이 종료 코드 2 를 내 모든 셸 호출이 막힌다. 옛 형태(`Bash` 매처·상대 경로)가 이미 있으면 이 항목으로 바꾼다.
    실행 직전에 이미 스테이징된 것만 본다 — `git add … && git commit` 묶음과 `git commit -a` 는 통과하므로 pre-commit 이 최종 방어다.
 4. `.claude/hooks/` 와 settings.json 을 커밋 대상에 포함하라고 안내한다. 팀에 공유되는 것은 Claude 경유 커밋 검사뿐이고,
    `install` 을 하지 않은 클론의 터미널·IDE 커밋은 막지 않는다고 알린다.
