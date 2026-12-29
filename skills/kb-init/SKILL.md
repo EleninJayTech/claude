@@ -81,6 +81,13 @@ node "${CLAUDE_SKILL_DIR}/scripts/kb-init.mjs" apply --root "<루트>" --answers
 ```
 출력 한 줄(`OK <루트> created=… skipped=…`)을 그대로 보고하고 답 파일을 지운다.
 
+**`.gitignore`가 `EXISTS`였으면** 무시 규칙이 더해지지 않아 `CLAUDE.local.md`(PC 고유 설정)가 커밋될 수 있다. 로컬·공유 모두, 루트가 git 저장소면 첫 `git add` 전에(아래에서 `git init`을 하면 그 직후) 확인한다.
+1. `CLAUDE.local.md.example`을 만든 폴더마다 한 번씩 `git -C "<루트>" check-ignore -q "<그 폴더>/CLAUDE.local.md"`를 실행한다(루트에 만들었으면 `CLAUDE.local.md`). 종료 코드 0은 무시됨, 1은 무시되지 않음이다.
+2. 하나라도 1이면 멈춘다. `${CLAUDE_SKILL_DIR}/templates/gitignore.txt`의 PC 고유 설정 줄(`CLAUDE.local.md` · `*.local.md` · `.claude/settings.local.json`)을 보이고, 기존 `.gitignore`에 직접 추가해 달라고 한다. 이 스킬은 그 파일을 고치지 않는다.
+3. 추가했다고 하면 1을 다시 실행한다. 모두 0이 되기 전에는 커밋도 push도 하지 않는다.
+
+git 저장소가 아니고 `git init`도 하지 않으면 확인하지 않고 「5. 마무리 보고」에서 알린다.
+
 git을 고른 경우에만: `git init` → 만든 파일만 `git add` → 커밋할지 묻고, 하겠다고 하면 `docs: 지식 베이스 초기 구성` 한 번. 원격 연결은 안내만 한다 — 비공개 저장소를 권하고, 회사 기록이 들어갈 저장소면 조직 정책을 먼저 확인하라고 알린다.
 
 공유 모드면 이어서:
@@ -97,6 +104,7 @@ git을 고른 경우에만: `git init` → 만든 파일만 `git add` → 커밋
 - 다른 폴더에서 일할 때도 여기에 할일·인벤토리·아티팩트 한 줄을 남기고 싶으면 `/kb-init 연결 켜기`(할일·인벤토리·아티팩트 파일 중 하나라도 만들었을 때만 한 줄로 안내한다).
 - 대상을 나눴으면 생성된 `README.md`의 「여러 PC에서 쓰기」 절을, 공유 모드면 「여러 PC에서 쓰기 (공유 모드)」 절을 가리킨다.
 - PC마다 다른 값은 `CLAUDE.local.md`(예시 파일을 복사)에 둔다. 비밀번호·토큰은 어디에도 쓰지 않는다.
+- `.gitignore`가 `EXISTS`였고 git 저장소가 아니면: 나중에 git으로 관리하기 전에 `.gitignore`에 `CLAUDE.local.md` · `*.local.md` · `.claude/settings.local.json` 줄을 직접 추가하라고 한 줄로 알린다.
 
 ## 6. 합류 — 이미 있는 공유 저장소에 이 PC 더하기
 1. 설정의 `mode`가 `shared`이고 이 클론이 등록 전(`git config --local --get kb-dashboard.pc`가 빔)인지 확인한다. sparse-checkout을 쓰는 클론이면 `git sparse-checkout add dashboard <PC 폴더>`를 먼저 안내한다.
